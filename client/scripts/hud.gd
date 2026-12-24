@@ -425,7 +425,7 @@ func _build_match() -> void:
 	_tags = Ui.full(match_ui)
 	_shouts = Ui.full(match_ui)
 	_ping = Ui.label(match_ui, "", 14, Ui.PAPER, 6)
-	_pin(_ping, Vector2(0, 1), Rect2(12, -30, 110, 22))
+	_pin(_ping, Vector2(0, 1), Rect2(12, -54, 110, 22))
 	_ping.hide()
 
 

@@ -10,6 +10,7 @@ signal restored
 signal refused_action(message: String)  # in the room, but not allowed
 
 const Snapshots := preload("res://scripts/net/snapshots.gd")
+const Interpolation := preload("res://scripts/net/interpolation.gd")
 const VERSION := 1  # must match room.Version on the server
 const TICK := 1.0 / 30.0
 const RETRY_EVERY := 2.0
@@ -32,8 +33,7 @@ var _wait := 0.0
 var _trying := 0.0
 var _send_wait := 0.0
 var _ping_wait := 0.0
-var _state := {}
-var _events: Array = []
+var _view := Interpolation.new()
 
 
 ## `request` is {"t": "create", "size": n} or {"t": "join", "code": c}.
@@ -76,10 +76,7 @@ func advance(input: Dictionary, delta: float, paused: bool) -> Dictionary:
 		message.t = "input"
 		send(message)
 		out.sent = true
-	if not _state.is_empty():
-		out.state = _state
-		out.events = _events
-		_events = []
+	out.merge(_view.sample(delta))
 	return out
 
 
@@ -173,13 +170,10 @@ func _receive(message: Dictionary) -> void:
 		"start":
 			var config: Dictionary = message.config
 			config.teamSize = int(config.teamSize)
-			_state = {}
-			_events = []
+			_view.clear()
 			started.emit(config, int(message.you), Snapshots.clean(message.state))
 		"snapshot":
-			var state := Snapshots.clean(message.s)
-			_events.append_array(state.events)
-			_state = state
+			_view.push(Snapshots.clean(message.s))
 		"error":
 			if id < 0 or _lost_for >= 0.0:  # turned away at the door
 				_fail(message.message)
