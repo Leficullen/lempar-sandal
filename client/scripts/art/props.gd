@@ -16,23 +16,24 @@ const WHITE := Color("f7f3e8")
 
 # --- sandals -----------------------------------------------------------------
 
-## A sandal jepit along +X, 0.46 long, centred on its sole.
+## A sandal jepit along +X, 0.46 long, centred on its sole, toe turned up a
+## little.
 static func sandal(parent: Node, top: Color, sole: Color, strap: Color) -> MeshInstance3D:
 	var k := MeshKit.new()
 	# x, half width: round heel, narrow waist, broad ball, round toe.
-	var shape := [Vector2(-0.23, 0.012), Vector2(-0.222, 0.042), Vector2(-0.2, 0.063), Vector2(-0.16, 0.075),
-		Vector2(-0.10, 0.075), Vector2(-0.03, 0.069), Vector2(0.04, 0.083), Vector2(0.11, 0.098),
-		Vector2(0.165, 0.095), Vector2(0.205, 0.072), Vector2(0.224, 0.044), Vector2(0.23, 0.012)]
+	var shape := [Vector2(-0.23, 0.012), Vector2(-0.222, 0.042), Vector2(-0.198, 0.061), Vector2(-0.16, 0.07),
+		Vector2(-0.10, 0.068), Vector2(-0.03, 0.059), Vector2(0.04, 0.071), Vector2(0.11, 0.085),
+		Vector2(0.165, 0.083), Vector2(0.205, 0.065), Vector2(0.224, 0.04), Vector2(0.23, 0.012)]
 	var outline := []
 	for p in shape:
 		outline.append(Vector2(p.x, p.y))
 	for i in range(shape.size() - 1, -1, -1):
 		outline.append(Vector2(shape[i].x, -shape[i].y))
 	# inset, height, colour, how far the normal tips upward
-	var layers := [[0.0, -0.034, sole.darkened(0.35), -1.0], [0.85, -0.034, sole.darkened(0.35), -0.9],
-		[0.98, -0.027, sole, -0.5], [1.0, -0.014, sole, 0.0], [0.99, -0.004, sole, 0.0],
-		[0.99, -0.004, top.darkened(0.12), 0.0], [1.0, 0.008, top.darkened(0.08), 0.0],
-		[0.98, 0.023, top, 0.45], [0.93, 0.03, top, 0.9], [0.6, 0.03, top, 1.0], [0.0, 0.03, top, 1.0]]
+	var layers := [[0.0, -0.022, sole.darkened(0.35), -1.0], [0.85, -0.022, sole.darkened(0.35), -0.9],
+		[0.98, -0.018, sole, -0.5], [1.0, -0.01, sole, 0.0], [0.99, -0.001, sole, 0.0],
+		[0.99, -0.001, top.darkened(0.12), 0.0], [1.0, 0.008, top.darkened(0.08), 0.0],
+		[0.98, 0.016, top, 0.45], [0.93, 0.021, top, 0.9], [0.6, 0.021, top, 1.0], [0.0, 0.021, top, 1.0]]
 	var points := []
 	var normals := []
 	var colors := []
@@ -45,30 +46,36 @@ static func sandal(parent: Node, top: Color, sole: Color, strap: Color) -> MeshI
 			var out := Vector2(-tangent.y, tangent.x).normalized()
 			if out.dot(p - Vector2(p.x * 0.7, 0)) < 0.0:
 				out = -out
-			row.append(Vector3(p.x * layer[0], layer[1], p.y * layer[0]))
+			var x: float = p.x * layer[0]
+			row.append(Vector3(x, layer[1] + _toe_rise(x), p.y * layer[0]))
 			row_n.append(Vector3(out.x * (1.0 - absf(layer[3])), layer[3], out.y * (1.0 - absf(layer[3]))).normalized())
 		points.append(row)
 		normals.append(row_n)
 		colors.append(layer[2])
 	k.grid(points, normals, colors)
 	# Where heel and toes have worn the foam.
-	k.blob(Vector3(-0.145, 0.029, 0), Vector3(0.05, 0.004, 0.043), top.darkened(0.06))
-	k.blob(Vector3(0.05, 0.029, 0.006), Vector3(0.055, 0.004, 0.055), top.darkened(0.04))
-	var post := Vector3(0.125, 0.03, 0)
-	k.rod(post, post + Vector3(0, 0.038, 0), 0.009, strap)
+	k.blob(Vector3(-0.145, 0.02, 0), Vector3(0.048, 0.004, 0.04), top.darkened(0.06))
+	k.blob(Vector3(0.05, 0.02, 0.005), Vector3(0.05, 0.004, 0.047), top.darkened(0.04))
+	var post := Vector3(0.122, 0.022, 0)
+	k.rod(post, post + Vector3(0, 0.034, 0), 0.009, strap)
 	for side in [-1.0, 1.0]:
 		var path := []
 		var radii := []
-		var a := post + Vector3(0, 0.04, 0)
-		var b := Vector3(0.07, 0.092, side * 0.058)
-		var c := Vector3(-0.012, 0.024, side * 0.074)
+		var a := post + Vector3(0, 0.036, 0)
+		var b := Vector3(0.066, 0.078, side * 0.05)
+		var c := Vector3(-0.014, 0.018, side * 0.062)
 		for i in 9:
 			var t := i / 8.0
 			path.append(a.lerp(b, t).lerp(b.lerp(c, t), t))
-			radii.append(0.008 + 0.005 * sin(PI * t))
+			radii.append(0.009 + 0.005 * sin(PI * t))
 		k.tube(path, radii, strap, 8)
-	k.blob(post + Vector3(0, 0.042, 0), Vector3(0.014, 0.009, 0.014), strap)
+	k.blob(post + Vector3(0, 0.038, 0), Vector3(0.014, 0.009, 0.014), strap)
 	return k.node(parent, 0.004)
+
+
+## How far the sole curls up toward the toe.
+static func _toe_rise(x: float) -> float:
+	return 0.016 * pow(clampf((x - 0.08) / 0.15, 0.0, 1.0), 2.0)
 
 
 # --- plants ------------------------------------------------------------------
