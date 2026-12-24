@@ -33,7 +33,7 @@ Roda mouse: perbesar / perkecil          M: suara nyala / mati"""
 ## Shouts: size, burst colour, text colour, tilt.
 const SHOUTS := {
 	"brak": [52, Ui.YELLOW, Ui.RED, -0.12],
-	"plak": [46, Ui.YELLOW, Ui.RED, 0.1],
+	"plak": [26, Ui.YELLOW, Ui.RED, 0.1],
 	"syuut": [28, Ui.PAPER, Ui.BLUE, 0.08],
 	"tangkap": [28, Ui.PAPER, Ui.RED, -0.08],
 	"susun": [30, Ui.PAPER, Ui.RED, -0.06],

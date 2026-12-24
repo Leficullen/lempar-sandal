@@ -74,8 +74,8 @@ func on_event(type: String, kid: Kid, state: Dictionary) -> void:
 			_fx.dust(Vector3.ZERO, 16, 2.4)
 		"hit":
 			_finish_release()
-			shake = 0.8
-			_fx.dust(kid.position, 10, 1.3)
+			shake = 0.45  # felt, without throwing the view around
+			_fx.dust(kid.position, 6, 0.7)
 		"place":
 			var i := clampi(state.placed - 1, 0, 2)
 			_placed[i] = 0.0
