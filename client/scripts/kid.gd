@@ -131,6 +131,11 @@ func animate(delta: float, state: Dictionary, celebrate: bool) -> void:
 		next = "pickup"
 	elif holding:
 		next = "hold"
+	# Leaning into a run, and hard into a dodge.
+	var lean := 0.0
+	if next == "run":
+		lean = -0.3 if state.dodging else -0.06
+	rotation.z = lerp_angle(rotation.z, lean, 1.0 - exp(-20.0 * delta))
 	# The run clip is slower than a child in this game, so it plays faster.
 	player.speed_scale = (1.9 if state.dodging else 1.35) if next == "run" else 1.0
 	if next != current:

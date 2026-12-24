@@ -4,6 +4,7 @@ extends Node3D
 
 const TICK := 1.0 / 30.0
 const YOU_RING := preload("res://shaders/you_ring.gdshader")
+const MoveFx := preload("res://scripts/art/move_fx.gd")
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 ## The field behind the menu, laid out like a match.
 const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "buildReach": 1.4, "obstacles": [
@@ -29,6 +30,7 @@ var sounds := Sounds.new()
 var _step_wait := 0.0
 var you_ring: Node3D
 var _ring_fill: ShaderMaterial
+var move_fx: MoveFx
 var aim: AimGuide
 var cfg := {}
 var state := {}
@@ -188,6 +190,9 @@ func _spawn(s: Dictionary) -> void:
 	you_ring.add_child(ring)
 	aim = AimGuide.new()
 	actors.add_child(aim)
+	move_fx = MoveFx.new()
+	move_fx.dodged.connect(func(id: int): sounds.play("pass", -2.0 if id == you else -10.0, 1.5))
+	actors.add_child(move_fx)
 
 
 func _toggle_sound() -> void:
@@ -261,6 +266,7 @@ func _process(delta: float) -> void:
 	if state.round != shown_round:
 		shown_round = state.round
 		sandals.reset()
+		move_fx.clear()
 		_announce_round()
 	for ev in events:
 		if ev.type == "pickup" and sandal_was == "pass":
@@ -268,6 +274,7 @@ func _process(delta: float) -> void:
 			_shout("TANGKAP!", "tangkap", kids[int(ev.player)].position)
 		_on_event(ev.type, int(ev.player))
 	_draw(delta)
+	move_fx.update(kids, state.players, delta if not hud.pause_panel.visible else 0.0)
 	_footsteps(delta)
 	hud.update_match(state, state.players[you], delta)
 	hud.charge_bar.visible = charge >= 0.0
