@@ -15,28 +15,14 @@ const Ui := preload("res://scripts/art/ui_style.gd")
 const OnlineScreens := preload("res://scripts/online_screens.gd")
 const LessonScreens := preload("res://scripts/lesson_screens.gd")
 const NetBadge := preload("res://scripts/net_badge.gd")
+const MenuScreen := preload("res://scripts/menu_screen.gd")
+const PauseScreen := preload("res://scripts/pause_screen.gd")
+const HelpScreen := preload("res://scripts/help_screen.gd")
+const ResultScreen := preload("res://scripts/result_screen.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
 const FADED := Color("b5a58a")
-const HELP := """[b]Tujuan[/b]
-Tim penyerang merobohkan tumpukan tiga sandal, lalu menyusunnya lagi.
-Tim penjaga mengambil sandal lempar dan mengenai penyerang.
-
-[b]Babak[/b]
-Tiap penyerang punya 3 kesempatan melempar dari belakang garis lempar. Setelah
-roboh, ada 90 detik untuk menyusun. Kena lemparan = keluar sampai babak
-berikutnya. Susunan selesai = 1 poin. Penjaga yang memegang sandal tidak boleh
-berjalan.
-
-[b]Kontrol[/b]
-WASD / panah: jalan        Mouse: arah
-Tahan klik kiri lalu lepas: lempar
-Klik kanan / Q: oper ke teman
-Penjaga: dekati sandal lempar untuk mengambilnya
-Tahan E: susun sandal (penyerang)
-Spasi: menghindar          Esc: menu
-Roda mouse: perbesar / perkecil          M: suara nyala / mati"""
 ## Shouts: size, burst colour, text colour, tilt. Kept small, so that they
 ## never hide the sandal.
 const SHOUTS := {
@@ -50,12 +36,11 @@ const SHOUTS := {
 	"awas": [20, Ui.RED, Ui.PAPER, -0.06],
 }
 
-var menu: Control
-var help_panel: Control
+var menu: MenuScreen
+var help_panel: HelpScreen
 var match_ui: Control
-var result: Control
-var pause_panel: Control
-var status_label: Label
+var result: ResultScreen
+var pause_panel: PauseScreen
 var play_button: Button
 var build_bar: ProgressBar
 var charge_bar: ProgressBar
@@ -78,23 +63,15 @@ var _stack_icons := []
 var _side_title: Label
 var _side_icons := []
 var _side_count: Label
+var _current: Control  # the screen _show_only last chose
 var _marker: Control
 var _dodge_card: Panel
 var _dodge_title: Label
 var _dodge_bar: ProgressBar
 var _dodge_ready := true
 var _shouts: Control
-var _result_title: Label
-var _result_score: Array[Label] = []
-var _again_button: Button
-var _lobby_button: Button
-var _leave_button: Button
-var _waiting: Label
-var _pause_title: Label
-var _pause_leave: Button
 var _tags: Control
 var _net: NetBadge
-var _sound_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -104,6 +81,7 @@ func _ready() -> void:
 	add_child(lesson)  # under the pause menu, over everything before it
 	_build_pause()
 	add_child(online)
+	online.entry_toggled.connect(_update_menu)
 	_build_help()
 	for button in find_children("*", "Button", true, false):
 		button.pressed.connect(func(): clicked.emit())
@@ -116,8 +94,7 @@ func show_menu() -> void:
 
 ## In a room there is no pausing, and leaving means leaving the room.
 func set_online(value: bool) -> void:
-	_pause_title.text = "Menu" if value else "Jeda"
-	_pause_leave.text = "Keluar dari Ruang" if value else "Menu Utama"
+	pause_panel.set_online(value)
 	if not value:
 		_net.hide()
 		set_tags([])
@@ -155,19 +132,12 @@ func show_match() -> void:
 
 ## Offline the player may always play again; in a room only the host decides.
 func result_buttons(in_room: bool, host: bool) -> void:
-	_again_button.visible = not in_room or host
-	_lobby_button.visible = in_room and host
-	_waiting.visible = in_room and not host
-	_leave_button.text = "Keluar dari Ruang" if in_room else "Menu Utama"
+	result.buttons(in_room, host)
 
 
 func show_result(state: Dictionary) -> void:
-	var winner: int = state.winner
-	_result_title.text = "SERI!" if winner < 0 else "Tim %s MENANG!" % TEAMS[winner]
-	_result_title.add_theme_color_override("font_color", Ui.INK if winner < 0 else TEAM_COLORS[winner])
-	for team in 2:
-		_result_score[team].text = "%s  %d" % [TEAMS[team], state.score[team]]
-	result.show()
+	match_ui.hide()  # the board takes the whole screen
+	result.announce(int(state.winner), state.score)
 
 
 func flash(message: String, seconds := 1.8) -> void:
@@ -178,13 +148,12 @@ func flash(message: String, seconds := 1.8) -> void:
 
 ## A problem to tell the player about on the menu.
 func set_status(message: String) -> void:
-	status_label.text = message
-	status_label.visible = message != ""
+	menu.set_status(message)
 
 
 func show_sound(on: bool) -> void:
-	for button in _sound_buttons:
-		button.text = "Suara: %s" % ("Nyala" if on else "Mati")
+	menu.show_sound(on)
+	pause_panel.show_sound(on)
 
 
 ## A comic burst at a point on the screen.
@@ -331,6 +300,7 @@ func _set_icon(icon: Control, fill: Color, strap: Color) -> void:
 
 
 func _show_only(which: Control) -> void:
+	_current = which
 	for c in [menu, match_ui, result, pause_panel, help_panel]:
 		c.visible = c == which
 	online.close()
@@ -338,6 +308,12 @@ func _show_only(which: Control) -> void:
 	if which != match_ui:
 		for burst in _shouts.get_children():
 			burst.queue_free()
+	_update_menu()
+
+
+## The menu's signs stay out of the way of a board opened over them.
+func _update_menu() -> void:
+	menu.visible = _current == menu and not help_panel.visible and not online.entry_open()
 
 
 # --- building the screens ------------------------------------------------------
@@ -466,98 +442,36 @@ func _build_match() -> void:
 
 
 func _build_menu() -> void:
-	menu = Ui.full(self, 0.45)
-	var box := Ui.card(menu, 10)
-	var title := Ui.label(box, "LEMPAR\nSANDAL", 76, Ui.YELLOW, 20)
-	title.custom_minimum_size = Vector2(440, 180)
-	title.add_theme_constant_override("line_spacing", -18)
-	Ui.sandal_icon(title, Vector2(34, 82), 110, Ui.YELLOW, Ui.RED, -0.45)
-	Ui.sandal_icon(title, Vector2(406, 100), 110, Ui.PAPER_DARK, Ui.BLUE, 0.5)
-	Ui.label(box, "Main di lapangan kampung, seperti dulu.", 18)
-	var sizes := HBoxContainer.new()
-	sizes.alignment = BoxContainer.ALIGNMENT_CENTER
-	sizes.add_theme_constant_override("separation", 10)
-	box.add_child(sizes)
-	var group := ButtonGroup.new()
-	for n in [3, 5, 7]:
-		var b := Ui.button(sizes, "%d vs %d" % [n, n], Ui.PAPER_DARK, Ui.INK, 22, Vector2(120, 46))
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = n == 3
-		b.add_theme_stylebox_override("pressed", Ui.box(Ui.YELLOW, 16, 3, 2))
-		b.add_theme_stylebox_override("hover_pressed", Ui.box(Ui.YELLOW, 16, 3, 2))
-		b.pressed.connect(func(): team_size = n)
-	play_button = Ui.button(box, "Main Sendiri", Ui.RED, Ui.PAPER, 30, Vector2(380, 66))
-	play_button.pressed.connect(func(): play_pressed.emit(team_size))
-	online_button = Ui.button(box, "Main Bareng (Buat / Gabung Ruang)", Ui.BLUE, Ui.PAPER, 19, Vector2(380, 50))
-	online_button.pressed.connect(func(): online_pressed.emit())
-	var learn := HBoxContainer.new()
-	learn.add_theme_constant_override("separation", 10)
-	box.add_child(learn)
-	Ui.button(learn, "Latihan", Ui.YELLOW, Ui.INK, 21, Vector2(185, 46)).pressed.connect(func(): lesson_pressed.emit())
-	Ui.button(learn, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(185, 46)).pressed.connect(func(): help_panel.show())
-	status_label = Ui.label(box, "", 15, Ui.RED)
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.custom_minimum_size = Vector2(440, 0)
-	status_label.hide()  # takes no room on the card until there is something to say
-	var sound := _sound_button(menu, Vector2(160, 44))
-	_pin(sound, Vector2(1, 0), Rect2(-176, 16, 160, 44))
-	sound.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu = MenuScreen.new()
+	add_child(menu)
+	menu.play_pressed.connect(func(): play_pressed.emit(team_size))
+	menu.online_pressed.connect(func(): online_pressed.emit())
+	menu.lesson_pressed.connect(func(): lesson_pressed.emit())
+	menu.help_pressed.connect(func(): help_panel.show())
+	menu.sound_pressed.connect(func(): sound_toggled.emit())
+	menu.size_picked.connect(func(n: int): team_size = n)
+	play_button = menu.play_button
+	online_button = menu.online_button
 
 
 func _build_result() -> void:
-	result = Ui.full(self, 0.45)
-	var box := Ui.card(result, 16)
-	_result_title = Ui.label(box, "", 42)
-	_result_title.custom_minimum_size = Vector2(440, 0)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
-	box.add_child(row)
-	for team in 2:
-		var card := Ui.chip(row, Rect2(0, 0, 190, 66), "", 28, TEAM_COLORS[team], Ui.PAPER)
-		card.custom_minimum_size = Vector2(190, 66)
-		_result_score.append(card.get_child(0))
-	_again_button = Ui.button(box, "Main Lagi", Ui.RED, Ui.PAPER, 28, Vector2(380, 62))
-	_again_button.pressed.connect(func(): rematch_pressed.emit())
-	_lobby_button = Ui.button(box, "Kembali ke Lobi", Ui.BLUE, Ui.PAPER, 21, Vector2(380, 46))
-	_lobby_button.pressed.connect(func(): lobby_pressed.emit())
-	_waiting = Ui.label(box, "Menunggu tuan rumah...", 18)
-	_leave_button = Ui.button(box, "Menu Utama", Ui.PAPER, Ui.INK, 21, Vector2(380, 46))
-	_leave_button.pressed.connect(func(): menu_pressed.emit())
-	result_buttons(false, false)
+	result = ResultScreen.new()
+	add_child(result)
+	result.rematch_pressed.connect(func(): rematch_pressed.emit())
+	result.lobby_pressed.connect(func(): lobby_pressed.emit())
+	result.leave_pressed.connect(func(): menu_pressed.emit())
 
 
 func _build_pause() -> void:
-	pause_panel = Ui.full(self, 0.5)
-	var box := Ui.card(pause_panel)
-	_pause_title = Ui.label(box, "Jeda", 40)
-	Ui.button(box, "Lanjut", Ui.RED, Ui.PAPER, 26, Vector2(320, 58)).pressed.connect(func(): pause_panel.hide())
-	Ui.button(box, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(320, 46)).pressed.connect(func(): help_panel.show())
-	_sound_button(box, Vector2(320, 46))
-	_pause_leave = Ui.button(box, "Menu Utama", Ui.PAPER, Ui.INK, 21, Vector2(320, 46))
-	_pause_leave.pressed.connect(func(): menu_pressed.emit())
-
-
-func _sound_button(parent: Node, min_size: Vector2) -> Button:
-	var button := Ui.button(parent, "Suara: Nyala", Ui.PAPER, Ui.INK, 19, min_size)
-	button.pressed.connect(func(): sound_toggled.emit())
-	_sound_buttons.append(button)
-	return button
+	pause_panel = PauseScreen.new()
+	add_child(pause_panel)
+	pause_panel.help_pressed.connect(func(): help_panel.show())
+	pause_panel.sound_pressed.connect(func(): sound_toggled.emit())
+	pause_panel.leave_pressed.connect(func(): menu_pressed.emit())
 
 
 func _build_help() -> void:
-	help_panel = Ui.full(self, 0.6)
-	var box := Ui.card(help_panel)
-	Ui.label(box, "Cara Bermain", 32)
-	var text := RichTextLabel.new()
-	text.bbcode_enabled = true
-	text.text = HELP
-	text.fit_content = true
-	text.custom_minimum_size = Vector2(700, 0)
-	text.add_theme_color_override("default_color", Ui.INK)
-	text.add_theme_font_size_override("normal_font_size", 16)
-	text.add_theme_font_size_override("bold_font_size", 17)
-	box.add_child(text)
-	Ui.button(box, "Tutup", Ui.RED, Ui.PAPER, 22, Vector2(220, 46)).pressed.connect(func(): help_panel.hide())
-	box.get_child(box.get_child_count() - 1).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	help_panel = HelpScreen.new()
+	add_child(help_panel)
+	help_panel.hide()
+	help_panel.visibility_changed.connect(_update_menu)

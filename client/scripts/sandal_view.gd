@@ -8,9 +8,10 @@ signal landed
 const Props := preload("res://scripts/art/props.gd")
 const Fx := preload("res://scripts/art/sandal_fx.gd")
 
-const HAND_SIZE := 0.62  # sized to the palm that holds it
-const AIR_SIZE := 1.9  # larger once thrown, so it can be followed
-const GROUND := 0.06
+# The model is 0.46 m long; a child is about 1.6 m tall.
+const HAND_SIZE := 0.55  # sized to the palm that holds it
+const AIR_SIZE := 1.25  # larger once thrown, so it can be followed
+const GROUND := 0.03
 const CATCH_UP := 0.18  # from the hand back onto the real path
 const BUILD_LIFT := 0.6  # how far up a sandal is when the progress bar is full
 
@@ -48,6 +49,16 @@ func _ready() -> void:
 		Props.sandal(holder, Color("f4efe2"), strap, strap)
 		stack.append(holder)
 		_stack_shadows.append(_fx.shadow())
+
+
+## A sandal held by the heel: it carries on from the fingers, flat on the palm.
+static func held_pose(kid: Kid) -> Transform3D:
+	var hand := kid.hand_transform()
+	var along := hand.basis.y
+	var face := hand.basis.z
+	var turn := Basis(along, face, along.cross(face))
+	var grip := along * 0.46 * HAND_SIZE * 0.24 + face * 0.034  # clear of the fingers
+	return Transform3D(turn.scaled_local(Vector3.ONE * HAND_SIZE), hand.origin + grip)
 
 
 ## Forget running effects: a new round has started.
@@ -103,18 +114,13 @@ func _update_flying(state: Dictionary, kids: Array[Kid], delta: float) -> void:
 	var held: bool = s.holder >= 0
 	if _release > 0.0:  # still in the hand while the arm swings through
 		_release -= delta
-		flying.position = _releaser.hand_position()
-		flying.rotation = Vector3(0, _releaser.rotation.y, 0.4)
-		flying.scale = Vector3.ONE * HAND_SIZE
+		flying.transform = held_pose(_releaser)
 		if _release <= 0.0:
 			_hand_offset = flying.position - Vector3(s.x, maxf(s.y, GROUND), s.z)
 			_catch = CATCH_UP
 			_last = flying.position
 	elif held:
-		var holder := kids[s.holder]
-		flying.position = holder.hand_position()
-		flying.rotation = Vector3(0, holder.rotation.y, 0.4)
-		flying.scale = Vector3.ONE * HAND_SIZE
+		flying.transform = held_pose(kids[s.holder])
 		_was_high = false
 		_last = flying.position
 	else:

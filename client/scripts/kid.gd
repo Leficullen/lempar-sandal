@@ -103,6 +103,13 @@ func hand_position() -> Vector3:
 	return skeleton.global_transform * (skeleton.get_bone_global_pose(hand_bone) * Vector3(0, 0.07, 0))
 
 
+## The palm and the way it is turned: Y runs along the fingers, Z out of the
+## palm.
+func hand_transform() -> Transform3D:
+	var bone := skeleton.global_transform * skeleton.get_bone_global_pose(hand_bone)
+	return Transform3D(bone.basis.orthonormalized(), bone * Vector3(0, 0.07, 0))
+
+
 func throw_anim() -> void:
 	throw_t = THROW_TIME
 	pickup_t = 0.0
