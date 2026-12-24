@@ -3,6 +3,7 @@ extends Node3D
 ## No game rules live here.
 
 const TICK := 1.0 / 30.0
+const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
@@ -13,6 +14,7 @@ var js  # browser window object
 var hud := Hud.new()
 var field := Field.new()
 var camera := Camera3D.new()
+var env := Environment.new()
 var actors := Node3D.new()
 var kids: Array[Kid] = []
 var sandals: SandalView
@@ -65,19 +67,23 @@ func _setup_input() -> void:
 
 
 func _setup_scene() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
+	var world := WorldEnvironment.new()
+	var e := env
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("9fd3e6")
+	e.background_color = Color("f2b27a")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("cfd8ff")
-	e.ambient_light_energy = 0.32
-	env.environment = e
-	add_child(env)
+	e.ambient_light_color = Color("cdbfe0")
+	e.ambient_light_energy = 0.36
+	# A warm haze over what lies beyond the field.
+	e.fog_enabled = true
+	e.fog_mode = Environment.FOG_MODE_DEPTH
+	e.fog_light_color = Color("f2b27a")
+	world.environment = e
+	add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_color = Color("ffe2b0")
-	sun.light_energy = 0.68
+	sun.rotation_degrees = Vector3(-35, -52, 0)  # low, late in the afternoon
+	sun.light_color = Color("ffd19a")
+	sun.light_energy = 0.76
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70
 	# Two shadow layers, not four: each layer draws every child again.
@@ -95,8 +101,11 @@ func _aim_camera(target: Vector3, half_w: float) -> void:
 	var zoom := (0.45 + 0.55 * half_w / 13.0) * clampf(1.78 / (view.x / view.y), 1.0, 2.1)
 	# Zooming in also lowers the camera, so faces and clothes can be seen.
 	var height := lerpf(9.0, 16.5, inverse_lerp(0.25, 1.0, zoom_level))
-	camera.position = target + Vector3(0, height, 15.0) * zoom * zoom_level
+	camera.position = target + Vector3(0, height, 15.0) * zoom * zoom_level * CAMERA_BACK
 	camera.look_at(target)
+	# The haze starts beyond the field however far back the camera is.
+	env.fog_depth_begin = camera.position.distance_to(target) + 14.0
+	env.fog_depth_end = env.fog_depth_begin + 55.0
 
 
 func start_match(team_size: int) -> void:

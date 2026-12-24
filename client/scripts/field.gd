@@ -2,7 +2,7 @@ class_name Field
 extends Node3D
 ## Placeholder neighbourhood play area, sized from the simulation config.
 
-const CHALK := Color("f3ead6")
+const GROUND := preload("res://shaders/ground.gdshader")
 
 
 func build(cfg: Dictionary) -> void:
@@ -10,23 +10,9 @@ func build(cfg: Dictionary) -> void:
 		child.queue_free()
 	var w: float = cfg.fieldHalfW
 	var h: float = cfg.fieldHalfH
-	_flat(Shapes.box(self, Vector3(90, 0.2, 70), Vector3(0, -0.12, 0), Color("7f9a52")))
-	_flat(Shapes.box(self, Vector3(w * 2 + 1, 0.2, h * 2 + 1), Vector3(0, -0.1, 0), Color("c89a66")))
+	_ground(w, h, cfg.lineX, cfg.buildReach)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for i in 140:  # pebbles and worn patches
-		var p := Vector3(rng.randf_range(-w, w), 0.0, rng.randf_range(-h, h))
-		var patch := Shapes.cylinder(self, 1.0, 1.0, 0.004, p, Color("bd8d5a") if i % 2 else Color("d2a873"))
-		patch.scale = Vector3.ONE * rng.randf_range(0.05, 0.45)
-		patch.scale.y = 1.0
-		_flat(patch)
-	for z in [-h, h]:
-		_line(Vector3(w * 2, 0.02, 0.09), Vector3(0, 0.01, z))
-	for x in [-w, w]:
-		_line(Vector3(0.09, 0.02, h * 2), Vector3(x, 0.01, 0))
-	_line(Vector3(0.18, 0.02, h * 1.4), Vector3(cfg.lineX, 0.012, 0))
-	Shapes.text(self, "GARIS LEMPAR", Vector3(cfg.lineX - 0.5, 0.03, h * 0.7 - 1.2), CHALK, 56).rotation = Vector3(-PI / 2, PI / 2, 0)
-	Shapes.ring(self, cfg.buildReach, 0.07, Vector3(0, 0.02, 0), CHALK)
 	for o in cfg.obstacles:
 		_obstacle(o)
 	_houses(w, h)
@@ -36,13 +22,21 @@ func build(cfg: Dictionary) -> void:
 	_bunting(w, h)
 
 
-## Ground is level, so its shadow would only stripe itself.
-func _flat(mesh: MeshInstance3D) -> void:
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _line(size: Vector3, pos: Vector3) -> void:
-	Shapes.box(self, size, pos, CHALK)
+## The whole ground, chalk lines included, is one quad drawn by a shader.
+func _ground(w: float, h: float, line_x: float, ring: float) -> void:
+	var plane := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(110, 90)
+	plane.mesh = mesh
+	var mat := ShaderMaterial.new()
+	mat.shader = GROUND
+	mat.set_shader_parameter("half_size", Vector2(w, h))
+	mat.set_shader_parameter("line_x", line_x)
+	mat.set_shader_parameter("ring", ring)
+	plane.material_override = mat
+	# Ground is level, so its shadow would only stripe itself.
+	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(plane)
 
 
 func _obstacle(o: Dictionary) -> void:
