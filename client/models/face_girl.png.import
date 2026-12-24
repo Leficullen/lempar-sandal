@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bex0sqfsgitfa"
-path="res://.godot/imported/anak_hair.png-34e8935c2dd77b29205777e919abf374.ctex"
+uid="uid://bg5enxhd0b1kk"
+path="res://.godot/imported/face_girl.png-9b6bdfbec76f785d683e2275cca16c43.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "207b4c67a2aad87254af9214d2c1759d"
 }
 
 [deps]
 
-source_file="res://models/anak_hair.png"
-dest_files=["res://.godot/imported/anak_hair.png-34e8935c2dd77b29205777e919abf374.ctex"]
+source_file="res://models/face_girl.png"
+dest_files=["res://.godot/imported/face_girl.png-9b6bdfbec76f785d683e2275cca16c43.ctex"]
 
 [params]
 
@@ -43,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

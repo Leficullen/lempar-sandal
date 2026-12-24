@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3s3l7ost73hd"
-path="res://.godot/imported/anak_skin.png-3e78562b732a9ac390cd450f8701fc54.ctex"
+uid="uid://cngisyl4nhq7q"
+path="res://.godot/imported/face_boy.png-a929eafd512fb358e6b9d4d1b2d8d8d1.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "e15b780717fd9ee9c1cc0b2a8acb1f02"
 }
 
 [deps]
 
-source_file="res://models/anak_skin.png"
-dest_files=["res://.godot/imported/anak_skin.png-3e78562b732a9ac390cd450f8701fc54.ctex"]
+source_file="res://models/face_boy.png"
+dest_files=["res://.godot/imported/face_boy.png-a929eafd512fb358e6b9d4d1b2d8d8d1.ctex"]
 
 [params]
 
@@ -43,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

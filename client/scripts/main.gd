@@ -138,8 +138,7 @@ func _spawn(s: Dictionary) -> void:
 	stack.clear()
 	for p in s.players:
 		var kid := Kid.new()
-		# Test character: only your own child uses the rigged model for now.
-		kid.setup(int(p.team), int(p.slot), int(p.id) == you)
+		kid.setup(int(p.team), int(p.slot))
 		kid.position = Vector3(p.x, 0, p.z)
 		actors.add_child(kid)
 		kids.append(kid)
@@ -252,14 +251,11 @@ func _draw(delta: float) -> void:
 	(marker.get_child(0) as Label3D).pixel_size = 0.008 * lerpf(0.4, 1.0, inverse_lerp(0.25, 1.0, zoom_level))
 
 	var s: Dictionary = state.sandal
-	# Smaller in the hand, so it does not cover the child holding it.
-	sandal.scale = Vector3.ONE
+	# Smaller in the hand, sized to the palm that holds it.
+	sandal.scale = Vector3.ONE * (0.38 if s.holder >= 0 else 1.0)
 	if s.holder >= 0:
 		var holder := kids[s.holder]
-		var hand = holder.hand_position()
-		# The rigged model holds it in its palm, so it is sized to that hand.
-		sandal.scale = Vector3.ONE * (0.65 if hand == null else 0.38)
-		sandal.position = hand if hand != null else holder.position + holder.basis * Vector3(0.05, 1.45, 0.25)
+		sandal.position = holder.hand_position()
 		sandal.rotation = Vector3(0, holder.rotation.y, 0.4)
 	else:
 		var to := Vector3(s.x, maxf(s.y, 0.06), s.z)

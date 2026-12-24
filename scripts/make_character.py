@@ -1,13 +1,16 @@
-"""Builds the Lempar Sandal child: body, clothes, skeleton and animations.
+"""Builds the Lempar Sandal children: body, clothes, anime head, hair, skeleton
+and animations.
 
-    blender -b --addons bl_ext.blender_org.mpfb -P scripts/make_character.py -- [--preview DIR]
+    blender -b --addons bl_ext.blender_org.mpfb -P scripts/make_character.py
 
 Needs (see docs/assets.md):
   * the MPFB add-on with the "MakeHuman system assets" pack installed (CC0 assets)
   * assets-src/UAL1_Standard.glb, Quaternius' Universal Animation Library (CC0)
 
-Writes client/models/anak.glb. The character faces -Y in Blender, which is +Z
-in Godot.
+Writes client/models/anak.glb, one body and skeleton with every hair style, and
+the painted faces client/models/face_boy.png and face_girl.png. The game picks
+a hair style, face and colours for each child. The character faces -Y in
+Blender, which is +Z in Godot.
 """
 import math
 import os
@@ -24,21 +27,22 @@ from bl_ext.blender_org.mpfb.services.locationservice import LocationService
 from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "client", "models", "anak.glb")
+MODELS = os.path.join(ROOT, "client", "models")
+OUT = os.path.join(MODELS, "anak.glb")
 ANIMATIONS_GLB = os.path.join(ROOT, "assets-src", "UAL1_Standard.glb")
 FPS = 30
 
-SKIN_TINT = (0.98, 0.82, 0.67)  # multiplied onto the light skin texture
+SKIN = (0.77, 0.54, 0.39)  # the game tints this per child
+SKIN_DARK = (0.68, 0.45, 0.32)
+HAIR = (0.060, 0.045, 0.050)
 SHORTS_COLOR = (1.0, 0.96, 0.87)
 SHIRT_COLOR = (0.75, 0.10, 0.08)  # the game overrides this with the team colour
 PRINT_TEXT = "17 AGUSTUS"
-HEAD_SCALE = 1.13  # children's heads are large for their bodies
+HEAD_LIFT = 11.0  # degrees
 
-# MakeHuman face targets (folder/name, weight) that make the face read as a child.
-FACE = (("eyes/l-eye-scale-incr", 1.0), ("eyes/r-eye-scale-incr", 1.0),
-        ("cheek/l-cheek-volume-incr", 0.5), ("cheek/r-cheek-volume-incr", 0.5),
-        ("chin/chin-height-decr", 0.5), ("nose/nose-scale-vert-decr", 0.4),
-        ("head/head-round", 0.4), ("mouth/mouth-angles-up", 1.0))
+# How much of each body part's thickness to keep (1 = unchanged).
+SLIM = {"pelvis": 0.85, "spine_01": 0.81, "spine_02": 0.81, "spine_03": 0.84, "neck_01": 0.90,
+        "upperarm": 0.79, "lowerarm": 0.80, "thigh": 0.80, "calf": 0.82}
 
 # Lettering baked into the pack's outfit texture, as (left, top, right, bottom)
 # fractions of the image.
@@ -59,6 +63,7 @@ def load_pixels(path, size):
 
 
 def new_image(name, px, folder):
+    """px rows run bottom to top, as Blender stores them."""
     h, w = px.shape[:2]
     image = bpy.data.images.new(name, w, h, alpha=True)
     image.pixels.foreach_set(np.clip(px, 0, 1).astype(np.float32).ravel())
@@ -111,15 +116,6 @@ def paint_out_logos(px):
     return px
 
 
-def add_catchlights(px):
-    """A white glint on each iris (the two sit at fixed places in the texture)."""
-    h, w = px.shape[:2]
-    y, x = np.mgrid[0:h, 0:w]
-    for u, v in ((0.289, 0.293), (0.705, 0.705)):
-        glint = (x / w - (u - 0.042)) ** 2 + (y / h - (v + 0.045)) ** 2 < 0.032 ** 2
-        px[..., :3][glint] = 1.0
-
-
 def fold_shading(px, strength):
     """Turns a clothing texture into near-white with only its folds and seams,
     so that it can be tinted any colour."""
@@ -144,31 +140,15 @@ def set_material(obj, mat):
 
 def make_child():
     macro = TargetService.get_default_macro_info_dict()
-    macro.update(gender=1.0, age=0.17, muscle=0.5, weight=0.45, height=0.5, proportions=0.6)
+    macro.update(gender=1.0, age=0.17, muscle=0.5, weight=0.32, height=0.5, proportions=0.6)
     macro["race"] = {"asian": 1.0, "caucasian": 0.0, "african": 0.0}
     body = HumanService.create_human(macro_detail_dict=macro)
-    targets = LocationService.get_mpfb_data("targets")
-    for target, weight in FACE:
-        path = os.path.join(targets, target + ".target.gz")
-        if not os.path.isfile(path):
-            raise FileNotFoundError(path)
-        TargetService.load_target(body, path, weight=weight, name=target.split("/")[1])
     rig = HumanService.add_builtin_rig(body, "game_engine")
-    data = LocationService.get_user_data()
-
-    def add(folder, name, kind):
-        path = os.path.join(data, folder, name, name + ".mhclo")
-        return HumanService.add_mhclo_asset(path, body, asset_type=kind, subdiv_levels=0,
-                                            material_type="GAMEENGINE")
-
-    parts = {
-        "eyes": add("eyes", "low-poly", "Eyes"),
-        "hair": add("hair", "short02", "Hair"),
-        "brows": add("eyebrows", "eyebrow001", "Eyebrows"),
-        "lashes": add("eyelashes", "eyelashes01", "Eyelashes"),
-        "suit": add("clothes", "male_casualsuit06", "Clothes"),
-    }
-    return body, rig, parts
+    path = os.path.join(LocationService.get_user_data(), "clothes", "male_casualsuit06",
+                        "male_casualsuit06.mhclo")
+    suit = HumanService.add_mhclo_asset(path, body, asset_type="Clothes", subdiv_levels=0,
+                                        material_type="GAMEENGINE")
+    return body, rig, suit
 
 
 def select_only(obj):
@@ -198,8 +178,8 @@ def delete_verts(obj, predicate):
 
 
 def trim_body(body, rig):
-    """Keeps only skin that can be seen: drops helper geometry and everything
-    the shirt and shorts cover."""
+    """Keeps only skin that can be seen: drops helper geometry, the MakeHuman
+    head (replaced by our own) and everything the shirt and shorts cover."""
     groups = {g.index: g.name for g in body.vertex_groups}
     body_group = body.vertex_groups["body"].index
     knee = rig.data.bones["calf_l"].head_local.z
@@ -211,9 +191,12 @@ def trim_body(body, rig):
         bones = {groups[i]: w for i, w in weights.items() if groups[i] in rig.data.bones}
         if not bones:
             return False
+        head = bones.get("head", 0.0)
+        if head > 0.5 or v.co.z > 1.125 or (v.co.y < -0.088 and v.co.z > 1.03):
+            return True
         main = max(bones, key=bones.get)
         if main in torso:
-            return True
+            return v.co.z < rig.data.bones["neck_01"].head_local.z - 0.035
         return main.startswith("thigh") and v.co.z > knee + 0.07
 
     delete_verts(body, hidden)
@@ -260,15 +243,13 @@ def make_clothes(suit, rig):
     def bottom(o):
         return min(v.co.z for v in o.data.vertices)
 
-    for o in pieces:
-        print("piece", len(o.data.vertices), round(bottom(o), 3), round(top(o), 3))
     shirt_parts = [o for o in pieces if top(o) > waist and bottom(o) > knee]
     pant_parts = [o for o in pieces if o not in shirt_parts]
     shirt, shorts = join(shirt_parts), join(pant_parts)
     shirt.name, shorts.name = "Shirt", "Shorts"
     cut_below(shorts, knee - 0.02)
 
-    for obj, base, flare in ((shirt, 0.010, 0.013), (shorts, 0.005, 0.014)):
+    for obj, base, flare in ((shirt, 0.008, 0.012), (shorts, 0.005, 0.014)):
         low, high = bottom(obj), top(obj)
         bm = bmesh.new()
         bm.from_mesh(obj.data)
@@ -281,8 +262,30 @@ def make_clothes(suit, rig):
             v.co += move
         bm.to_mesh(obj.data)
         bm.free()
-    print("shirt hem", round(bottom(shirt), 3), "knee", round(knee, 3))
     return shirt, shorts
+
+
+def slim(objects, rig):
+    """Pulls the torso and limbs in toward their bones."""
+    bones = {}
+    for bone in rig.data.bones:
+        keep = SLIM.get(bone.name) or SLIM.get(bone.name.rsplit("_", 1)[0])
+        if keep:
+            bones[bone.name] = (bone.head_local.copy(), bone.tail_local - bone.head_local, keep)
+    for obj in objects:
+        names = {g.index: g.name for g in obj.vertex_groups}
+        for v in obj.data.vertices:
+            weights = [(names[g.group], g.weight) for g in v.groups if names[g.group] in rig.data.bones]
+            total = sum(w for _, w in weights)
+            if total <= 0:
+                continue
+            move = Vector()
+            for name, weight in weights:
+                if name in bones:
+                    head, axis, keep = bones[name]
+                    along = max(0.0, min(1.0, (v.co - head).dot(axis) / axis.length_squared))
+                    move += (head + axis * along - v.co) * (1 - keep) * weight / total
+            v.co += move
 
 
 def render_text(text, folder, fill):
@@ -320,7 +323,7 @@ def render_text(text, folder, fill):
 def make_print(shirt, rig, folder):
     """A thin copy of the chest faces carrying the lettering."""
     z = rig.data.bones["spine_03"].head_local.z + 0.055
-    width, height = 0.42, 0.21  # the canvas; the text is 0.2 wide
+    width, height = 0.42, 0.21  # the canvas; the text is 0.135 wide
     copy = shirt.copy()
     copy.data = shirt.data.copy()
     copy.name = "Print"
@@ -335,78 +338,437 @@ def make_print(shirt, rig, folder):
 
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not on_chest(f)], context="FACES")
     bm.normal_update()
-    for v, move in [(v, v.normal * 0.004) for v in bm.verts]:
+    for v, move in [(v, v.normal * 0.005) for v in bm.verts]:
         v.co += move
     uv = bm.loops.layers.uv.verify()
     for face in bm.faces:
         for loop in face.loops:
             co = loop.vert.co
             loop[uv].uv = ((co.x + width / 2) / width, (co.z - z + height / 2) / height)
-    print("print faces", len(bm.faces))
     bm.to_mesh(copy.data)
     bm.free()
-    image = new_image("print", load_pixels(render_text(PRINT_TEXT, folder, 0.2 / width), 1024), folder)
+    image = new_image("print", load_pixels(render_text(PRINT_TEXT, folder, 0.135 / width), 1024), folder)
     set_material(copy, material("print", image, cutout=True, clamp=True))
     return copy
 
 
-def enlarge_head(objects, rig):
-    pivot = rig.data.bones["head"].head_local
-    for obj in objects:
-        group = obj.vertex_groups.get("head")
-        if not group:
-            continue
-        for v in obj.data.vertices:
-            weight = next((g.weight for g in v.groups if g.group == group.index), 0.0)
-            v.co += (v.co - pivot) * (HEAD_SCALE - 1) * min(weight, 1.0)
-
-
-def dress(body, rig, parts, folder):
-    data = LocationService.get_user_data()
+def dress(body, rig, suit, folder):
     bake_shape(body)
     trim_body(body, rig)
+    set_material(body, material("skin", color=SKIN))
 
-    skin = load_pixels(os.path.join(data, "skins/young_asian_male/young_lightskinned_male_diffuse3.png"), 1024)
-    # Flatten blotches and pores; cartoon skin is close to one colour.
-    tone = np.median(skin[..., :3].reshape(-1, 3), axis=0)
-    skin[..., :3] = tone + (skin[..., :3] - tone) * 0.6
-    skin[..., :3] *= np.array(SKIN_TINT, dtype=np.float32)
-    set_material(body, material("skin", new_image("skin", skin, folder)))
-
-    def original(obj, size):
-        for node in obj.material_slots[0].material.node_tree.nodes:
-            if node.type == "TEX_IMAGE" and node.image and "normal" not in node.image.name:
-                return load_pixels(bpy.path.abspath(node.image.filepath), size)
-        raise RuntimeError("no texture on " + obj.name)
-
-    for key, name, tint, cutout, size in (
-            ("eyes", "eyes", 1.0, False, 256), ("hair", "hair", 0.36, True, 512),
-            ("brows", "brows", 0.5, True, 256), ("lashes", "lashes", 0.4, True, 256)):
-        obj = parts[key]
-        bake_shape(obj)
-        px = original(obj, size)
-        px[..., :3] *= tint
-        if key == "eyes":
-            px[..., :3][px[..., :3].max(axis=-1) < 0.55] *= 0.6
-            add_catchlights(px)
-        set_material(obj, material(name, new_image(name, px, folder), cutout=cutout))
-
-    eye_level = sum(v.co.z for v in parts["eyes"].data.vertices) / len(parts["eyes"].data.vertices)
-    delete_verts(parts["lashes"], lambda v, w: v.co.z < eye_level)
-    head = [body, parts["eyes"], parts["hair"], parts["brows"], parts["lashes"]]
-    enlarge_head(head, rig)
-
-    cloth = paint_out_logos(original(parts["suit"], 1024))
-    shirt, shorts = make_clothes(parts["suit"], rig)
+    cloth = None
+    for node in suit.material_slots[0].material.node_tree.nodes:
+        if node.type == "TEX_IMAGE" and node.image and "normal" not in node.image.name:
+            cloth = paint_out_logos(load_pixels(bpy.path.abspath(node.image.filepath), 1024))
+    shirt, shorts = make_clothes(suit, rig)
     set_material(shirt, material("shirt", new_image("shirt_folds", fold_shading(cloth, 0.35), folder), SHIRT_COLOR))
     set_material(shorts, material("shorts", new_image("shorts_folds", fold_shading(cloth, 0.14), folder), SHORTS_COLOR))
+    slim([body, shirt, shorts], rig)
     printed = make_print(shirt, rig, folder)
-    meshes = [body, parts["eyes"], parts["hair"], parts["brows"], parts["lashes"], shirt, shorts, printed]
+    meshes = [body, shirt, shorts, printed]
     for obj in meshes:
         for mod in list(obj.modifiers):
             if mod.type != "ARMATURE":
                 obj.modifiers.remove(mod)
     return meshes
+
+
+# --- head ------------------------------------------------------------------
+# A smooth anime head described by cross-sections. "f" is the height from the
+# chin (0) to the top of the skull (1).
+
+CHIN, CROWN = 1.052, 1.335
+CENTRE_Y = -0.045
+RINGS = (  # f, half width, depth to the front, depth to the back
+    (0.00, 0.019, 0.090, -0.066), (0.06, 0.045, 0.104, -0.018), (0.14, 0.069, 0.112, 0.038),
+    (0.24, 0.085, 0.115, 0.076), (0.36, 0.099, 0.111, 0.100), (0.50, 0.108, 0.113, 0.114),
+    (0.64, 0.111, 0.112, 0.119), (0.76, 0.105, 0.102, 0.113), (0.86, 0.091, 0.086, 0.099),
+    (0.93, 0.070, 0.065, 0.077), (0.98, 0.040, 0.037, 0.045), (1.00, 0.000, 0.000, 0.000))
+NOSE_Z = 1.123
+
+
+def spline(f, column):
+    """Catmull-Rom through the rings."""
+    f = max(RINGS[0][0], min(1.0, f))
+    i = next(i for i in range(len(RINGS) - 1) if f <= RINGS[i + 1][0])
+    p = [RINGS[max(0, min(len(RINGS) - 1, i + k))] for k in (-1, 0, 1, 2)]
+    t = (f - p[1][0]) / (p[2][0] - p[1][0])
+    h = p[2][0] - p[1][0]
+    m1 = (p[2][column] - p[0][column]) / (p[2][0] - p[0][0]) * h
+    m2 = (p[3][column] - p[1][column]) / (p[3][0] - p[1][0]) * h
+    t2, t3 = t * t, t * t * t
+    return ((2 * t3 - 3 * t2 + 1) * p[1][column] + (t3 - 2 * t2 + t) * m1
+            + (-2 * t3 + 3 * t2) * p[2][column] + (t3 - t2) * m2)
+
+
+def skull(f, angle, grow=0.0):
+    """A point on the head; angle 0 faces forward, positive goes to its left."""
+    a = math.radians(angle)
+    s, c = math.sin(a), math.cos(a)
+    width = spline(f, 1)
+    depth = spline(f, 2) if c >= 0 else spline(f, 3)
+    if f < 1.0:
+        width, depth = width + grow, depth + grow
+    else:
+        width = depth = 0.0
+    power = 2.0 / (2.35 if c >= 0 else 2.0)  # a flatter face than a circle
+    x = width * math.copysign(abs(s) ** power, s)
+    y = CENTRE_Y - depth * math.copysign(abs(c) ** power, c)
+    z = CHIN + f * (CROWN - CHIN) + grow * f * f
+    return Vector((x, y, z))
+
+
+def head_object(name, rig, verts, faces, mats, face_mats=None):
+    """A mesh that follows the head bone rigidly."""
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    for m in mats:
+        mesh.materials.append(m)
+    for i, poly in enumerate(mesh.polygons):
+        poly.use_smooth = True
+        if face_mats:
+            poly.material_index = face_mats[i]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.vertex_groups.new(name="head").add(range(len(mesh.vertices)), 1.0, "REPLACE")
+    obj.parent = rig
+    obj.modifiers.new("rig", "ARMATURE").object = rig
+    return obj
+
+
+class Shape:
+    """Collects vertices and faces for head parts."""
+
+    def __init__(self):
+        self.verts, self.faces, self.mats = [], [], []
+
+    def grid(self, rows, mat=0, closed=True):
+        """Joins rows of equally many points."""
+        start, n = len(self.verts), len(rows[0])
+        for row in rows:
+            self.verts.extend(row)
+        for r in range(len(rows) - 1):
+            for k in range(n if closed else n - 1):
+                a, b = start + r * n + k, start + r * n + (k + 1) % n
+                self.faces.append((a, b, b + n, a + n))
+                self.mats.append(mat)
+
+    def blob(self, centre, radii, mat=0, turn=None, seg=14, rings=9):
+        rows = []
+        for j in range(rings + 1):
+            t = math.pi * j / rings
+            row = []
+            for k in range(seg):
+                a = 2 * math.pi * k / seg
+                p = Vector((radii[0] * math.sin(t) * math.cos(a), radii[1] * math.sin(t) * math.sin(a),
+                            radii[2] * math.cos(t)))
+                row.append(Vector(centre) + (turn @ p if turn else p))
+            rows.append(row)
+        self.grid(rows, mat)
+
+    def tube(self, points, radii, mat=0, seg=10):
+        rows = []
+        for i, p in enumerate(points):
+            d = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
+            u = d.orthogonal().normalized()
+            v = d.cross(u)
+            rows.append([p + (u * math.cos(a) + v * math.sin(a)) * radii[i]
+                         for a in (2 * math.pi * k / seg for k in range(seg))])
+        self.grid(rows, mat)
+
+
+def make_head(rig, skin):
+    """The head; its front carries flat UVs for the painted face."""
+    shape = Shape()
+    rows = []
+    for j in range(45):
+        f = j / 44
+        row = []
+        for k in range(64):
+            p = skull(f, k * 360 / 64)
+            if p.y < CENTRE_Y:  # a small pointed nose
+                p.y -= 0.009 * math.exp(-(p.x / 0.010) ** 2 - ((p.z - NOSE_Z - 0.004) / 0.010) ** 2)
+            row.append(p)
+        rows.append(row)
+    shape.grid(rows)
+    head = head_object("Head", rig, shape.verts, shape.faces, [skin])
+    uv = head.data.uv_layers.new(name="face")
+    for poly in head.data.polygons:
+        front = poly.center.y < CENTRE_Y + 0.01
+        for li in poly.loop_indices:
+            co = head.data.vertices[head.data.loops[li].vertex_index].co
+            uv.data[li].uv = face_uv(co.x, co.z) if front else (0.004, 0.004)
+    return head
+
+
+def make_ears(rig, skin, dark):
+    shape = Shape()
+    for side in (1, -1):
+        turn = Matrix.Rotation(math.radians(-14 * side), 3, "Z")
+        centre = Vector((0.101 * side, CENTRE_Y + 0.022, 1.160))
+        shape.blob(centre, (0.011, 0.022, 0.034), 0, turn)
+        shape.blob(centre + Vector((0.008 * side, -0.003, 0.0)), (0.0055, 0.009, 0.017), 1, turn)
+    return head_object("Ears", rig, shape.verts, shape.faces, [skin, dark], shape.mats)
+
+
+# --- hair ------------------------------------------------------------------
+
+def interpolate(keys, x):
+    for (x0, y0), (x1, y1) in zip(keys, keys[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return keys[-1][1]
+
+
+def teeth(angle, period, depth):
+    """A zigzag along the fringe: 0 at the roots, -depth at the tips."""
+    phase = (angle / period) % 1.0
+    return -depth * (1 - abs(2 * phase - 1))
+
+
+# An uneven fringe, as (angle, height): the low points are the tips of locks.
+CROP_FRINGE = ((-55, 0.71), (-50, 0.645), (-42.5, 0.74), (-35, 0.665), (-27.5, 0.755), (-17.5, 0.65),
+               (-10, 0.765), (-2.5, 0.685), (5, 0.775), (12.5, 0.645), (20, 0.75), (30, 0.68),
+               (35, 0.755), (45, 0.64), (50, 0.73), (55, 0.70))
+
+
+def cap(shape, line, grow=0.011, crown=0.008, flare=0.0, rows=18):
+    """Hair covering the skull down to line(angle), a height fraction."""
+    columns = []
+    for k in range(144):
+        angle = k * 2.5
+        signed = angle if angle <= 180 else angle - 360
+        low = line(signed)
+        column = []
+        for r in range(rows + 1):
+            t = (r / rows) ** 1.3  # more rows where the crown curves
+            f = 1 - (1 - low) * t
+            g = grow + crown * max(0.0, f - 0.6) / 0.4 + flare * t ** 3
+            p = skull(max(f, 0.0), signed, g)
+            if f < 0.0:
+                p.z = CHIN + f * (CROWN - CHIN)
+            column.append(p)
+        columns.append(column)
+    shape.grid([[c[r] for c in columns] for r in range(rows + 1)])
+
+
+def crop_line(a):
+    """Short boy's cut: jagged fringe, sideburn points, short nape."""
+    side = abs(a)
+    if side <= 55:
+        return interpolate(CROP_FRINGE, a)
+    return interpolate(((55, 0.70), (66, 0.66), (74, 0.40), (82, 0.53), (98, 0.52),
+                        (120, 0.30), (145, 0.19), (180, 0.16)), side)
+
+
+def side_line(a):
+    """Longer fringe swept to one side."""
+    side = abs(a)
+    if side <= 56:
+        return interpolate(((-56, 0.58), (-10, 0.64), (30, 0.74), (56, 0.77)), a) + teeth(a, 22.5, 0.085) * (1.0 + 0.45 * math.sin(a * 0.11))
+    edge = 0.58 if a < 0 else 0.70
+    return interpolate(((56, edge), (70, 0.58), (76, 0.38), (86, 0.52), (100, 0.48),
+                        (125, 0.26), (180, 0.14)), side)
+
+
+def bangs_line(bottom):
+    """A girl's straight jagged bangs; the sides fall to "bottom"."""
+    def line(a):
+        side = abs(a)
+        if side <= 57.5:
+            return (0.69 + teeth(a, 11.5, 0.07) * (1.0 + 0.45 * math.sin(a * 0.17))
+                    + 0.02 * math.cos(math.radians(a * 2.5)))
+        return interpolate(((57.5, 0.66), (70, bottom), (180, bottom - 0.02)), side)
+    return line
+
+
+def hair_style(name, rig, mats):
+    shape = Shape()
+    if name == "crop":
+        cap(shape, crop_line, grow=0.011, crown=0.010)
+    elif name == "side":
+        cap(shape, side_line, grow=0.014, crown=0.016)
+    elif name == "spike":
+        cap(shape, crop_line, grow=0.011)
+        for f, angle, size in ((0.99, 0, 1.0), (0.93, 35, 0.9), (0.93, -35, 0.9), (0.95, 110, 1.0),
+                               (0.95, -110, 1.0), (0.93, 180, 0.9), (0.86, 0, 0.8), (0.83, 70, 0.7),
+                               (0.83, -70, 0.7), (0.80, 145, 0.8), (0.80, -145, 0.8)):
+            base = skull(f, angle, 0.0)
+            out = (base - Vector((0, CENTRE_Y, 1.18))).normalized()
+            lean = (out + Vector((0, -0.45, 0.35))).normalized()
+            points = [base + lean * (0.050 * size * t) for t in (0.0, 0.35, 0.7, 1.0)]
+            shape.tube(points, [0.030 * size, 0.022 * size, 0.012 * size, 0.0005])
+    elif name == "bob":
+        cap(shape, bangs_line(0.02), grow=0.015, crown=0.008, flare=0.020)
+    elif name == "pony":
+        cap(shape, bangs_line(0.34), grow=0.013)
+        root = skull(0.80, 180, 0.012)
+        points = [root + Vector(p) for p in ((0, -0.005, 0), (0, 0.045, 0.012), (0, 0.075, -0.035),
+                                             (0, 0.080, -0.100), (0, 0.068, -0.160), (0, 0.055, -0.200))]
+        shape.tube(points, [0.026, 0.040, 0.043, 0.036, 0.024, 0.001], 0, 14)
+        shape.blob(root + Vector((0, 0.022, 0.006)), (0.032, 0.014, 0.032), 1)
+    elif name == "twin":
+        cap(shape, bangs_line(0.34), grow=0.013)
+        for side in (1, -1):
+            root = skull(0.56, 112 * side, 0.012)
+            points = [root + Vector((x * side, y, z)) for x, y, z in (
+                (0, 0, 0), (0.040, 0.006, -0.004), (0.060, 0.010, -0.050), (0.062, 0.012, -0.110),
+                (0.052, 0.012, -0.160))]
+            shape.tube(points, [0.020, 0.034, 0.032, 0.022, 0.001], 0, 12)
+            shape.blob(root + Vector((0.012 * side, 0.003, 0)), (0.013, 0.026, 0.026), 1)
+    elif name == "peci":
+        cap(shape, crop_line, grow=0.008, crown=0.0)
+        rows = []
+        for z, scale, lift in ((0.77, 1.00, 0.000), (0.90, 0.99, 0.010), (1.00, 0.90, 0.016),
+                               (1.00, 0.50, 0.026), (1.00, 0.00, 0.028)):
+            row = []
+            for k in range(48):
+                a = 2 * math.pi * k / 48
+                wide, long = 0.116 * scale, 0.128 * scale
+                row.append(Vector((wide * math.sin(a), CENTRE_Y + 0.012 - long * math.cos(a),
+                                   CHIN + z * (CROWN - CHIN) + lift + 0.012 * scale * math.cos(a) * (z - 0.77))))
+            rows.append(row)
+        shape.grid(rows, 2)
+    else:
+        raise ValueError(name)
+    return head_object("Hair_" + name, rig, shape.verts, shape.faces, mats, shape.mats)
+
+
+HAIR_STYLES = ("crop", "side", "spike", "peci", "bob", "pony", "twin")
+
+
+# --- painted face ----------------------------------------------------------
+
+FACE_LEFT, FACE_BOTTOM, FACE_WIDTH, FACE_HEIGHT = -0.12, 1.04, 0.24, 0.30
+
+
+def face_uv(x, z):
+    return ((x - FACE_LEFT) / FACE_WIDTH, (z - FACE_BOTTOM) / FACE_HEIGHT)
+
+
+class Painter:
+    """Draws on a transparent canvas in head coordinates (metres)."""
+
+    def __init__(self, width=1024, scale=2):
+        self.scale = scale
+        self.w, self.h = width * scale, int(width * FACE_HEIGHT / FACE_WIDTH) * scale
+        self.px = np.zeros((self.h, self.w, 4), dtype=np.float32)
+        self.px[..., :3] = SKIN
+        xs = FACE_LEFT + (np.arange(self.w) + 0.5) / self.w * FACE_WIDTH
+        zs = FACE_BOTTOM + (np.arange(self.h) + 0.5) / self.h * FACE_HEIGHT
+        self.x, self.z = np.meshgrid(xs.astype(np.float32), zs.astype(np.float32))
+
+    def paint(self, mask, color, alpha=1.0):
+        under = self.px[mask]
+        a = under[:, 3:4]
+        out = alpha + a * (1 - alpha)
+        under[:, :3] = (np.array(color, dtype=np.float32) * alpha + under[:, :3] * a * (1 - alpha)) / out
+        under[:, 3:4] = out
+        self.px[mask] = under
+
+    def disc(self, cx, cz, rx, rz):
+        return ((self.x - cx) / rx) ** 2 + ((self.z - cz) / rz) ** 2 < 1.0
+
+    def stroke(self, points, widths, color, alpha=1.0):
+        """A line through points whose thickness varies."""
+        mask = np.zeros(self.x.shape, dtype=bool)
+        for (ax, az), (bx, bz), wa, wb in zip(points, points[1:], widths, widths[1:]):
+            dx, dz = bx - ax, bz - az
+            length = dx * dx + dz * dz or 1e-9
+            t = np.clip(((self.x - ax) * dx + (self.z - az) * dz) / length, 0, 1)
+            d = np.hypot(self.x - ax - t * dx, self.z - az - t * dz)
+            mask |= d < (wa + (wb - wa) * t) / 2
+        self.paint(mask, color, alpha)
+
+    def result(self):
+        s = self.scale
+        h, w = self.h // s, self.w // s
+        # Average the supersamples, weighting colour by coverage.
+        weighted = self.px.copy()
+        weighted[..., :3] *= weighted[..., 3:4]
+        small = weighted.reshape(h, s, w, s, 4).mean(axis=(1, 3))
+        alpha = small[..., 3:4]
+        rgb = np.where(alpha > 1e-4, small[..., :3] / np.maximum(alpha, 1e-4), np.array(SKIN, dtype=np.float32))
+        return np.concatenate([rgb, alpha], axis=-1)
+
+
+def paint_face(girl):
+    """Large half-lidded anime eyes, thin brows, a flat mouth."""
+    line, white, shade = (0.12, 0.065, 0.050), (0.97, 0.94, 0.91), (0.74, 0.66, 0.64)
+    iris, rim, pupil = (0.42, 0.22, 0.11), (0.19, 0.09, 0.05), (0.07, 0.035, 0.025)
+    crease = (0.43, 0.24, 0.17)
+    p = Painter()
+    half, centre_x, centre_z = 0.0325, 0.050, 1.165
+    steps = [i / 24 * 2 - 1 for i in range(25)]  # -1 inner corner, 1 outer
+
+    def upper(s):
+        return centre_z + 0.0128 * max(0.0, 1 - abs(s) ** 4.0) ** 0.6 + 0.0024 * s
+
+    def lower(s):
+        return centre_z - 0.0185 * max(0.0, 1 - abs(s) ** 2.2) ** 0.8 + 0.0030 * s
+
+    for side in (1, -1):
+        s = (p.x * side - centre_x) / half
+        inside = (np.abs(s) < 1)
+        top = centre_z + 0.0128 * np.clip(1 - np.abs(s) ** 4.0, 0, 1) ** 0.6 + 0.0024 * s
+        bottom = centre_z - 0.0185 * np.clip(1 - np.abs(s) ** 2.2, 0, 1) ** 0.8 + 0.0030 * s
+        eye = inside & (p.z < top) & (p.z > bottom)
+        p.paint(eye, white)
+        p.paint(eye & (p.z > top - 0.0075), shade)
+        cx, cz = side * (centre_x - 0.002), centre_z - 0.0010
+        p.paint(eye & p.disc(cx, cz, 0.0183, 0.0200), rim)
+        p.paint(eye & p.disc(cx, cz, 0.0158, 0.0175), iris)
+        p.paint(eye & p.disc(cx, cz + 0.0090, 0.0158, 0.0110), rim, 0.75)
+        p.paint(eye & p.disc(cx, cz, 0.0078, 0.0092), pupil)
+        p.paint(eye & p.disc(cx - 0.0068, cz + 0.0050, 0.0046, 0.0046), (1, 1, 1))
+        p.paint(eye & p.disc(cx + 0.0062, cz - 0.0078, 0.0022, 0.0022), (1, 1, 1), 0.85)
+
+        def at(v, z):
+            return (side * (centre_x + v * half), z)
+
+        lid = [at(v, upper(v)) for v in steps]
+        thick = [0.0028 + 0.0036 * min(1.0, (v + 1) / 1.5) for v in steps]
+        flick = 0.0085 if girl else 0.0052
+        lid.append(at(1.0 + flick / half, upper(1.0) + flick * 0.75))
+        thick.append(0.0012)
+        p.stroke(lid, thick, line)
+        if girl:  # two extra lashes
+            for v in (0.62, 0.86):
+                p.stroke([at(v, upper(v)), at(v + 0.20, upper(v) + 0.0085)], [0.0030, 0.0006], line)
+        p.stroke([at(v, lower(v)) for v in steps[13:]], [0.0006 + 0.0016 * (v + 0.1) for v in steps[13:]], line, 0.85)
+        p.stroke([at(v, upper(v) + 0.0100) for v in steps[4:22]], [0.0014] * 18, crease, 0.75)
+        brow_w = 0.0028 if girl else 0.0042
+        brow = [(side * (0.024 + 0.060 * i / 12), 1.2045 + 0.0032 * math.sin(math.pi * i / 12))
+                for i in range(13)]
+        p.stroke(brow, [brow_w * (1.0 - 0.7 * i / 12) for i in range(13)], line)
+
+    p.stroke([(0.0050, NOSE_Z + 0.0065), (0.0012, NOSE_Z)], [0.0006, 0.0024], crease)
+    p.stroke([(-0.0190, 1.0943), (-0.007, 1.0947), (0.007, 1.0947), (0.0190, 1.0943)],
+             [0.0010, 0.0027, 0.0027, 0.0010], (0.34, 0.15, 0.12))
+    p.stroke([(-0.006, 1.0865), (0.006, 1.0865)], [0.0022, 0.0022], (0.64, 0.38, 0.29), 0.7)
+    return p.result()
+
+
+def make_heads(rig, folder):
+    skin, dark = material("face", color=SKIN), material("skin_dark", color=SKIN_DARK)
+    body_skin = bpy.data.materials["skin"]
+    hair = material("hair", color=HAIR)
+    tie = material("tie", color=(0.86, 0.20, 0.30))
+    peci = material("peci", color=(0.10, 0.10, 0.13))
+    parts = [make_head(rig, skin), make_ears(rig, body_skin, dark)]
+    parts += [hair_style(name, rig, [hair, tie, peci]) for name in HAIR_STYLES]
+    for name, girl in (("face_boy", False), ("face_girl", True)):
+        image = new_image(name, paint_face(girl), folder)
+        image.filepath_raw = os.path.join(MODELS, name + ".png")
+        image.save()
+    return parts
 
 
 # --- animation -------------------------------------------------------------
@@ -469,6 +831,8 @@ class Target:
         return offset + Vector((0, 0, error))
 
     def key(self, frame, deltas, offset):
+        # A big head looks sullen with the chin down, so it is carried higher.
+        deltas = dict(deltas, head=deltas["head"] @ turn(lean=-HEAD_LIFT))
         for bone in self.bones:
             n = bone.name
             parent = deltas[bone.parent.name] if bone.parent else Quaternion()
@@ -579,6 +943,8 @@ def posed(target, spec, fingers):
     sit = spec.get("sit", 0.0)  # 0 = standing on the feet, 1 = seated at "hips"
     if sit > 0.0:
         offset.z += (spec["hips"] - target.head["pelvis"].z - offset.z) * sit
+        # Halfway into a fall the legs could otherwise pass through the floor.
+        offset.z = max(offset.z, target.ground(deltas, offset).z)
     offset.z += spec.get("lift", 0.0)
     return deltas, offset
 
@@ -750,71 +1116,13 @@ def reset_pose(rig):
         bone.location = Vector()
 
 
-# --- preview ---------------------------------------------------------------
-
-def preview(rig, lengths, folder):
-    scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x, scene.render.resolution_y = 480, 600
-    scene.world = bpy.data.worlds.new("w")
-    scene.world.use_nodes = True
-    bg = scene.world.node_tree.nodes["Background"]
-    bg.inputs["Color"].default_value = (0.47, 0.6, 0.75, 1)
-    bg.inputs["Strength"].default_value = 0.85
-    scene.view_settings.view_transform = "Standard"
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 2.4
-    sun.data.color = (1.0, 0.9, 0.76)
-    sun.rotation_euler = (math.radians(48), math.radians(-28), 0)
-    scene.collection.objects.link(sun)
-    bpy.ops.mesh.primitive_plane_add(size=8)
-    ground = bpy.data.materials.new("ground")
-    ground.use_nodes = True
-    ground.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.3, 0.17, 0.08, 1)
-    bpy.context.object.data.materials.append(ground)
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    cam.data.lens = 70
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-
-    def shoot(label, azimuth, elevation, clip, at, distance=3.6, height=0.68):
-        # azimuth 0 looks at the face; positive moves round to its left side
-        a, e = math.radians(azimuth - 90), math.radians(elevation)
-        focus = Vector((0, 0, height))
-        cam.location = focus + Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))) * distance
-        cam.rotation_euler = (focus - cam.location).to_track_quat("-Z", "Y").to_euler()
-        for track in rig.animation_data.nla_tracks:
-            track.mute = track.name != clip
-        reset_pose(rig)
-        scene.frame_set(round(lengths.get(clip, 0) * at))
-        scene.render.filepath = os.path.join(folder, label + ".png")
-        bpy.ops.render.render(write_still=True)
-
-    shoot("01", 0, 5, "idle", 0)
-    shoot("02", 40, 8, "idle", 0)
-    shoot("03", 12, 2, "idle", 0, 1.15, 1.2)
-    shoot("04", 180, 12, "idle", 0)
-    shoot("05", 75, 8, "run", 0.1)
-    shoot("06", 75, 8, "run", 0.6)
-    shoot("07", 60, 10, "hold", 0)
-    shoot("08", 60, 10, "throw", 0.15)
-    shoot("09", 60, 10, "throw", 0.45)
-    shoot("10", 55, 12, "pickup", 0.5)
-    shoot("11", 45, 15, "build", 0.3)
-    shoot("12", 55, 15, "hit", 0.2)
-    shoot("13", 55, 18, "hit", 1.0)
-    shoot("14", 35, 15, "sit", 0)
-    shoot("15", 15, 8, "cheer", 0.45)
-    shoot("16", 35, 45, "idle", 0, 4.4)
-
-
 def main():
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
     folder = tempfile.mkdtemp(prefix="anak-")
-    body, rig, parts = make_child()
-    meshes = dress(body, rig, parts, folder)
+    os.makedirs(MODELS, exist_ok=True)
+    body, rig, suit = make_child()
+    meshes = dress(body, rig, suit, folder) + make_heads(rig, folder)
     lengths = animate(rig)
     for track in rig.animation_data.nla_tracks:
         track.mute = False
@@ -822,19 +1130,11 @@ def main():
     select_only(rig)
     for obj in meshes:
         obj.select_set(True)
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True,
                               export_animation_mode="NLA_TRACKS", export_morph=False)
-    for track in rig.animation_data.nla_tracks:
-        track.mute = True
-    print("verts", sum(len(o.data.vertices) for o in meshes),
-          "height", round(max(v.co.z for v in parts["hair"].data.vertices), 3))
+    print("verts", {o.name: len(o.data.vertices) for o in meshes})
     print("clips", lengths)
     print("wrote", OUT, os.path.getsize(OUT), "bytes")
-    if "--preview" in args:
-        out = args[args.index("--preview") + 1]
-        os.makedirs(out, exist_ok=True)
-        preview(rig, lengths, out)
 
 
 main()
