@@ -15,6 +15,7 @@ const Ui := preload("res://scripts/art/ui_style.gd")
 const OnlineScreens := preload("res://scripts/online_screens.gd")
 const LessonScreens := preload("res://scripts/lesson_screens.gd")
 const NetBadge := preload("res://scripts/net_badge.gd")
+const MenuScreen := preload("res://scripts/menu_screen.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -50,12 +51,11 @@ const SHOUTS := {
 	"awas": [20, Ui.RED, Ui.PAPER, -0.06],
 }
 
-var menu: Control
+var menu: MenuScreen
 var help_panel: Control
 var match_ui: Control
 var result: Control
 var pause_panel: Control
-var status_label: Label
 var play_button: Button
 var build_bar: ProgressBar
 var charge_bar: ProgressBar
@@ -178,11 +178,11 @@ func flash(message: String, seconds := 1.8) -> void:
 
 ## A problem to tell the player about on the menu.
 func set_status(message: String) -> void:
-	status_label.text = message
-	status_label.visible = message != ""
+	menu.set_status(message)
 
 
 func show_sound(on: bool) -> void:
+	menu.show_sound(on)
 	for button in _sound_buttons:
 		button.text = "Suara: %s" % ("Nyala" if on else "Mati")
 
@@ -466,43 +466,16 @@ func _build_match() -> void:
 
 
 func _build_menu() -> void:
-	menu = Ui.full(self, 0.45)
-	var box := Ui.card(menu, 10)
-	var title := Ui.label(box, "LEMPAR\nSANDAL", 76, Ui.YELLOW, 20)
-	title.custom_minimum_size = Vector2(440, 180)
-	title.add_theme_constant_override("line_spacing", -18)
-	Ui.sandal_icon(title, Vector2(34, 82), 110, Ui.YELLOW, Ui.RED, -0.45)
-	Ui.sandal_icon(title, Vector2(406, 100), 110, Ui.PAPER_DARK, Ui.BLUE, 0.5)
-	Ui.label(box, "Main di lapangan kampung, seperti dulu.", 18)
-	var sizes := HBoxContainer.new()
-	sizes.alignment = BoxContainer.ALIGNMENT_CENTER
-	sizes.add_theme_constant_override("separation", 10)
-	box.add_child(sizes)
-	var group := ButtonGroup.new()
-	for n in [3, 5, 7]:
-		var b := Ui.button(sizes, "%d vs %d" % [n, n], Ui.PAPER_DARK, Ui.INK, 22, Vector2(120, 46))
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = n == 3
-		b.add_theme_stylebox_override("pressed", Ui.box(Ui.YELLOW, 16, 3, 2))
-		b.add_theme_stylebox_override("hover_pressed", Ui.box(Ui.YELLOW, 16, 3, 2))
-		b.pressed.connect(func(): team_size = n)
-	play_button = Ui.button(box, "Main Sendiri", Ui.RED, Ui.PAPER, 30, Vector2(380, 66))
-	play_button.pressed.connect(func(): play_pressed.emit(team_size))
-	online_button = Ui.button(box, "Main Bareng (Buat / Gabung Ruang)", Ui.BLUE, Ui.PAPER, 19, Vector2(380, 50))
-	online_button.pressed.connect(func(): online_pressed.emit())
-	var learn := HBoxContainer.new()
-	learn.add_theme_constant_override("separation", 10)
-	box.add_child(learn)
-	Ui.button(learn, "Latihan", Ui.YELLOW, Ui.INK, 21, Vector2(185, 46)).pressed.connect(func(): lesson_pressed.emit())
-	Ui.button(learn, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(185, 46)).pressed.connect(func(): help_panel.show())
-	status_label = Ui.label(box, "", 15, Ui.RED)
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.custom_minimum_size = Vector2(440, 0)
-	status_label.hide()  # takes no room on the card until there is something to say
-	var sound := _sound_button(menu, Vector2(160, 44))
-	_pin(sound, Vector2(1, 0), Rect2(-176, 16, 160, 44))
-	sound.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu = MenuScreen.new()
+	add_child(menu)
+	menu.play_pressed.connect(func(): play_pressed.emit(team_size))
+	menu.online_pressed.connect(func(): online_pressed.emit())
+	menu.lesson_pressed.connect(func(): lesson_pressed.emit())
+	menu.help_pressed.connect(func(): help_panel.show())
+	menu.sound_pressed.connect(func(): sound_toggled.emit())
+	menu.size_picked.connect(func(n: int): team_size = n)
+	play_button = menu.play_button
+	online_button = menu.online_button
 
 
 func _build_result() -> void:
