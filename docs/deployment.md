@@ -10,9 +10,12 @@ browser ──HTTPS / wss──> Cloudflare ──tunnel──> Coolify proxy :8
 A tunnel connects outwards from the server, so it works with or without
 carrier-grade NAT and no port has to be opened.
 
-**Not tried yet:** the image has not been built with Docker, and nothing has run
-on Coolify or behind Cloudflare. The steps follow the Coolify documentation as
-read on 25 December 2026.
+**Tried:** on 25 December 2026 the image was built for `linux/amd64` on an Apple
+M5 and run there under emulation: it reported healthy, served the compressed
+files, and solo play and an online room worked in a browser.
+
+**Not tried:** Coolify, Cloudflare and the Zenbook itself. Those steps follow the
+Coolify documentation as read the same day.
 
 ## 1. Look at the server
 
@@ -44,8 +47,9 @@ needed.
 | Healthcheck (dashboard) | Off; the image has its own |
 
 No environment variables or secrets are needed. The first build downloads about
-1.4 GB (Godot and its export templates). Docker keeps that step cached until
-something clears the build cache.
+1.7 GB (Godot, its export templates and the base images), which took about ten
+minutes on the connection it was tried on. Docker keeps that cached until
+something clears the build cache. The finished image is small.
 
 ## 3. Point the tunnel at Coolify
 

@@ -11,7 +11,7 @@ current.
 | 3 client and lobby | Done between two browser tabs. Two devices need HTTPS, so that check moves to milestone 6 |
 | 4 interpolation | Done; tried with about 120 ms round trip and 1% stalls. No prediction yet |
 | 5 rejoin and errors | Done |
-| 6 deployment | Image and [steps](deployment.md) written, not tried. Chosen: Cloudflare Tunnel, Coolify, anyone with a room code, 5 rooms, nicknames only |
+| 6 deployment | Image built and run on a Mac; [steps](deployment.md) for Coolify not tried. Chosen: Cloudflare Tunnel, Coolify, anyone with a room code, 5 rooms, nicknames only |
 | 7 playtest | Not started |
 
 ## Goal

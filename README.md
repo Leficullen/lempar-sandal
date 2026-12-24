@@ -99,7 +99,9 @@ running server with players; see [capacity](docs/deployment.md#capacity).
 - **Not checked online:** two devices, two real people, a real network, or how
   moving and dodging feel with delay (the dodge is the most sensitive).
 - The load test on an Apple M5 over `localhost`: 5 rooms of 7 vs 7 kept full
-  speed. The Docker image has not been built.
+  speed.
+- The Docker image, built for `linux/amd64` and run under emulation on the same
+  Mac: healthy, and solo play and an online room worked in a browser.
 - **Not checked:** game feel, how the sounds sound (they were only confirmed to
   play), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
@@ -129,6 +131,7 @@ steps are in [docs/assets.md](docs/assets.md).
 
 - Prediction of your own child online (your moves appear after the round trip
   plus 100 ms)
-- The deployment itself: the image and the steps are written, but untried
+- The deployment itself: the image works on a Mac, but Coolify and Cloudflare
+  are untried
 - Difficulty settings, volume control, gamepad and touch controls
 - Faces do not change expression
