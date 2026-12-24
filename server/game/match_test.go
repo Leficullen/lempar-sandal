@@ -374,3 +374,16 @@ func TestBotMatchesTerminateAndAreDeterministic(t *testing.T) {
 			size, size, knock, hit, place, won, lost, recover)
 	}
 }
+
+// Reaching a loose sandal is enough for a defender; an attacker never takes it.
+func TestDefenderPicksUpByReaching(t *testing.T) {
+	for _, id := range []int{0, 3} {
+		m := chase()
+		p := m.Players[id]
+		m.Sandal = Sandal{X: p.X + 0.5, Z: p.Z, State: SandalLoose, Holder: -1, target: -1}
+		m.stepPickup()
+		if got, want := m.Sandal.Holder == id, p.Team != m.AttackTeam; got != want {
+			t.Fatalf("player %d holds the sandal: %v, want %v", id, got, want)
+		}
+	}
+}

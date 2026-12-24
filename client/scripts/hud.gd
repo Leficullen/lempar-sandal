@@ -32,7 +32,8 @@ berjalan.
 WASD / panah: jalan        Mouse: arah
 Tahan klik kiri lalu lepas: lempar
 Klik kanan / Q: oper ke teman
-Tahan E: ambil sandal (penjaga) atau susun sandal (penyerang)
+Penjaga: dekati sandal lempar untuk mengambilnya
+Tahan E: susun sandal (penyerang)
 Spasi: menghindar          Esc: menu
 Roda mouse: perbesar / perkecil          M: suara nyala / mati"""
 ## Shouts: size, burst colour, text colour, tilt. Kept small, so that they
@@ -259,7 +260,7 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 		elif holding:
 			hint = "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
 		else:
-			hint = "Dekati sandal lempar dan tahan E untuk mengambil."
+			hint = "Dekati sandal lempar untuk mengambilnya."
 	if _hint_text.text != hint:
 		_hint_text.text = hint
 		_hint.size = Vector2.ZERO

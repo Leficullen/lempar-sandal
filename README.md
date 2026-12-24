@@ -54,7 +54,7 @@ words in `client/scripts/lesson_screens.gd`.
 | Mouse | Aim |
 | Hold left click, release | Throw |
 | Right click / Q | Pass to a teammate |
-| Hold E | Pick up the sandal (defender) or rebuild (attacker) |
+| Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
 | Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
 | Esc | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |

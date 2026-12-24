@@ -56,7 +56,6 @@ func TestLessonCanBeFinished(t *testing.T) {
 			}
 		case LessonPickup:
 			in = walkTo(you, m.Sandal.X, m.Sandal.Z)
-			in.Interact = true
 		case LessonPass:
 			f := m.Players[friend]
 			in = Input{Pass: m.Sandal.Holder == learner, Aim: math.Atan2(f.Z-you.Z, f.X-you.X)}

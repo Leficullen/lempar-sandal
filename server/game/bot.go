@@ -166,16 +166,12 @@ func (m *Match) thinkDefend(p *Player) Input {
 			}
 		}
 		if closer < 2 {
-			in := m.goTo(p, s.X, s.Z, m.Cfg.PickupReach*0.5)
-			in.Interact = true
-			return in
+			return m.goTo(p, s.X, s.Z, m.Cfg.PickupReach*0.5)
 		}
 	}
 	// Surround the stack so that a pass can reach any side.
 	a := float64(p.Slot) / float64(m.Cfg.TeamSize) * 2 * math.Pi
-	in := m.goTo(p, math.Cos(a)*4.5, math.Sin(a)*4.5, 0.5)
-	in.Interact = true
-	return in
+	return m.goTo(p, math.Cos(a)*4.5, math.Sin(a)*4.5, 0.5)
 }
 
 func (m *Match) thinkHolder(p *Player) Input {

@@ -259,7 +259,7 @@ func (l *Lesson) moveSandal(cmds []Input) {
 	m.Sandal.idle = 0 // nothing is put back by itself in a lesson
 	if m.Phase != PhaseThrow {
 		m.stepSandal()
-		m.stepPickup(cmds)
+		m.stepPickup()
 		if lessonSteps[l.index] == LessonBuild {
 			m.stepRebuild(cmds)
 		}

@@ -30,6 +30,7 @@ tiebreaker, and bot players.
    round if every attacker is out or the timer expires.
 4. Teams swap roles. A match is 6 rounds.
 
+A defender picks up a loose sandal by reaching it; no button is needed.
 A defender holding the sandal cannot move. Attackers cannot touch the sandal in
 the chase phase. Only a sandal **thrown** by a defender and still moving fast can
 eliminate; passes, loose sandals and teammates are never affected.
