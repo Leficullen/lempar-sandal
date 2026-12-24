@@ -35,7 +35,8 @@ the chase phase. Only a sandal **thrown** by a defender and still moving fast ca
 eliminate; passes, loose sandals and teammates are never affected.
 
 Rebuilding: stay within reach of the stack, stand still and hold the interact
-button. Each sandal takes 1.5 s. Placed sandals stay placed. A sandal being
+button. Each sandal takes 1.6 s in 3v3, 2 s in 5v5 and 2.7 s in 7v7. Placed sandals
+stay placed. A sandal being
 placed is lost if the builder moves, lets go, dodges or is hit. One builder at a
 time; other attackers cannot speed it up.
 
