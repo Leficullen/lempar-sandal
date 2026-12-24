@@ -81,6 +81,7 @@ func _ready() -> void:
 	add_child(lesson)  # under the pause menu, over everything before it
 	_build_pause()
 	add_child(online)
+	online.entry_toggled.connect(_update_menu)
 	_build_help()
 	for button in find_children("*", "Button", true, false):
 		button.pressed.connect(func(): clicked.emit())
@@ -312,7 +313,7 @@ func _show_only(which: Control) -> void:
 
 ## The menu's signs stay out of the way of a board opened over them.
 func _update_menu() -> void:
-	menu.visible = _current == menu and not help_panel.visible
+	menu.visible = _current == menu and not help_panel.visible and not online.entry_open()
 
 
 # --- building the screens ------------------------------------------------------
