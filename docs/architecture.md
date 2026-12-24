@@ -1,0 +1,63 @@
+# Architecture
+
+Target: desktop browsers, keyboard and mouse. Hosting: the owner's home server.
+
+```
+server/game        match rules, physics, bots (pure Go, deterministic)
+server/room        online rooms and lobby
+server/cmd/server  web files, /ws and /healthz; one goroutine per room
+server/cmd/wasm    exposes server/game to the web page for solo play
+server/cmd/webserve  static file server for solo testing only
+client             Godot 4.8 project (GDScript, Compatibility renderer)
+```
+
+## One set of rules
+
+Solo play compiles `server/game` to WebAssembly and runs it in the page. Online
+play runs the same package in the Go server, which is authoritative. The client
+only sends inputs and draws snapshots in both modes, so rules cannot drift
+between offline and online. `client/scripts/net` holds the two sources of a
+match: `local_session.gd` and `online_session.gd`.
+
+Consequence: solo play needs a web build. Running the Godot project natively in
+the editor cannot start a solo match.
+
+## Online
+
+JSON over WebSocket, compressed with its window kept between messages
+(`github.com/coder/websocket`, ISC). The messages are in `server/room/protocol.go`;
+change `Version` there and `VERSION` in `online_session.gd` together.
+
+- Each room has one goroutine that owns its match, so the rules need no locks.
+- The server sends a snapshot every tick. The client draws 100 ms behind and
+  interpolates (`net/interpolation.gd`). There is no prediction.
+- A player silent for two seconds, such as a hidden tab, is sent no snapshots
+  until they speak again, so that the browser's buffer cannot overflow.
+- Each player holds a token that gets the same child back after a reload or a
+  dropped connection. A room with nobody in it closes after two minutes.
+
+WebSocket runs over TCP, so packet loss causes stalls that UDP would avoid.
+WebRTC data channels are the fallback if playtests show that is a problem. To
+deploy, one domain serves the static files over HTTPS and `wss://`.
+
+## Art
+
+`scripts/make_character.py` builds one animated child body in Blender, with
+every hair style in the same file (see [assets](assets.md)). At spawn the client
+keeps one hair style and tints the materials (`client/scripts/kid.gd`), so all
+children share one skeleton and one set of animations. Faces are painted
+textures laid over the skin colour. A two-tone shader and an outline pass
+(`client/shaders`) draw them.
+
+The sandals, plants, buildings and props are meshes built in code at start-up
+(`client/scripts/art`), so they add nothing to the download. `field.gd` lays
+them out from the match's field size and obstacles, merging what it can into few
+meshes; the bamboo grove is drawn with `MultiMesh`. `sandal_view.gd` draws the
+sandals from the simulation's state and events and never decides a hit. The
+screens are built in code too (`hud.gd`, `art/ui_style.gd`). Sounds are WAV
+files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
+
+A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
+sun uses two shadow layers, and the ground, lettering and ears cast no shadow.
+Skinned animation was far slower under macOS's native OpenGL than under ANGLE, so
+measure performance in a browser or with `--rendering-driver opengl3_angle`.

@@ -1,0 +1,439 @@
+// Package room runs the lobby and the online match for a group of friends.
+package room
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	mrand "math/rand/v2"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/Leficullen/lempar-sandal/server/game"
+)
+
+const (
+	emptyLimit = 2 * 60 * game.TickRate // an empty room closes after two minutes
+	staleInput = game.TickRate / 2      // a silent player's child stops walking
+	awayAfter  = 2 * game.TickRate      // no snapshots for someone silent this long
+	maxName    = 12
+)
+
+// Conn is one player's connection. Send must not block.
+type Conn interface {
+	Send([]byte)
+	Close()
+}
+
+type member struct {
+	Member
+	token string
+	conn  Conn // nil while dropped
+
+	held              game.Input // latest movement, aim and interact
+	throw, pass, once bool       // one-shot actions waiting for the next tick
+	power             float64
+	age               int // ticks since the last input
+	quiet             int // ticks since any message
+}
+
+// Room holds the people, and the match while there is one. It is not safe for
+// concurrent use: Hub gives each room one goroutine.
+type Room struct {
+	Code    string
+	size    int
+	members []*member // in the order they joined
+	nextID  int
+	host    int
+	match   *game.Match
+	empty   int // ticks with nobody connected
+}
+
+// New makes an empty room. A size other than 5 or 7 means 3 a side.
+func New(code string, size int) *Room {
+	return &Room{Code: code, size: game.DefaultConfig(size).TeamSize, host: -1}
+}
+
+// Phase reports whether the room is in the lobby, in a match or showing results.
+func (r *Room) Phase() string {
+	switch {
+	case r.match == nil:
+		return PhaseLobby
+	case r.match.Phase == game.PhaseMatchEnd:
+		return PhaseResult
+	}
+	return PhaseMatch
+}
+
+// Join adds a player, or gives a dropped one their child back when a token
+// matches. token is the joining tab's own and wins over its old connection;
+// spare is one the browser kept from a closed tab, and never pushes out a
+// player who is still connected. During a match a newcomer takes over a bot.
+func (r *Room) Join(conn Conn, name, token, spare string) (int, error) {
+	m := r.byToken(token)
+	if old := r.byToken(spare); m == nil && old != nil && !old.Online {
+		m = old
+	}
+	if m != nil {
+		if m.conn != nil && m.conn != conn {
+			m.conn.Close()
+		}
+		m.conn, m.Online, m.held, m.quiet = conn, true, game.Input{}, 0
+		if r.match != nil && m.Player >= 0 {
+			r.match.SetBot(m.Player, false)
+		}
+		r.greet(m)
+		return m.ID, nil
+	}
+	if len(r.members) >= 2*r.size {
+		return -1, ErrFull
+	}
+	m = &member{Member: Member{ID: r.nextID, Name: cleanName(name, r.nextID), Player: -1, Online: true},
+		token: newToken(), conn: conn}
+	r.nextID++
+	if r.count(1) < r.count(0) {
+		m.Team = 1
+	}
+	if r.Phase() == PhaseMatch {
+		m.Player = r.freeChild(m.Team)
+		r.match.SetBot(m.Player, false)
+	}
+	r.members = append(r.members, m)
+	r.greet(m)
+	return m.ID, nil
+}
+
+func (r *Room) greet(m *member) {
+	send(m, welcomeMessage{"welcome", m.ID, m.token, r.Code})
+	r.fixHost()
+	r.broadcastRoom()
+	if r.match != nil && m.Player >= 0 {
+		r.sendStart(m)
+	}
+}
+
+// Handle applies a message from member id. Refusals are sent back to them.
+func (r *Room) Handle(id int, msg ClientMessage) {
+	m := r.byID(id)
+	if m == nil {
+		return
+	}
+	if m.quiet > awayAfter {
+		r.catchUp(m)
+	}
+	m.quiet = 0
+	var err error
+	switch msg.T {
+	case "input":
+		r.input(m, msg.Input)
+	case "team":
+		err = r.setTeam(m, msg.Team)
+	case "size":
+		err = r.setSize(m, msg.Size)
+	case "start":
+		err = r.start(m)
+	case "lobby":
+		err = r.backToLobby(m)
+	case "leave":
+		r.remove(m)
+		// Leaving on purpose frees the room at once; a dropped connection or
+		// a reload gets two minutes to come back.
+		if len(r.members) == 0 {
+			r.empty = emptyLimit
+		}
+	case "ping":
+		send(m, pongMessage{"pong", msg.TS})
+	}
+	if e, ok := err.(Error); ok {
+		send(m, errorMessage{"error", e.Code, e.Message})
+	}
+}
+
+// Disconnect notes that a connection closed. In a match the player's child is
+// kept for them and played by a bot; in the lobby they are simply gone.
+func (r *Room) Disconnect(id int, conn Conn) {
+	m := r.byID(id)
+	if m == nil || m.conn != conn { // a newer connection has taken over
+		return
+	}
+	if r.match == nil {
+		r.remove(m)
+		return
+	}
+	m.conn, m.Online = nil, false
+	r.match.SetBot(m.Player, true)
+	r.fixHost()
+	r.broadcastRoom()
+}
+
+// Tick advances the room by 1/30 s. The match waits while nobody is connected.
+func (r *Room) Tick() {
+	if !slices.ContainsFunc(r.members, func(m *member) bool { return m.Online }) {
+		r.empty++
+		return
+	}
+	r.empty = 0
+	for _, m := range r.members {
+		m.quiet++
+	}
+	if r.Phase() != PhaseMatch {
+		return
+	}
+	inputs := map[int]game.Input{}
+	for _, m := range r.members {
+		if m.Player < 0 || !m.Online {
+			continue
+		}
+		in := m.held
+		if m.age++; m.age > staleInput {
+			in = game.Input{Aim: in.Aim}
+		}
+		in.Throw, in.Pass, in.Dodge = m.throw, m.pass, m.once
+		if m.throw {
+			in.Power = m.power
+		}
+		m.throw, m.pass, m.once = false, false, false
+		inputs[m.Player] = in
+	}
+	events := r.match.Step(inputs)
+	r.sendSnapshot(r.match.Snapshot(events))
+	if r.Phase() == PhaseResult {
+		r.broadcastRoom()
+	}
+}
+
+// Expired reports that the room has been empty long enough to be dropped.
+func (r *Room) Expired() bool { return r.empty >= emptyLimit }
+
+func (r *Room) input(m *member, in game.Input) {
+	if r.match == nil {
+		return
+	}
+	m.throw = m.throw || in.Throw
+	m.pass = m.pass || in.Pass
+	m.once = m.once || in.Dodge
+	if in.Throw {
+		m.power = in.Power
+	}
+	m.held, m.age = in, 0
+}
+
+func (r *Room) setTeam(m *member, team int) error {
+	if r.match != nil || (team != 0 && team != 1) || team == m.Team {
+		return nil
+	}
+	if r.count(team) >= r.size {
+		return ErrTeamFull
+	}
+	m.Team = team
+	r.broadcastRoom()
+	return nil
+}
+
+func (r *Room) setSize(m *member, size int) error {
+	if r.match != nil || (size != 3 && size != 5 && size != 7) {
+		return nil
+	}
+	if m.ID != r.host {
+		return ErrNotHost
+	}
+	if r.count(0) > size || r.count(1) > size {
+		return ErrTooMany
+	}
+	r.size = size
+	r.broadcastRoom()
+	return nil
+}
+
+func (r *Room) start(host *member) error {
+	if r.Phase() == PhaseMatch {
+		return nil
+	}
+	if host.ID != r.host {
+		return ErrNotHost
+	}
+	r.dropOffline()
+	cfg := game.DefaultConfig(r.size)
+	cfg.Seed = uint64(mrand.Uint32())
+	var humans []int
+	next := [2]int{0, r.size}
+	for _, m := range r.members {
+		m.Player = next[m.Team]
+		next[m.Team]++
+		m.held, m.throw, m.pass, m.once = game.Input{}, false, false, false
+		humans = append(humans, m.Player)
+	}
+	r.match = game.New(cfg, humans...)
+	r.broadcastRoom()
+	for _, m := range r.members {
+		r.sendStart(m)
+	}
+	return nil
+}
+
+func (r *Room) backToLobby(m *member) error {
+	if r.Phase() != PhaseResult {
+		return nil
+	}
+	if m.ID != r.host {
+		return ErrNotHost
+	}
+	r.match = nil
+	r.dropOffline()
+	for _, m := range r.members {
+		m.Player = -1
+	}
+	r.broadcastRoom()
+	return nil
+}
+
+// sendSnapshot skips the silent. A hidden browser tab stops running the game
+// but still receives, until its buffer overflows and messages are lost.
+func (r *Room) sendSnapshot(s game.Snapshot) {
+	b := encode(snapshotMessage{"snapshot", s})
+	for _, m := range r.members {
+		if m.conn != nil && m.quiet <= awayAfter {
+			m.conn.Send(b)
+		}
+	}
+}
+
+// catchUp brings back someone who was away. What happened meanwhile is skipped,
+// except that the match ended.
+func (r *Room) catchUp(m *member) {
+	if r.match == nil || m.Player < 0 {
+		return
+	}
+	var events []game.Event
+	if r.match.Phase == game.PhaseMatchEnd {
+		events = []game.Event{{Type: "matchEnd", Player: -1}}
+	}
+	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events)})
+}
+
+func (r *Room) sendStart(m *member) {
+	send(m, startMessage{"start", r.match.Cfg, m.Player, r.match.Snapshot(nil)})
+}
+
+func (r *Room) remove(m *member) {
+	if r.match != nil && m.Player >= 0 {
+		r.match.SetBot(m.Player, true)
+	}
+	r.members = slices.DeleteFunc(r.members, func(o *member) bool { return o == m })
+	r.fixHost()
+	r.broadcastRoom()
+}
+
+func (r *Room) dropOffline() {
+	r.members = slices.DeleteFunc(r.members, func(m *member) bool { return !m.Online })
+	r.fixHost()
+}
+
+// fixHost keeps the host while they are connected, then passes the job to
+// whoever has been in the room longest.
+func (r *Room) fixHost() {
+	if m := r.byID(r.host); m != nil && m.Online {
+		return
+	}
+	for _, m := range r.members {
+		if m.Online {
+			r.host = m.ID
+			return
+		}
+	}
+}
+
+func (r *Room) byID(id int) *member {
+	for _, m := range r.members {
+		if m.ID == id {
+			return m
+		}
+	}
+	return nil
+}
+
+func (r *Room) byToken(token string) *member {
+	for _, m := range r.members {
+		if token != "" && m.token == token {
+			return m
+		}
+	}
+	return nil
+}
+
+func (r *Room) count(team int) int {
+	n := 0
+	for _, m := range r.members {
+		if m.Team == team {
+			n++
+		}
+	}
+	return n
+}
+
+// freeChild returns a child of the team that no member holds. Join has checked
+// that the room has space, and teams are filled evenly.
+func (r *Room) freeChild(team int) int {
+	for id := team * r.size; id < (team+1)*r.size; id++ {
+		if !slices.ContainsFunc(r.members, func(m *member) bool { return m.Player == id }) {
+			return id
+		}
+	}
+	return -1
+}
+
+func (r *Room) broadcastRoom() {
+	list := make([]Member, len(r.members))
+	for i, m := range r.members {
+		list[i] = m.Member
+	}
+	r.broadcast(roomMessage{"room", r.Code, r.size, r.host, r.Phase(), list})
+}
+
+func (r *Room) broadcast(msg any) {
+	b := encode(msg)
+	for _, m := range r.members {
+		if m.conn != nil {
+			m.conn.Send(b)
+		}
+	}
+}
+
+func send(m *member, msg any) {
+	if m.conn != nil {
+		m.conn.Send(encode(msg))
+	}
+}
+
+// encode cannot fail: the messages hold only plain data, and the simulation
+// keeps its numbers finite.
+func encode(msg any) []byte {
+	b, _ := json.Marshal(msg)
+	return b
+}
+
+func newToken() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// cleanName keeps a short, printable nickname.
+func cleanName(name string, id int) string {
+	name = strings.Map(func(c rune) rune {
+		if unicode.IsPrint(c) {
+			return c
+		}
+		return -1
+	}, name)
+	out := []rune(strings.Join(strings.Fields(name), " "))
+	if len(out) > maxName {
+		out = out[:maxName]
+	}
+	if len(out) == 0 {
+		return fmt.Sprintf("Anak %d", id+1)
+	}
+	return strings.TrimSpace(string(out))
+}

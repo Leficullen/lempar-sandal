@@ -1,0 +1,183 @@
+extends Node
+## A room on the game server, over a WebSocket. The server simulates; this sends
+## what the player does and receives snapshots. A dropped connection is retried.
+
+signal room_changed(room: Dictionary)
+signal started(config: Dictionary, you: int, state: Dictionary)
+signal refused(message: String)  # the room cannot be entered; nothing to retry
+signal lost  # the connection dropped; retrying
+signal restored
+signal refused_action(message: String)  # in the room, but not allowed
+
+const Snapshots := preload("res://scripts/net/snapshots.gd")
+const Interpolation := preload("res://scripts/net/interpolation.gd")
+const VERSION := 1  # must match room.Version on the server
+const TICK := 1.0 / 30.0
+const RETRY_EVERY := 2.0
+const GIVE_UP := 60.0
+const CONNECT_LIMIT := 8.0
+
+var url := ""
+var code := ""
+var token := ""
+var id := -1
+var room := {}
+var ping_ms := -1
+
+var _peer: WebSocketPeer
+var _name := ""
+var _request := {}
+var _greeted := false
+var _lost_for := -1.0  # seconds since the connection dropped, or -1
+var _wait := 0.0
+var _trying := 0.0
+var _send_wait := 0.0
+var _ping_wait := 0.0
+var _view := Interpolation.new()
+
+
+## `request` is {"t": "create", "size": n} or {"t": "join", "code": c}.
+func open(address: String, nickname: String, request: Dictionary) -> void:
+	url = address
+	_name = nickname
+	_request = request
+	_connect()
+
+
+## Leaves the room for good.
+func leave() -> void:
+	if _peer and _peer.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		send({"t": "leave"})
+		_peer.close()
+	_peer = null
+	_lost_for = -1.0
+	set_process(false)
+
+
+func send(message: Dictionary) -> void:
+	if _peer and _peer.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_peer.send_text(JSON.stringify(message))
+
+
+func is_host() -> bool:
+	return not room.is_empty() and int(room.host) == id
+
+
+## The same shape as the local session: {state, events, sent}.
+func advance(input: Dictionary, delta: float, paused: bool) -> Dictionary:
+	var out := {}
+	_send_wait -= delta
+	var urgent: bool = input.throw or input["pass"] or input.dodge
+	if _send_wait <= 0.0 or urgent:
+		_send_wait = TICK
+		var message := input.duplicate()
+		if paused:  # the menu is open: stand still, the match goes on
+			message.merge({"mx": 0.0, "mz": 0.0, "interact": false}, true)
+		message.t = "input"
+		send(message)
+		out.sent = true
+	out.merge(_view.sample(delta))
+	return out
+
+
+func _connect() -> void:
+	_peer = WebSocketPeer.new()
+	# A hidden tab stops reading; leave room for what arrives meanwhile.
+	_peer.inbound_buffer_size = 1 << 22
+	_peer.max_queued_packets = 8192
+	_greeted = false
+	_trying = 0.0
+	if _peer.connect_to_url(url) != OK:
+		_peer = null
+		_wait = RETRY_EVERY if code != "" else 0.0
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _lost_for >= 0.0:
+		_lost_for += delta
+		if _lost_for > GIVE_UP:
+			_fail("Tidak bisa tersambung lagi ke ruang.")
+			return
+	if _peer == null:
+		_wait -= delta
+		if _wait <= 0.0:
+			if _lost_for < 0.0:
+				_fail("Tidak bisa menghubungi server.")
+			else:
+				_connect()
+		return
+	_peer.poll()
+	while _peer and _peer.get_available_packet_count() > 0:
+		var message = JSON.parse_string(_peer.get_packet().get_string_from_utf8())
+		if message is Dictionary:
+			_receive(message)
+	if _peer == null:
+		return
+	match _peer.get_ready_state():
+		WebSocketPeer.STATE_CONNECTING:
+			_trying += delta
+			if _trying > CONNECT_LIMIT:
+				_drop()
+		WebSocketPeer.STATE_OPEN:
+			if not _greeted:
+				_greeted = true
+				send({"t": "hello", "v": VERSION, "name": _name})
+				send(_request)
+			_ping_wait -= delta
+			if _ping_wait <= 0.0:
+				_ping_wait = 2.0
+				send({"t": "ping", "ts": Time.get_ticks_msec()})
+		WebSocketPeer.STATE_CLOSED:
+			_drop()
+
+
+## The connection is gone. Once in a room, keep trying to get back into it.
+func _drop() -> void:
+	_peer = null
+	_wait = RETRY_EVERY
+	if code == "":
+		_wait = 0.0
+		return
+	_request = {"t": "join", "code": code, "token": token}
+	if _lost_for < 0.0:
+		_lost_for = 0.0
+		lost.emit()
+
+
+func _fail(message: String) -> void:
+	leave()
+	refused.emit(message)
+
+
+func _receive(message: Dictionary) -> void:
+	match message.t:
+		"welcome":
+			id = int(message.id)
+			token = message.token
+			code = message.code
+			if _lost_for >= 0.0:
+				_lost_for = -1.0
+				restored.emit()
+		"room":
+			room = message
+			for member in room.members:
+				member.id = int(member.id)
+				member.team = int(member.team)
+				member.player = int(member.player)
+			room.size = int(room.size)
+			room_changed.emit(room)
+		"start":
+			var config: Dictionary = message.config
+			config.teamSize = int(config.teamSize)
+			_view.clear()
+			started.emit(config, int(message.you), Snapshots.clean(message.state))
+		"snapshot":
+			_view.push(Snapshots.clean(message.s))
+		"error":
+			if id < 0 or _lost_for >= 0.0:  # turned away at the door
+				_fail(message.message)
+			else:  # a refused action, such as joining a full team
+				refused_action.emit(message.message)
+		"pong":
+			ping_ms = Time.get_ticks_msec() - int(message.ts)
