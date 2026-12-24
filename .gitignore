@@ -1,7 +1,5 @@
 .DS_Store
 .godot/
 build/
-client/web/lempar.wasm
-client/web/wasm_exec.js
 *.log
 .env
