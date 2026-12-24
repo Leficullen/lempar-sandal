@@ -91,7 +91,7 @@ func _ready() -> void:
 	_button(pbox, "Cara Bermain", func(): help_panel.show())
 	_button(pbox, "Menu Utama", func(): menu_pressed.emit())
 
-	help_panel = _panel()
+	help_panel = _panel(0.97)
 	var hbox := _column(help_panel)
 	var text := RichTextLabel.new()
 	text.bbcode_enabled = true
@@ -170,9 +170,9 @@ func _full(c: Control) -> void:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _panel() -> Control:
+func _panel(opacity := 0.82) -> Control:
 	var bg := ColorRect.new()
-	bg.color = Color(0.11, 0.08, 0.06, 0.82)
+	bg.color = Color(0.11, 0.08, 0.06, opacity)
 	_full(bg)
 	add_child(bg)
 	return bg

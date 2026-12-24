@@ -158,7 +158,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not playing:
 		return
 	if event.is_action_pressed("pause"):
-		hud.pause_panel.visible = not hud.pause_panel.visible
+		if hud.help_panel.visible:
+			hud.help_panel.hide()
+		else:
+			hud.pause_panel.visible = not hud.pause_panel.visible
 	if hud.pause_panel.visible or hud.result.visible:
 		return
 	if event.is_action_pressed("throw") and state.sandal.holder == you:
