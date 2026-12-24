@@ -72,8 +72,9 @@ type errorMessage struct {
 }
 
 type pongMessage struct {
-	T  string `json:"t"`
-	TS int64  `json:"ts"`
+	T    string `json:"t"`
+	TS   int64  `json:"ts"`
+	Late int    `json:"late"` // ms the server's own steps have run late lately
 }
 
 // Error is a refusal that can be shown to the player.

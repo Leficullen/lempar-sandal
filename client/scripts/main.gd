@@ -554,7 +554,7 @@ func _name_friends() -> void:
 		if i >= 0 and i != you and i < kids.size() and int(state.players[i].team) == int(state.players[you].team):
 			tags.append([camera.unproject_position(kids[i].position + Vector3(0, 1.9, 0)), member.name])
 	hud.set_tags(tags)
-	hud.set_ping(online.ping_ms)
+	hud.set_net(online.ping_now(), online.jitter_ms(), online.server_late_ms)
 
 
 ## Only your own child's steps: a whole team's would be a din.

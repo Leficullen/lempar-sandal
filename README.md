@@ -61,6 +61,9 @@ words in `client/scripts/lesson_screens.gd`.
 | M | Sound on or off (remembered) |
 | F3 | Show frame rate and draw calls |
 
+In a room, the badge at the top right shows ping, how much it wavers (±) and the
+frame rate, and says whether the network, the device or the server is the trouble.
+
 ## Tests
 
 ```sh

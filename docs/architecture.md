@@ -29,8 +29,14 @@ JSON over WebSocket, compressed with its window kept between messages
 change `Version` there and `VERSION` in `online_session.gd` together.
 
 - Each room has one goroutine that owns its match, so the rules need no locks.
-- The server sends a snapshot every tick. The client draws 100 ms behind and
-  interpolates (`net/interpolation.gd`). There is no prediction.
+- The server sends a snapshot every tick, 60 a second, with numbers rounded to
+  the millimetre so that they compress.
+- The client draws 50 to 250 ms behind, further back the more unevenly
+  snapshots arrive, and carries movement on for up to 100 ms when one is late
+  (`net/interpolation.gd`). There is no prediction.
+- A badge in a room shows ping, how unevenly snapshots arrive and the frame
+  rate, and names the cause when one is bad. The pong carries how late the
+  server's own steps have run.
 - A player silent for two seconds, such as a hidden tab, is sent no snapshots
   until they speak again, so that the browser's buffer cannot overflow.
 - Each player holds a token that gets the same child back after a reload or a

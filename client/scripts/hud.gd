@@ -14,6 +14,7 @@ signal lesson_pressed
 const Ui := preload("res://scripts/art/ui_style.gd")
 const OnlineScreens := preload("res://scripts/online_screens.gd")
 const LessonScreens := preload("res://scripts/lesson_screens.gd")
+const NetBadge := preload("res://scripts/net_badge.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -92,7 +93,7 @@ var _waiting: Label
 var _pause_title: Label
 var _pause_leave: Button
 var _tags: Control
-var _ping: Label
+var _net: NetBadge
 var _sound_buttons: Array[Button] = []
 
 
@@ -118,7 +119,7 @@ func set_online(value: bool) -> void:
 	_pause_title.text = "Menu" if value else "Jeda"
 	_pause_leave.text = "Keluar dari Ruang" if value else "Menu Utama"
 	if not value:
-		set_ping(-1)
+		_net.hide()
 		set_tags([])
 
 
@@ -127,9 +128,10 @@ func show_lobby(room: Dictionary, me: int, link: String) -> void:
 	online.show_lobby(room, me, link)
 
 
-func set_ping(ms: int) -> void:
-	_ping.visible = ms >= 0
-	_ping.text = "ping %d ms" % ms
+## The connection, shown only in a room.
+func set_net(ping: int, jitter: int, server_late: int) -> void:
+	_net.show()
+	_net.update(ping, jitter, server_late, int(Engine.get_frames_per_second()))
 
 
 ## Names over other people's children: [screen position, name] pairs.
@@ -457,9 +459,10 @@ func _build_match() -> void:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tags = Ui.full(match_ui)
 	_shouts = Ui.full(match_ui)
-	_ping = Ui.label(match_ui, "", 14, Ui.PAPER, 6)
-	_pin(_ping, Vector2(0, 1), Rect2(12, -54, 110, 22))
-	_ping.hide()
+	_net = NetBadge.new()
+	match_ui.add_child(_net)
+	_pin(_net, Vector2(1, 0), Rect2(-204, 132, 186, 34))  # under the right card
+	_net.hide()
 
 
 func _build_menu() -> void:
