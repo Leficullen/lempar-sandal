@@ -18,6 +18,7 @@ const NetBadge := preload("res://scripts/net_badge.gd")
 const MenuScreen := preload("res://scripts/menu_screen.gd")
 const PauseScreen := preload("res://scripts/pause_screen.gd")
 const HelpScreen := preload("res://scripts/help_screen.gd")
+const ResultScreen := preload("res://scripts/result_screen.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -38,7 +39,7 @@ const SHOUTS := {
 var menu: MenuScreen
 var help_panel: HelpScreen
 var match_ui: Control
-var result: Control
+var result: ResultScreen
 var pause_panel: PauseScreen
 var play_button: Button
 var build_bar: ProgressBar
@@ -69,12 +70,6 @@ var _dodge_title: Label
 var _dodge_bar: ProgressBar
 var _dodge_ready := true
 var _shouts: Control
-var _result_title: Label
-var _result_score: Array[Label] = []
-var _again_button: Button
-var _lobby_button: Button
-var _leave_button: Button
-var _waiting: Label
 var _tags: Control
 var _net: NetBadge
 
@@ -136,19 +131,12 @@ func show_match() -> void:
 
 ## Offline the player may always play again; in a room only the host decides.
 func result_buttons(in_room: bool, host: bool) -> void:
-	_again_button.visible = not in_room or host
-	_lobby_button.visible = in_room and host
-	_waiting.visible = in_room and not host
-	_leave_button.text = "Keluar dari Ruang" if in_room else "Menu Utama"
+	result.buttons(in_room, host)
 
 
 func show_result(state: Dictionary) -> void:
-	var winner: int = state.winner
-	_result_title.text = "SERI!" if winner < 0 else "Tim %s MENANG!" % TEAMS[winner]
-	_result_title.add_theme_color_override("font_color", Ui.INK if winner < 0 else TEAM_COLORS[winner])
-	for team in 2:
-		_result_score[team].text = "%s  %d" % [TEAMS[team], state.score[team]]
-	result.show()
+	match_ui.hide()  # the board takes the whole screen
+	result.announce(int(state.winner), state.score)
 
 
 func flash(message: String, seconds := 1.8) -> void:
@@ -466,26 +454,11 @@ func _build_menu() -> void:
 
 
 func _build_result() -> void:
-	result = Ui.full(self, 0.45)
-	var box := Ui.card(result, 16)
-	_result_title = Ui.label(box, "", 42)
-	_result_title.custom_minimum_size = Vector2(440, 0)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
-	box.add_child(row)
-	for team in 2:
-		var card := Ui.chip(row, Rect2(0, 0, 190, 66), "", 28, TEAM_COLORS[team], Ui.PAPER)
-		card.custom_minimum_size = Vector2(190, 66)
-		_result_score.append(card.get_child(0))
-	_again_button = Ui.button(box, "Main Lagi", Ui.RED, Ui.PAPER, 28, Vector2(380, 62))
-	_again_button.pressed.connect(func(): rematch_pressed.emit())
-	_lobby_button = Ui.button(box, "Kembali ke Lobi", Ui.BLUE, Ui.PAPER, 21, Vector2(380, 46))
-	_lobby_button.pressed.connect(func(): lobby_pressed.emit())
-	_waiting = Ui.label(box, "Menunggu tuan rumah...", 18)
-	_leave_button = Ui.button(box, "Menu Utama", Ui.PAPER, Ui.INK, 21, Vector2(380, 46))
-	_leave_button.pressed.connect(func(): menu_pressed.emit())
-	result_buttons(false, false)
+	result = ResultScreen.new()
+	add_child(result)
+	result.rematch_pressed.connect(func(): rematch_pressed.emit())
+	result.lobby_pressed.connect(func(): lobby_pressed.emit())
+	result.leave_pressed.connect(func(): menu_pressed.emit())
 
 
 func _build_pause() -> void:

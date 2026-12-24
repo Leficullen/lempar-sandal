@@ -8,6 +8,7 @@ const Snapshots := preload("res://scripts/net/snapshots.gd")
 const LocalSession := preload("res://scripts/net/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
+const ResultStage := preload("res://scripts/result_stage.gd")
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
 ## The field behind the menu, laid out like a match.
@@ -29,6 +30,7 @@ var camera := Camera3D.new()
 var env := Environment.new()
 var actors := Node3D.new()
 var stage := MenuStage.new()  # the children playing behind the menu
+var cheer := ResultStage.new()  # the winners, behind the result
 var kids: Array[Kid] = []
 var sandals: SandalView
 var sounds := Sounds.new()
@@ -88,7 +90,9 @@ func _ready() -> void:
 	# A match aims its camera every frame; the menu's only when the window changes.
 	get_viewport().size_changed.connect(func():
 		if stage.visible:
-			stage.frame(get_viewport().get_visible_rect().size, env))
+			stage.frame(get_viewport().get_visible_rect().size, env)
+		if cheer.visible:
+			cheer.frame(get_viewport().get_visible_rect().size, env))
 	hud.online_button.disabled = _server_url() == ""
 	_follow_invite()
 	# A first visitor is offered the lesson, unless a friend's link brought them.
@@ -138,6 +142,8 @@ func _setup_scene() -> void:
 	add_child(field)
 	add_child(actors)
 	add_child(stage)
+	add_child(cheer)
+	cheer.set_shown(false)
 
 
 ## Out of a match, the field is the menu's: the last match's children go, and
@@ -149,6 +155,17 @@ func _show_stage(on: bool) -> void:
 		field.build(MENU_FIELD)
 		stage.frame(get_viewport().get_visible_rect().size, env)
 	else:
+		camera.make_current()
+
+
+## While the result is up, the winners take the field.
+func _show_cheer(on: bool) -> void:
+	cheer.set_shown(on)
+	actors.visible = not on and playing
+	if on:
+		cheer.celebrate(int(state.winner))
+		cheer.frame(get_viewport().get_visible_rect().size, env)
+	elif playing:
 		camera.make_current()
 
 
@@ -474,6 +491,8 @@ func _aim_angle() -> float:
 func _process(delta: float) -> void:
 	if stage.visible == playing:
 		_show_stage(not playing)
+	if (playing and hud.result.visible) != cheer.visible:
+		_show_cheer(not cheer.visible)
 	if not playing:
 		return
 	if charge >= 0.0:
@@ -583,7 +602,8 @@ func _draw(delta: float) -> void:
 	var want := Vector3((me.position.x + at.x) * 0.2, 0, (me.position.z + at.z) * 0.15)
 	want = (me.position + Vector3(0, 0.9, 0)).lerp(want, inverse_lerp(0.25, 1.0, zoom_level))
 	focus = focus.lerp(want, 1.0 - exp(-3.0 * delta))
-	_aim_camera(focus, cfg.fieldHalfW)
+	if not cheer.visible:  # the result has its own view
+		_aim_camera(focus, cfg.fieldHalfW)
 	# A short jolt when something is hit.
 	var jolt := sandals.shake * sandals.shake * 0.22
 	var now := Time.get_ticks_msec()
