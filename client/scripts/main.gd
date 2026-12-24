@@ -3,6 +3,7 @@ extends Node3D
 ## No game rules live here.
 
 const TICK := 1.0 / 30.0
+const Props := preload("res://scripts/art/props.gd")
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
@@ -147,9 +148,12 @@ func _spawn(s: Dictionary) -> void:
 		kids.append(kid)
 	sandal = Node3D.new()
 	actors.add_child(sandal)
-	Shapes.sandal(sandal, Color("ffd23f")).scale = Vector3.ONE * 1.6
-	for color in [Color("e4572e"), Color("17bebb"), Color("76b041")]:
-		stack.append(Shapes.sandal(actors, color))
+	Props.sandal(sandal, Color("ffe680"), Color("f2b21d"), Color("c8372b"))
+	for strap in [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]:
+		var holder := Node3D.new()
+		actors.add_child(holder)
+		Props.sandal(holder, Color("f4efe2"), strap, strap)
+		stack.append(holder)
 
 	you_ring = Node3D.new()
 	actors.add_child(you_ring)
@@ -255,7 +259,7 @@ func _draw(delta: float) -> void:
 
 	var s: Dictionary = state.sandal
 	# Smaller in the hand, sized to the palm that holds it.
-	sandal.scale = Vector3.ONE * (0.38 if s.holder >= 0 else 1.0)
+	sandal.scale = Vector3.ONE * (0.62 if s.holder >= 0 else 1.6)
 	if s.holder >= 0:
 		var holder := kids[s.holder]
 		sandal.position = holder.hand_position()

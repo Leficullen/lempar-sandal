@@ -76,13 +76,3 @@ static func text(parent: Node3D, value: String, pos: Vector3, color: Color, size
 	l.pixel_size = 0.008
 	parent.add_child(l)
 	return l
-
-
-static func sandal(parent: Node3D, color: Color) -> Node3D:
-	var root := Node3D.new()
-	parent.add_child(root)
-	box(root, Vector3(0.46, 0.07, 0.2), Vector3.ZERO, color)
-	var strap := Color(0.12, 0.1, 0.1)
-	box(root, Vector3(0.04, 0.05, 0.21), Vector3(0.08, 0.06, 0), strap)
-	box(root, Vector3(0.14, 0.04, 0.04), Vector3(0.14, 0.06, 0), strap)
-	return root
