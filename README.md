@@ -29,7 +29,7 @@ shows the menu only, because solo play runs the Go rules as WebAssembly.
 | Hold left click, release | Throw |
 | Right click / Q | Pass to a teammate |
 | Hold E | Pick up the sandal (defender) or rebuild (attacker) |
-| Space | Dodge |
+| Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
 | Esc | Pause |
 | Mouse wheel | Zoom in on your child |
 | M | Sound on or off (remembered) |

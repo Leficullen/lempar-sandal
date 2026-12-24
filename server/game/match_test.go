@@ -204,6 +204,30 @@ func TestHolderCannotMove(t *testing.T) {
 	}
 }
 
+func TestDodgeWaitsForItsCooldown(t *testing.T) {
+	m := chase()
+	p := m.Players[0]
+	in := map[int]Input{0: {MX: 1, Dodge: true}}
+	m.Step(in)
+	if !p.Dodging || p.DodgeCool != m.Cfg.DodgeCooldown {
+		t.Fatalf("dodging %v cool %v", p.Dodging, p.DodgeCool)
+	}
+	for i := 0; i < int(m.Cfg.DodgeCooldown*TickRate)/2; i++ {
+		m.Step(nil)
+	}
+	m.Step(in)
+	if p.Dodging || p.DodgeCool <= 0 {
+		t.Fatalf("dodged during cooldown: %v %v", p.Dodging, p.DodgeCool)
+	}
+	for i := 0; i < int(m.Cfg.DodgeCooldown*TickRate); i++ {
+		m.Step(nil)
+	}
+	m.Step(in)
+	if !p.Dodging {
+		t.Fatal("cannot dodge after the cooldown")
+	}
+}
+
 func TestAttackerCannotPickUp(t *testing.T) {
 	m := chase()
 	m.Sandal.X, m.Sandal.Z = m.Players[0].X, m.Players[0].Z

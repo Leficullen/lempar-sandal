@@ -67,6 +67,10 @@ var _side_title: Label
 var _side_icons := []
 var _side_count: Label
 var _marker: Control
+var _dodge_card: Panel
+var _dodge_title: Label
+var _dodge_bar: ProgressBar
+var _dodge_ready := true
 var _shouts: Control
 var _result_title: Label
 var _result_score: Array[Label] = []
@@ -181,6 +185,7 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 	build_bar.visible = state.phase == "chase" and state.progress > 0.0
 	build_bar.value = state.progress
 	var holding: bool = state.sandal.holder == you.id
+	_update_dodge(state.phase == "chase" and you.alive, holding, float(you.get("dodgeCool", 0.0)))
 	var hint := ""
 	if state.phase == "throw":
 		if holding:
@@ -200,6 +205,34 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 		_hint_text.text = hint
 		_hint.size = Vector2.ZERO
 	_hint.visible = hint != ""
+
+
+## Seconds the dodge needs to recharge, from the match config.
+var dodge_cooldown := 2.5
+
+
+func _update_dodge(shown: bool, holding: bool, cool: float) -> void:
+	_dodge_card.visible = shown
+	if not shown:
+		_dodge_ready = true
+		return
+	var ready := cool <= 0.0 and not holding
+	if holding:
+		_dodge_title.text = "PEGANG SANDAL"  # the holder cannot move
+	elif ready:
+		_dodge_title.text = "MENGHINDAR: SIAP"
+	else:
+		_dodge_title.text = "TUNGGU %.1f dtk" % cool
+	_dodge_bar.value = 1.0 - clampf(cool / dodge_cooldown, 0.0, 1.0)
+	if ready != _dodge_ready:
+		_dodge_ready = ready
+		var fill: StyleBoxFlat = _dodge_bar.get_theme_stylebox("fill")
+		fill.bg_color = Color("7ed957") if ready else Ui.PAPER_DARK
+		if ready:  # a small bounce, noticed from the corner of the eye
+			_dodge_card.pivot_offset = _dodge_card.size / 2.0
+			var tween := _dodge_card.create_tween()
+			tween.tween_property(_dodge_card, "scale", Vector2.ONE * 1.1, 0.08)
+			tween.tween_property(_dodge_card, "scale", Vector2.ONE, 0.12)
 
 
 func _set_icon(icon: Control, fill: Color, strap: Color) -> void:
@@ -329,6 +362,27 @@ func _build_match() -> void:
 	_side_count = Ui.label(_side_title.get_parent(), "", 34)
 	_side_count.position = Vector2(0, 38)
 	_side_count.size = Vector2(186, 54)
+
+	_dodge_card = Ui.panel(match_ui, Rect2(0, 0, 208, 92))
+	_pin(_dodge_card, Vector2(1, 1), Rect2(-226, -110, 208, 92))
+	_dodge_title = Ui.label(_dodge_card, "", 16)
+	_dodge_title.position = Vector2(0, 8)
+	_dodge_title.size = Vector2(208, 22)
+	_dodge_bar = ProgressBar.new()
+	_dodge_bar.max_value = 1.0
+	_dodge_bar.step = 0.01
+	_dodge_bar.show_percentage = false
+	_dodge_bar.position = Vector2(16, 34)
+	_dodge_bar.size = Vector2(176, 16)
+	_dodge_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in [["background", Ui.INK], ["fill", Color("7ed957")]]:
+		var style := Ui.box(part[1], 8, 2, 0)
+		style.set_content_margin_all(0)
+		_dodge_bar.add_theme_stylebox_override(part[0], style)
+	_dodge_card.add_child(_dodge_bar)
+	var keys := Ui.label(_dodge_card, "Spasi + arah", 15)
+	keys.position = Vector2(0, 58)
+	keys.size = Vector2(208, 22)
 
 	var banner := _strip(0.0, 138, 22)
 	_banner = banner[0]

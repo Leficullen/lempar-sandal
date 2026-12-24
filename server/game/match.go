@@ -48,10 +48,12 @@ type Player struct {
 	Moving   bool    `json:"moving"`
 	Dodging  bool    `json:"dodging"`
 	Building bool    `json:"building"`
+	// DodgeCool is the seconds left before this player can dodge again.
+	DodgeCool float64 `json:"dodgeCool"`
 
-	dodgeLeft, dodgeCool float64
-	dodgeX, dodgeZ       float64
-	brain                brain
+	dodgeLeft      float64
+	dodgeX, dodgeZ float64
+	brain          brain
 }
 
 // Sandal is the single throwing sandal.
@@ -136,7 +138,7 @@ func (m *Match) startRound() {
 	n := float64(c.TeamSize)
 	for _, p := range m.Players {
 		p.Alive, p.Building, p.Moving, p.Dodging = true, false, false, false
-		p.dodgeLeft, p.dodgeCool, p.brain = 0, 0, brain{}
+		p.dodgeLeft, p.DodgeCool, p.brain = 0, 0, brain{}
 		spread := (float64(p.Slot) - (n-1)/2) * 1.6
 		if p.Team == m.AttackTeam {
 			p.X, p.Z, p.Yaw = c.LineX-1.5, spread, 0
@@ -213,7 +215,7 @@ func (m *Match) act(p *Player, in Input) {
 		return
 	}
 	c := m.Cfg
-	p.dodgeCool = math.Max(0, p.dodgeCool-dt)
+	p.DodgeCool = math.Max(0, p.DodgeCool-dt)
 	holding := m.Sandal.Holder == p.ID
 	if holding {
 		p.Yaw = in.Aim
@@ -229,10 +231,10 @@ func (m *Match) act(p *Player, in Input) {
 		speed = c.DefenderSpeed
 	}
 	mx, mz := in.MX, in.MZ
-	if in.Dodge && p.dodgeCool == 0 && m.Phase == PhaseChase && (mx != 0 || mz != 0) {
+	if in.Dodge && p.DodgeCool == 0 && m.Phase == PhaseChase && (mx != 0 || mz != 0) {
 		l := math.Hypot(mx, mz)
 		p.dodgeX, p.dodgeZ = mx/l, mz/l
-		p.dodgeLeft, p.dodgeCool = c.DodgeTime, c.DodgeCooldown
+		p.dodgeLeft, p.DodgeCool = c.DodgeTime, c.DodgeCooldown
 	}
 	p.Dodging = p.dodgeLeft > 0
 	if p.Dodging {

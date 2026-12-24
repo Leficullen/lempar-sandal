@@ -3,6 +3,7 @@ extends Node3D
 ## No game rules live here.
 
 const TICK := 1.0 / 30.0
+const YOU_RING := preload("res://shaders/you_ring.gdshader")
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 ## The field behind the menu, laid out like a match.
 const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "buildReach": 1.4, "obstacles": [
@@ -27,6 +28,7 @@ var sandals: SandalView
 var sounds := Sounds.new()
 var _step_wait := 0.0
 var you_ring: Node3D
+var _ring_fill: ShaderMaterial
 var aim: AimGuide
 var cfg := {}
 var state := {}
@@ -139,6 +141,7 @@ func start_match(team_size: int) -> void:
 	acc = 0.0
 	charge = -1.0
 	focus = Vector3.ZERO
+	hud.dodge_cooldown = cfg.dodgeCooldown
 	hud.show_match()
 	shown_round = 0
 	_announce_round()
@@ -173,16 +176,14 @@ func _spawn(s: Dictionary) -> void:
 
 	you_ring = Node3D.new()
 	actors.add_child(you_ring)
-	var ring := MeshInstance3D.new()  # a flat ring under your child
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.47
-	torus.outer_radius = 0.55
-	ring.mesh = torus
-	var yellow := StandardMaterial3D.new()
-	yellow.albedo_color = Color("ffd23f")
-	ring.material_override = yellow
+	var ring := MeshInstance3D.new()  # under your child; doubles as the dodge meter
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1.2, 1.2)
+	ring.mesh = plane
+	_ring_fill = ShaderMaterial.new()
+	_ring_fill.shader = YOU_RING
+	ring.material_override = _ring_fill
 	ring.position.y = 0.04
-	ring.scale.y = 0.1
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	you_ring.add_child(ring)
 	aim = AimGuide.new()
@@ -292,6 +293,9 @@ func _draw(delta: float) -> void:
 		kid.animate(delta, p, celebrate)
 	var me := kids[you]
 	you_ring.position = me.position
+	var mine: Dictionary = state.players[you]
+	var cool: float = mine.get("dodgeCool", 0.0) if state.phase == "chase" and mine.alive else 0.0
+	_ring_fill.set_shader_parameter("fill", 1.0 - cool / cfg.dodgeCooldown)
 
 	sandals.update(state, kids, delta)
 
