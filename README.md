@@ -53,20 +53,25 @@ cd server && go test ./...
 - Built-in browser of the Claude desktop app: menu, a 3v3 match with throwing,
   moving, rebuilding, being hit and picking up; a 7v7 match fast-forwarded to
   the results screen and rematch; 5v5 start; pause and help.
-- Character model: seen in the built-in browser holding, throwing and running;
-  its other actions were checked in Godot renders, not in a match.
-- **Not checked:** frame rate and game feel (the test window was throttled to
-  about 1 frame per second), Chrome, Edge, Firefox or Safari, and passing and
+- Children: 3v3 and 7v7 matches loaded in the built-in browser, with waiting and
+  throwing seen up close. Running, pickup, rebuilding, being knocked down and
+  cheering were checked in Godot renders, not in a match with these models.
+- Speed: in native Godot through ANGLE on an Apple M5, 14 animated children took
+  roughly 7 to 19 ms a frame, varying between runs.
+- **Not checked:** browser frame rate and game feel (the test window was
+  throttled to about 1 frame per second), slower computers, Chrome, Edge, Firefox or Safari, and passing and
   dodging through the UI, or a throw by a defending human.
 
 The first load downloads about 40 MB before compression.
 
-## Character model
+## Characters
 
-Your own child is a rigged model with cartoon shading
-(`client/models/anak.glb`), built by `scripts/make_character.py` from CC0
-MakeHuman assets and Quaternius animations. Sources, licences and rebuild steps
-are in [docs/assets.md](docs/assets.md).
+Every child is the same rigged body with cartoon shading
+(`client/models/anak.glb`), with its own hair style, face, skin tone and shorts
+chosen in `client/scripts/kid.gd`. The model is built by
+`scripts/make_character.py`: CC0 MakeHuman body and outfit, Quaternius
+animations, and our own head, hair and faces. Sources, licences and rebuild
+steps are in [docs/assets.md](docs/assets.md).
 
 ## Layout
 
@@ -80,5 +85,5 @@ are in [docs/assets.md](docs/assets.md).
 - Online rooms, lobby and Go game server
 - Home server deployment (HTTPS, `wss://`)
 - Sound, difficulty settings, gamepad and touch controls
-- Final art: only your own child has a detailed model; the other children and
-  the scenery are still placeholders made from simple shapes
+- Final art: the scenery, props and sandals are still placeholders made from
+  simple shapes, and faces do not change expression

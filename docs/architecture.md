@@ -28,10 +28,15 @@ the static files over HTTPS and `wss://` to the game server.
 
 ## Art
 
-`scripts/make_character.py` builds one animated child in Blender from CC0 parts
-(see [assets](assets.md)); it is used for the player's own character. The game
-draws it with a two-tone shader and an outline pass (`client/shaders`). Other
-characters and the scenery are built from primitive meshes in code and are
-**placeholders**. The model has about 17,000 vertices and is drawn twice for the
-outline, so fourteen of them in a 7v7 browser match will need a performance
-check and probably a lighter version.
+`scripts/make_character.py` builds one animated child body in Blender, with
+every hair style in the same file (see [assets](assets.md)). At spawn the client
+keeps one hair style and tints the materials (`client/scripts/kid.gd`), so all
+children share one skeleton and one set of animations. Faces are painted
+textures laid over the skin colour. A two-tone shader and an outline pass
+(`client/shaders`) draw them. The scenery is built from primitive meshes in code
+and is **placeholder** art.
+
+A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
+sun uses two shadow layers, and the ground, lettering and ears cast no shadow.
+Skinned animation was far slower under macOS's native OpenGL than under ANGLE, so
+measure performance in a browser or with `--rendering-driver opengl3_angle`.
