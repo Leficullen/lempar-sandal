@@ -75,6 +75,57 @@ static func button(parent: Node, value: String, fill: Color, color: Color, size:
 	return out
 
 
+## A control covering the screen, darkened when `shade` is above zero.
+static func full(parent: Node, shade := 0.0) -> Control:
+	var out: Control
+	if shade > 0.0:
+		var rect := ColorRect.new()
+		rect.color = Color(0.12, 0.06, 0.03, shade)
+		out = rect
+	else:
+		out = Control.new()
+		out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(out)
+	out.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return out
+
+
+## A paper card in the middle of a darkened screen; returns its column.
+static func card(screen: Control, separation := 12) -> VBoxContainer:
+	var center := CenterContainer.new()
+	screen.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel_box := PanelContainer.new()
+	var style := box(PAPER, 28, 5, 8)
+	style.set_content_margin_all(24)
+	style.content_margin_left = 40
+	style.content_margin_right = 40
+	panel_box.add_theme_stylebox_override("panel", style)
+	center.add_child(panel_box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", separation)
+	panel_box.add_child(column)
+	return column
+
+
+## A one-line text box in the same style as the buttons.
+static func field(parent: Node, placeholder: String, length: int, min_size: Vector2) -> LineEdit:
+	var out := LineEdit.new()
+	out.placeholder_text = placeholder
+	out.max_length = length
+	out.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	out.custom_minimum_size = min_size
+	out.add_theme_font_override("font", font())
+	out.add_theme_font_size_override("font_size", 20)
+	out.add_theme_color_override("font_color", INK)
+	out.add_theme_color_override("font_placeholder_color", Color("8a7a66"))
+	out.add_theme_color_override("caret_color", INK)
+	out.add_theme_stylebox_override("normal", box(Color.WHITE, 14, 3, 0))
+	out.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	parent.add_child(out)
+	return out
+
+
 ## Text centred in a panel.
 static func chip(parent: Node, rect: Rect2, value: String, size: int, fill := PAPER, color := INK, radius := 16) -> Panel:
 	var out := panel(parent, rect, fill, radius)

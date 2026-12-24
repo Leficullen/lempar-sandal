@@ -53,7 +53,7 @@ func (f *fake) Send(b []byte) {
 func join(t *testing.T, r *Room, name, token string) *fake {
 	t.Helper()
 	f := &fake{events: map[string]int{}}
-	id, err := r.Join(f, name, token)
+	id, err := r.Join(f, name, token, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestRoomLimits(t *testing.T) {
 	for range 6 {
 		all = append(all, join(t, r, "", ""))
 	}
-	if _, err := r.Join(&fake{}, "", ""); err != ErrFull {
+	if _, err := r.Join(&fake{}, "", "", ""); err != ErrFull {
 		t.Fatalf("seventh player in 3 vs 3: %v", err)
 	}
 	r.Handle(all[1].id, ClientMessage{T: "team", Team: 0})
@@ -211,5 +211,21 @@ func TestEmptyRoomExpiresAndTheMatchWaits(t *testing.T) {
 	r.Tick()
 	if !r.Expired() {
 		t.Fatal("an empty room should expire")
+	}
+}
+
+func TestSpareTokenOnlyReclaimsAWaitingChild(t *testing.T) {
+	r := New("ABCDE", 3)
+	a := join(t, r, "A", "")
+	r.Handle(a.id, ClientMessage{T: "start"})
+	second := &fake{events: map[string]int{}} // another tab of the same browser
+	id, _ := r.Join(second, "A", "", a.welc.Token)
+	if id == a.id || a.closed {
+		t.Fatal("a second tab pushed the first one out")
+	}
+	r.Disconnect(a.id, a)
+	reopened := &fake{events: map[string]int{}}
+	if id, _ = r.Join(reopened, "A", "", a.welc.Token); id != a.id || r.match.Players[0].Bot {
+		t.Fatalf("reopened tab got member %d", id)
 	}
 }

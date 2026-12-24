@@ -13,7 +13,8 @@ type ClientMessage struct {
 	V     int    `json:"v"`
 	Name  string `json:"name"`
 	Code  string `json:"code"`
-	Token string `json:"token"`
+	Token string `json:"token"` // this tab's: takes its child back at once
+	Spare string `json:"spare"` // remembered by the browser: only if the child is waiting
 	Size  int    `json:"size"`
 	Team  int    `json:"team"`
 	TS    int64  `json:"ts"`

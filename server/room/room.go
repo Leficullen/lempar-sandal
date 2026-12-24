@@ -65,10 +65,16 @@ func (r *Room) Phase() string {
 	return PhaseMatch
 }
 
-// Join adds a player, or gives a dropped one their child back when the token
-// matches. During a match a newcomer takes over a bot.
-func (r *Room) Join(conn Conn, name, token string) (int, error) {
-	if m := r.byToken(token); m != nil {
+// Join adds a player, or gives a dropped one their child back when a token
+// matches. token is the joining tab's own and wins over its old connection;
+// spare is one the browser kept from a closed tab, and never pushes out a
+// player who is still connected. During a match a newcomer takes over a bot.
+func (r *Room) Join(conn Conn, name, token, spare string) (int, error) {
+	m := r.byToken(token)
+	if old := r.byToken(spare); m == nil && old != nil && !old.Online {
+		m = old
+	}
+	if m != nil {
 		if m.conn != nil && m.conn != conn {
 			m.conn.Close()
 		}
@@ -82,7 +88,7 @@ func (r *Room) Join(conn Conn, name, token string) (int, error) {
 	if len(r.members) >= 2*r.size {
 		return -1, ErrFull
 	}
-	m := &member{Member: Member{ID: r.nextID, Name: cleanName(name, r.nextID), Player: -1, Online: true},
+	m = &member{Member: Member{ID: r.nextID, Name: cleanName(name, r.nextID), Player: -1, Online: true},
 		token: newToken(), conn: conn}
 	r.nextID++
 	if r.count(1) < r.count(0) {

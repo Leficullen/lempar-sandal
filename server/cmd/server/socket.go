@@ -134,7 +134,7 @@ func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client
 		return nil, 0, err
 	}
 	var id int
-	if !runner.Do(func(r *room.Room) { id, err = r.Join(c, name, msg.Token) }) {
+	if !runner.Do(func(r *room.Room) { id, err = r.Join(c, name, msg.Token, msg.Spare) }) {
 		return nil, 0, room.ErrNoRoom
 	}
 	return runner, id, err
