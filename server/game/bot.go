@@ -22,7 +22,7 @@ func (m *Match) think(p *Player) Input {
 	}
 	b := &p.brain
 	// Anti-stuck: wanted to move but barely did, so slide sideways for a while.
-	if b.wanted && math.Hypot(p.X-b.lastX, p.Z-b.lastZ) < 0.03 {
+	if b.wanted && math.Hypot(p.X-b.lastX, p.Z-b.lastZ) < 0.9*dt {
 		b.stuck += dt
 	} else {
 		b.stuck = 0

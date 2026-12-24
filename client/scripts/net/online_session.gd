@@ -11,8 +11,8 @@ signal refused_action(message: String)  # in the room, but not allowed
 
 const Snapshots := preload("res://scripts/net/snapshots.gd")
 const Interpolation := preload("res://scripts/net/interpolation.gd")
-const VERSION := 1  # must match room.Version on the server
-const TICK := 1.0 / 30.0
+const VERSION := 2  # must match room.Version on the server
+const TICK := Snapshots.TICK
 const RETRY_EVERY := 2.0
 const GIVE_UP := 60.0
 const CONNECT_LIMIT := 8.0
@@ -69,7 +69,8 @@ func advance(input: Dictionary, delta: float, paused: bool) -> Dictionary:
 	_send_wait -= delta
 	var urgent: bool = input.throw or input["pass"] or input.dodge
 	if _send_wait <= 0.0 or urgent:
-		_send_wait = TICK
+		# Carried over, so that a 60 fps screen sends every frame, not every other.
+		_send_wait = maxf(_send_wait + TICK, 0.0)
 		var message := input.duplicate()
 		if paused:  # the menu is open: stand still, the match goes on
 			message.merge({"mx": 0.0, "mz": 0.0, "interact": false}, true)

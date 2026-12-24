@@ -49,7 +49,7 @@ total rebuild time across successful rounds wins. If that is equal too
 
 ## Deterministic resolution
 
-The simulation runs at 30 ticks per second. Within one tick the order is: inputs,
+The simulation runs at 60 ticks per second. Within one tick the order is: inputs,
 movement, sandal flight and hits, pickups, rebuilding, round end.
 
 | Case | Result |

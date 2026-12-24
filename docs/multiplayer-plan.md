@@ -39,7 +39,7 @@ browser ──HTTPS──> reverse proxy or tunnel ──> one Go program
 
 - **One program, no database, no accounts.** A player types a nickname. Rooms
   live in memory and vanish on restart.
-- **One goroutine per room** owns its `Match` and steps it 30 times a second.
+- **One goroutine per room** owns its `Match` and steps it 60 times a second.
   Connections pass inputs to it through a channel, so the rules need no locks.
 - **The server decides everything.** The browser sends movement, aim and button
   presses; it never reports positions or hits.

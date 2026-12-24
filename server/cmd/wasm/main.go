@@ -60,7 +60,7 @@ func step(_ js.Value, args []js.Value) any {
 		in = game.Input{}
 	}
 	var events []game.Event
-	for range min(args[1].Int(), 8) {
+	for range min(args[1].Int(), 16) {
 		if lesson != nil {
 			events = append(events, lesson.Advance(in)...)
 		} else {

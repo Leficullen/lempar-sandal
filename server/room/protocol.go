@@ -4,7 +4,7 @@ import "github.com/Leficullen/lempar-sandal/server/game"
 
 // Version of the wire protocol. A page built for another version is asked to
 // reload instead of being let in.
-const Version = 1
+const Version = 2
 
 // ClientMessage is anything a browser sends. T names the kind; each kind uses
 // only some of the fields.

@@ -114,8 +114,9 @@ keep the port mapping on `127.0.0.1`.
 ## Capacity
 
 Measured with the load test on an Apple M5 over `localhost`, **not** on the
-Zenbook: 5 rooms of 7 vs 7 (70 players) kept all 30 snapshots a second, used
-about a third of one CPU core and 120 MB of memory, and sent about 5.8 Mbit/s.
+Zenbook: 5 rooms of 7 vs 7 (70 players) kept all 60 snapshots a second, used
+about 0.6 of one CPU core and 125 MB of memory, and sent about 6.0 Mbit/s (one
+full room: 1.2 Mbit/s).
 The upload line is the likelier limit; aim for at least 10 Mbit/s.
 
 To test the real server, set `LEMPAR_PER_ADDRESS=100` and
@@ -126,8 +127,8 @@ ideally on another network (a minute uses about 45 MB):
 go run -C server ./cmd/loadtest -url wss://lempar-sandal.leficullen.xyz/ws
 ```
 
-Watch `docker stats` on the server meanwhile. Good results are close to 30
-snapshots a second, `99% under` not far above 33 ms, no dropped connections and
+Watch `docker stats` on the server meanwhile. Good results are close to 60
+snapshots a second, `99% under` not far above 17 ms, no dropped connections and
 `compressed: true`. `compressed: false` means something on the way removed
 compression, and the upload will be many times larger. **Remove the two variables
 and redeploy afterwards.** `-rooms`, `-size` and `-duration` change the test.

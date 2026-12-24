@@ -2,6 +2,10 @@ extends RefCounted
 ## Match snapshots as they come from the simulation, local or on a server.
 
 
+const TICK_RATE := 60.0  # must match game.TickRate
+const TICK := 1.0 / TICK_RATE
+
+
 ## JSON numbers arrive as floats; convert the ones used as indices or in text.
 static func clean(s: Dictionary) -> Dictionary:
 	for key in ["tick", "round", "rounds", "attackTeam", "winner", "roundWon", "thrower", "attempts", "placed"]:

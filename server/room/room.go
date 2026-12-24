@@ -168,7 +168,7 @@ func (r *Room) Disconnect(id int, conn Conn) {
 	r.broadcastRoom()
 }
 
-// Tick advances the room by 1/30 s. The match waits while nobody is connected.
+// Tick advances the room by one step. The match waits while nobody is connected.
 func (r *Room) Tick() {
 	if !slices.ContainsFunc(r.members, func(m *member) bool { return m.Online }) {
 		r.empty++
@@ -292,7 +292,7 @@ func (r *Room) backToLobby(m *member) error {
 // sendSnapshot skips the silent. A hidden browser tab stops running the game
 // but still receives, until its buffer overflows and messages are lost.
 func (r *Room) sendSnapshot(s game.Snapshot) {
-	b := encode(snapshotMessage{"snapshot", s})
+	b := encode(snapshotMessage{"snapshot", s.Compact()})
 	for _, m := range r.members {
 		if m.conn != nil && m.quiet <= awayAfter {
 			m.conn.Send(b)
@@ -310,11 +310,11 @@ func (r *Room) catchUp(m *member) {
 	if r.match.Phase == game.PhaseMatchEnd {
 		events = []game.Event{{Type: "matchEnd", Player: -1}}
 	}
-	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events)})
+	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events).Compact()})
 }
 
 func (r *Room) sendStart(m *member) {
-	send(m, startMessage{"start", r.match.Cfg, m.Player, r.match.Snapshot(nil)})
+	send(m, startMessage{"start", r.match.Cfg, m.Player, r.match.Snapshot(nil).Compact()})
 }
 
 func (r *Room) remove(m *member) {

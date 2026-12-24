@@ -156,7 +156,7 @@ func (p player) listen(ctx context.Context, host bool, r *results) {
 	}
 }
 
-// play sends what a busy browser would: 30 inputs a second and a ping.
+// play sends what a busy browser would: 60 inputs a second and a ping.
 func (p player) play(ctx context.Context) {
 	tick := time.NewTicker(time.Second / game.TickRate)
 	defer tick.Stop()

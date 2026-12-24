@@ -2,7 +2,6 @@ extends Node3D
 ## Client flow: reads input, asks the Go simulation to advance, draws the result.
 ## No game rules live here.
 
-const TICK := 1.0 / 30.0
 const YOU_RING := preload("res://shaders/you_ring.gdshader")
 const MoveFx := preload("res://scripts/art/move_fx.gd")
 const Snapshots := preload("res://scripts/net/snapshots.gd")
@@ -492,7 +491,7 @@ func _follow_lesson() -> void:
 
 
 func _draw(delta: float) -> void:
-	var smooth := 1.0 - exp(-22.0 * delta)
+	var smooth := 1.0 - exp(-30.0 * delta)
 	var benched := [0, 0]
 	for i in kids.size():
 		var p: Dictionary = state.players[i]

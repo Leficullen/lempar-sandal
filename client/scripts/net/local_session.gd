@@ -3,7 +3,7 @@ extends RefCounted
 ## WebAssembly.
 
 const Snapshots := preload("res://scripts/net/snapshots.gd")
-const TICK := 1.0 / 30.0
+const TICK := Snapshots.TICK
 
 var js  # browser window object
 var _acc := 0.0
