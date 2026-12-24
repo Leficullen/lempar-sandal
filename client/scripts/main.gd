@@ -4,6 +4,10 @@ extends Node3D
 
 const TICK := 1.0 / 30.0
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
+## The field behind the menu, laid out like a match.
+const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -7.0, "buildReach": 1.4, "obstacles": [
+	{"x": 3.5, "z": -4.5, "r": 0.8, "kind": "pohon"}, {"x": -2.5, "z": 5.0, "r": 0.7, "kind": "bangku"},
+	{"x": 7.0, "z": 3.5, "r": 0.5, "kind": "drum"}]}
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
@@ -18,9 +22,8 @@ var env := Environment.new()
 var actors := Node3D.new()
 var kids: Array[Kid] = []
 var sandals: SandalView
-var marker: Node3D
 var you_ring: Node3D
-var aim_line: MeshInstance3D
+var aim: AimGuide
 var cfg := {}
 var state := {}
 var you := 0
@@ -48,7 +51,7 @@ func _ready() -> void:
 	else:
 		hud.play_button.disabled = true
 		hud.status_label.text = "Main sendiri hanya tersedia di versi web (lihat README)."
-	field.build({"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -7.0, "buildReach": 1.4, "obstacles": []})
+	field.build(MENU_FIELD)
 	_aim_camera(Vector3.ZERO, 13.0)
 
 
@@ -157,11 +160,20 @@ func _spawn(s: Dictionary) -> void:
 
 	you_ring = Node3D.new()
 	actors.add_child(you_ring)
-	Shapes.ring(you_ring, 0.6, 0.11, Vector3(0, 0.04, 0), Color("ffe234"))
-	marker = Node3D.new()
-	actors.add_child(marker)
-	Shapes.text(marker, "KAMU", Vector3.ZERO, Color("ffe234"), 56).billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	aim_line = Shapes.box(actors, Vector3(1, 0.02, 0.07), Vector3.ZERO, Color("fff3a0"))
+	var ring := MeshInstance3D.new()  # a flat ring under your child
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.47
+	torus.outer_radius = 0.55
+	ring.mesh = torus
+	var yellow := StandardMaterial3D.new()
+	yellow.albedo_color = Color("ffd23f")
+	ring.material_override = yellow
+	ring.position.y = 0.04
+	ring.scale.y = 0.1
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	you_ring.add_child(ring)
+	aim = AimGuide.new()
+	actors.add_child(aim)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -232,6 +244,7 @@ func _process(delta: float) -> void:
 	for ev in events:
 		if ev.type == "pickup" and sandal_was == "pass":
 			kids[int(ev.player)].was_holding = true  # a catch, not a stoop to pick up
+			_shout("TANGKAP!", "tangkap", kids[int(ev.player)].position)
 		_on_event(ev.type, int(ev.player))
 	_draw(delta)
 	hud.update_match(state, state.players[you], delta)
@@ -258,19 +271,14 @@ func _draw(delta: float) -> void:
 		kid.animate(delta, p, celebrate)
 	var me := kids[you]
 	you_ring.position = me.position
-	marker.position = me.position + Vector3(0, 2.1, 0)
-	(marker.get_child(0) as Label3D).pixel_size = 0.008 * lerpf(0.4, 1.0, inverse_lerp(0.25, 1.0, zoom_level))
 
 	sandals.update(state, kids, delta)
 
 	var s: Dictionary = state.sandal
-	aim_line.visible = s.holder == you and state.players[you].alive
-	if aim_line.visible:
-		var angle := _aim_angle()
-		var length := 2.0 + 3.0 * maxf(charge, 0.0)
-		aim_line.scale.x = length
-		aim_line.position = me.position + Vector3(cos(angle), 0, sin(angle)) * (0.5 + length / 2.0) + Vector3(0, 0.05, 0)
-		aim_line.rotation.y = -angle
+	aim.visible = s.holder == you and state.players[you].alive
+	if aim.visible:
+		var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, maxf(charge, 0.0))
+		aim.update(me.position, _aim_angle(), speed)
 
 	var at := sandals.flying.position
 	var want := Vector3((me.position.x + at.x) * 0.2, 0, (me.position.z + at.z) * 0.15)
@@ -281,30 +289,33 @@ func _draw(delta: float) -> void:
 	var jolt := sandals.shake * sandals.shake * 0.22
 	var now := Time.get_ticks_msec()
 	camera.position += Vector3(sin(now * 0.087), cos(now * 0.111), 0) * jolt
+	hud.place_marker(camera.unproject_position(me.position + Vector3(0, 1.85, 0)))
 
 
 func _announce_round() -> void:
 	var role := "menyerang" if state.attackTeam == state.players[you].team else "menjaga"
-	hud.flash("Babak %d - Kamu %s!" % [state.round + 1, role], 2.5)
+	var title := "Babak %d" % (state.round + 1) if state.round < state.rounds else "Babak tambahan"
+	hud.flash("%s - Kamu %s!" % [title, role], 2.5)
 
 
 func _on_event(type: String, player: int) -> void:
 	var mine := player == you
-	sandals.on_event(type, kids[player] if player >= 0 else null, state)
+	var kid: Kid = kids[player] if player >= 0 else null
+	sandals.on_event(type, kid, state)
 	match type:
 		"throw", "pass":
-			kids[player].throw_anim()
-			_shout("SYUUT!", kids[player].position)
+			kid.throw_anim()
+			_shout("SYUUT!", "syuut", kid.position)
 		"knockdown":
 			hud.flash("BRAK! Tumpukan roboh!")
-			_shout("BRAK!", Vector3.ZERO)
+			_shout("BRAK!", "brak", Vector3.ZERO)
 		"hit":
-			_shout("PLAK!", kids[player].position, 120)
+			_shout("PLAK!", "plak", kid.position)
 			hud.flash("Kamu kena!" if mine else "Kena!", 1.2)
 		"place":
-			_shout("SUSUN %d/3" % state.placed, Vector3.ZERO)
+			_shout("SUSUN %d/3" % state.placed, "jadi" if state.placed >= 3 else "susun", Vector3.ZERO)
 		"miss":
-			_shout("MELESET!", kids[player].position)
+			_shout("MELESET!", "meleset", kid.position)
 		"roundEnd":
 			var team: String = Hud.TEAMS[state.roundWon]
 			if state.roundWon == state.attackTeam:
@@ -315,11 +326,6 @@ func _on_event(type: String, player: int) -> void:
 			hud.show_result(state)
 
 
-func _shout(value: String, at: Vector3, size := 80) -> void:
-	var label := Shapes.text(actors, value, at + Vector3(0, 2.3, 0), Color("fff7d6"), size)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	var tween := label.create_tween()
-	tween.tween_property(label, "position:y", label.position.y + 0.9, 0.7)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.7).set_delay(0.2)
-	tween.tween_callback(label.queue_free)
+func _shout(value: String, kind: String, at: Vector3) -> void:
+	var height := 1.1 if kind == "syuut" else 2.3  # the throw shout stays under your arrow
+	hud.shout(value, kind, camera.unproject_position(at + Vector3(0, height, 0)))

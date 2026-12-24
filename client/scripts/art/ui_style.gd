@@ -54,6 +54,27 @@ static func panel(parent: Node, rect: Rect2, fill := PAPER, radius := 18, border
 	return out
 
 
+## A button drawn as a paper (or coloured) card that sinks when pressed.
+static func button(parent: Node, value: String, fill: Color, color: Color, size: int, min_size: Vector2) -> Button:
+	var out := Button.new()
+	out.text = value
+	out.custom_minimum_size = min_size
+	out.focus_mode = Control.FOCUS_NONE
+	out.add_theme_font_override("font", font())
+	out.add_theme_font_size_override("font_size", size)
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		out.add_theme_color_override(state, color)
+	out.add_theme_color_override("font_disabled_color", Color("8a7a66"))
+	out.add_theme_stylebox_override("normal", box(fill, 16, 3, 5))
+	out.add_theme_stylebox_override("hover", box(fill.lightened(0.14), 16, 3, 5))
+	out.add_theme_stylebox_override("pressed", box(fill.darkened(0.08), 16, 3, 0))
+	out.add_theme_stylebox_override("hover_pressed", box(fill.darkened(0.04), 16, 3, 0))
+	out.add_theme_stylebox_override("disabled", box(PAPER_DARK, 16, 3, 3))
+	out.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	parent.add_child(out)
+	return out
+
+
 ## Text centred in a panel.
 static func chip(parent: Node, rect: Rect2, value: String, size: int, fill := PAPER, color := INK, radius := 16) -> Panel:
 	var out := panel(parent, rect, fill, radius)
@@ -112,16 +133,18 @@ class Burst extends Control:
 		draw_polyline(points, INK, 6.0, true)
 
 
-static func shout(parent: Node, value: String, at: Vector2, size: int, fill := YELLOW, color := RED, turn := -0.12) -> void:
+static func shout(parent: Node, value: String, at: Vector2, size: int, fill := YELLOW, color := RED, turn := -0.12) -> Control:
 	var burst := Burst.new()
 	burst.fill = fill
 	burst.size = Vector2(size * value.length() * 0.95, size * 2.3)
 	burst.position = at - burst.size / 2.0
 	burst.pivot_offset = burst.size / 2.0
 	burst.rotation = turn
+	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(burst)
 	var text := label(burst, value, size, color, size / 5, PAPER)
 	text.size = burst.size
+	return burst
 
 
 ## The arrow that says which child is yours.

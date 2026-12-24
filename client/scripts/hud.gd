@@ -1,20 +1,25 @@
 class_name Hud
 extends CanvasLayer
-## Menus, help, in-match status and results. Indonesian UI text.
+## Menus, help, in-match status, shouts and results. Indonesian UI text.
 
 signal play_pressed(team_size: int)
 signal menu_pressed
 signal rematch_pressed
 
+const Ui := preload("res://scripts/art/ui_style.gd")
 const TEAMS := ["MERAH", "BIRU"]
+const TEAM_COLORS := [Ui.RED, Ui.BLUE]
+const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
+const FADED := Color("b5a58a")
 const HELP := """[b]Tujuan[/b]
 Tim penyerang merobohkan tumpukan tiga sandal, lalu menyusunnya lagi.
 Tim penjaga mengambil sandal lempar dan mengenai penyerang.
 
 [b]Babak[/b]
-Tiap penyerang punya 3 kesempatan melempar. Setelah roboh, ada 90 detik untuk
-menyusun. Kena lemparan = keluar sampai babak berikutnya. Susunan selesai = 1 poin.
-Penjaga yang memegang sandal tidak boleh berjalan.
+Tiap penyerang punya 3 kesempatan melempar dari belakang garis lempar. Setelah
+roboh, ada 90 detik untuk menyusun. Kena lemparan = keluar sampai babak
+berikutnya. Susunan selesai = 1 poin. Penjaga yang memegang sandal tidak boleh
+berjalan.
 
 [b]Kontrol[/b]
 WASD / panah: jalan        Mouse: arah
@@ -23,84 +28,54 @@ Klik kanan / Q: oper ke teman
 Tahan E: ambil sandal (penjaga) atau susun sandal (penyerang)
 Spasi: menghindar          Esc: menu
 Roda mouse: perbesar / perkecil"""
+## Shouts: size, burst colour, text colour, tilt.
+const SHOUTS := {
+	"brak": [52, Ui.YELLOW, Ui.RED, -0.12],
+	"plak": [46, Ui.YELLOW, Ui.RED, 0.1],
+	"syuut": [28, Ui.PAPER, Ui.BLUE, 0.08],
+	"tangkap": [28, Ui.PAPER, Ui.RED, -0.08],
+	"susun": [30, Ui.PAPER, Ui.RED, -0.06],
+	"jadi": [36, Ui.GREEN, Ui.PAPER, -0.06],
+	"meleset": [28, Ui.PAPER_DARK, Ui.INK, 0.05],
+}
 
 var menu: Control
 var help_panel: Control
 var match_ui: Control
 var result: Control
 var pause_panel: Control
-var score_label: Label
-var timer_label: Label
-var info_label: Label
-var hint_label: Label
-var banner: Label
-var build_bar: ProgressBar
-var charge_bar: ProgressBar
-var result_label: Label
 var status_label: Label
 var play_button: Button
+var build_bar: ProgressBar
+var charge_bar: ProgressBar
 var team_size := 3
-var banner_time := 0.0
+
+var _score: Array[Label] = []
+var _timer: Label
+var _timer_chip: Panel
+var _round: Label
+var _hint: PanelContainer
+var _hint_text: Label
+var _banner: PanelContainer
+var _banner_text: Label
+var _banner_time := 0.0
+var _stack_title: Label
+var _stack_icons := []
+var _side_title: Label
+var _side_icons := []
+var _side_count: Label
+var _marker: Control
+var _shouts: Control
+var _result_title: Label
+var _result_score: Array[Label] = []
 
 
 func _ready() -> void:
-	menu = _panel()
-	var box := _column(menu)
-	_label(box, "LEMPAR SANDAL", 64, Color("ffe08a"))
-	_label(box, "Main di lapangan kampung, seperti dulu.", 20)
-	var sizes := HBoxContainer.new()
-	sizes.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(sizes)
-	var group := ButtonGroup.new()
-	for n in [3, 5, 7]:
-		var b := _button(sizes, "%d vs %d" % [n, n], func(): team_size = n)
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = n == 3
-	play_button = _button(box, "Main Sendiri", func(): play_pressed.emit(team_size))
-	_button(box, "Buat / Gabung Ruang (segera hadir)", func(): pass).disabled = true
-	_button(box, "Cara Bermain", func(): help_panel.show())
-	status_label = _label(box, "", 16, Color("ffb4a2"))
-
-	match_ui = Control.new()
-	_full(match_ui)
-	match_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(match_ui)
-	score_label = _hud_label(28, Vector2(20, 14))
-	info_label = _hud_label(18, Vector2(20, 56))
-	timer_label = _label(match_ui, "", 40)
-	timer_label.anchor_left = 1.0
-	timer_label.anchor_right = 1.0
-	timer_label.offset_left = -120
-	timer_label.offset_right = -20
-	timer_label.offset_top = 10
-	hint_label = _centered(match_ui, 22, 1.0, -70)
-	banner = _centered(match_ui, 40, 0.0, 110)
-	build_bar = _bar(-120, Color("7ed957"))
-	charge_bar = _bar(-100, Color("ffb627"))
-
-	result = _panel()
-	var rbox := _column(result)
-	result_label = _label(rbox, "", 36, Color("ffe08a"))
-	_button(rbox, "Main Lagi", func(): rematch_pressed.emit())
-	_button(rbox, "Menu Utama", func(): menu_pressed.emit())
-
-	pause_panel = _panel()
-	var pbox := _column(pause_panel)
-	_label(pbox, "Jeda", 36)
-	_button(pbox, "Lanjut", func(): pause_panel.hide())
-	_button(pbox, "Cara Bermain", func(): help_panel.show())
-	_button(pbox, "Menu Utama", func(): menu_pressed.emit())
-
-	help_panel = _panel(0.97)
-	var hbox := _column(help_panel)
-	var text := RichTextLabel.new()
-	text.bbcode_enabled = true
-	text.text = HELP
-	text.fit_content = true
-	text.custom_minimum_size = Vector2(760, 0)
-	hbox.add_child(text)
-	_button(hbox, "Tutup", func(): help_panel.hide())
+	_build_match()
+	_build_menu()
+	_build_result()
+	_build_pause()
+	_build_help()
 	show_menu()
 
 
@@ -109,47 +84,93 @@ func show_menu() -> void:
 
 
 func show_match() -> void:
+	_banner_time = 0.0
 	_show_only(match_ui)
 
 
 func show_result(state: Dictionary) -> void:
-	var title := "SERI!"
-	if state.winner >= 0:
-		title = "Tim %s MENANG!" % TEAMS[state.winner]
-	result_label.text = "%s\nMERAH %d - %d BIRU" % [title, state.score[0], state.score[1]]
+	var winner: int = state.winner
+	_result_title.text = "SERI!" if winner < 0 else "Tim %s MENANG!" % TEAMS[winner]
+	_result_title.add_theme_color_override("font_color", Ui.INK if winner < 0 else TEAM_COLORS[winner])
+	for team in 2:
+		_result_score[team].text = "%s  %d" % [TEAMS[team], state.score[team]]
 	result.show()
 
 
 func flash(message: String, seconds := 1.8) -> void:
-	banner.text = message
-	banner_time = seconds
+	_banner_text.text = message
+	_banner_time = seconds
+	_banner.size = Vector2.ZERO  # shrink to the new text
+
+
+## A comic burst at a point on the screen.
+func shout(value: String, kind: String, at: Vector2) -> void:
+	var style: Array = SHOUTS[kind]
+	var view := get_viewport().get_visible_rect().size
+	var margin := Vector2(120, 60)
+	if kind == "syuut":
+		at.x += 130.0  # beside the thrower, not over them
+	var burst := Ui.shout(_shouts, value, at.clamp(margin, view - margin), style[0], style[1], style[2], style[3])
+	burst.scale = Vector2.ONE * 0.6
+	var tween := burst.create_tween()
+	tween.tween_property(burst, "scale", Vector2.ONE * 1.18, 0.09)
+	tween.tween_property(burst, "scale", Vector2.ONE, 0.09)
+	tween.tween_property(burst, "modulate:a", 0.0, 0.25).set_delay(0.45)
+	tween.tween_callback(burst.queue_free)
+
+
+## Where the arrow over your child points to, in screen coordinates.
+func place_marker(at: Vector2) -> void:
+	var view := get_viewport().get_visible_rect().size
+	_marker.position = at.clamp(Vector2(60, 70), view - Vector2(60, 60))
 
 
 func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
-	banner_time -= delta
-	banner.visible = banner_time > 0.0
-	score_label.text = "MERAH %d - %d BIRU" % [state.score[0], state.score[1]]
+	_banner_time -= delta
+	_banner.visible = _banner_time > 0.0
+	for team in 2:
+		_score[team].text = "%s  %d" % [TEAMS[team], state.score[team]] if team == 0 \
+			else "%d  %s" % [state.score[team], TEAMS[team]]
 	var attacking: bool = state.attackTeam == you.team
 	var round_name := "Babak %d/%d" % [state.round + 1, state.rounds]
 	if state.round >= state.rounds:
 		round_name = "Babak tambahan"
+	_round.text = "%s · Tim %s, %s" % [round_name, TEAMS[you.team], "menyerang" if attacking else "menjaga"]
+	var seconds := ceili(maxf(state.timer, 0.0))
+	_timer.text = "%d" % seconds if seconds < 60 else "%d:%02d" % [seconds / 60, seconds % 60]
+	_timer_chip.visible = state.phase in ["throw", "chase"]
+
+	_stack_title.text = "SUSUNAN  %d/3" % state.placed
+	for i in 3:
+		var built: bool = state.standing or i < state.placed
+		_set_icon(_stack_icons[i], Ui.PAPER if built else Ui.PAPER_DARK, STACK_COLORS[i] if built else FADED)
+
+	# Throws left while throwing; attackers still in once the stack is down.
+	var throwing: bool = state.phase == "throw"
+	_side_title.text = "LEMPARAN" if throwing else "PENYERANG"
+	_side_count.visible = not throwing
+	for i in 3:
+		_side_icons[i].visible = throwing
+		var left: bool = i < state.attempts
+		_set_icon(_side_icons[i], Ui.YELLOW if left else Ui.PAPER_DARK, Ui.RED if left else FADED)
 	var alive := 0
+	var total := 0
 	for p in state.players:
-		if p.team == state.attackTeam and p.alive:
-			alive += 1
-	info_label.text = "%s\nKamu: tim %s (%s)\nPenyerang tersisa: %d   Susunan: %d/3" % [
-		round_name, TEAMS[you.team], "PENYERANG" if attacking else "PENJAGA", alive, state.placed]
-	timer_label.text = "%d" % ceili(maxf(state.timer, 0.0))
-	timer_label.visible = state.phase in ["throw", "chase"]
+		if p.team == state.attackTeam:
+			total += 1
+			if p.alive:
+				alive += 1
+	_side_count.text = "%d / %d" % [alive, total]
+
 	build_bar.visible = state.phase == "chase" and state.progress > 0.0
 	build_bar.value = state.progress
 	var holding: bool = state.sandal.holder == you.id
 	var hint := ""
 	if state.phase == "throw":
 		if holding:
-			hint = "Giliranmu! Bidik tumpukan, tahan klik kiri lalu lepas. Sisa: %d" % state.attempts
+			hint = "Giliranmu! Bidik tumpukan, tahan klik kiri lalu lepas."
 		else:
-			hint = "Menunggu lemparan... (sisa %d)" % state.attempts
+			hint = "Menunggu lemparan..."
 	elif state.phase == "chase":
 		if not you.alive:
 			hint = "Kamu kena! Menonton dulu sampai babak selesai."
@@ -159,92 +180,227 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 			hint = "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
 		else:
 			hint = "Dekati sandal lempar dan tahan E untuk mengambil."
-	hint_label.text = hint
+	if _hint_text.text != hint:
+		_hint_text.text = hint
+		_hint.size = Vector2.ZERO
+	_hint.visible = hint != ""
+
+
+func _set_icon(icon: Control, fill: Color, strap: Color) -> void:
+	if icon.fill != fill or icon.strap != strap:
+		icon.fill = fill
+		icon.strap = strap
+		icon.queue_redraw()
 
 
 func _show_only(which: Control) -> void:
 	for c in [menu, match_ui, result, pause_panel, help_panel]:
 		c.visible = c == which
+	if which != match_ui:
+		for burst in _shouts.get_children():
+			burst.queue_free()
 
 
-func _full(c: Control) -> void:
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+# --- building the screens ------------------------------------------------------
+
+func _full(parent: Node, shade := 0.0) -> Control:
+	var out: Control
+	if shade > 0.0:
+		var rect := ColorRect.new()
+		rect.color = Color(0.12, 0.06, 0.03, shade)
+		out = rect
+	else:
+		out = Control.new()
+		out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(out)
+	out.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return out
 
 
-func _panel(opacity := 0.82) -> Control:
-	var bg := ColorRect.new()
-	bg.color = Color(0.11, 0.08, 0.06, opacity)
-	_full(bg)
-	add_child(bg)
-	return bg
-
-
-func _column(parent: Control) -> VBoxContainer:
+## A paper card in the middle of a darkened screen; returns its column.
+func _card(screen: Control, separation := 12) -> VBoxContainer:
 	var center := CenterContainer.new()
-	_full(center)
-	parent.add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	center.add_child(box)
-	return box
+	screen.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := PanelContainer.new()
+	var style := Ui.box(Ui.PAPER, 28, 5, 8)
+	style.set_content_margin_all(24)
+	style.content_margin_left = 40
+	style.content_margin_right = 40
+	card.add_theme_stylebox_override("panel", style)
+	center.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", separation)
+	card.add_child(column)
+	return column
 
 
-func _label(parent: Control, value: String, size: int, color := Color.WHITE) -> Label:
-	var l := Label.new()
-	l.text = value
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color("2b1c12"))
-	l.add_theme_constant_override("outline_size", 8)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(l)
-	return l
+## Puts a control at a fixed rectangle measured from a point on the screen's edge.
+func _pin(node: Control, anchor: Vector2, rect: Rect2) -> void:
+	node.anchor_left = anchor.x
+	node.anchor_right = anchor.x
+	node.anchor_top = anchor.y
+	node.anchor_bottom = anchor.y
+	node.offset_left = rect.position.x
+	node.offset_top = rect.position.y
+	node.offset_right = rect.end.x
+	node.offset_bottom = rect.end.y
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func _hud_label(size: int, at: Vector2) -> Label:
-	var l := _label(match_ui, "", size)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	l.position = at
-	return l
+## A card as wide as its text, centred at a height on the screen.
+func _strip(anchor_y: float, top: float, size: int) -> Array:
+	var card := PanelContainer.new()
+	var style := Ui.box(Ui.PAPER, 20, 3, 4)
+	style.set_content_margin_all(7)
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	card.add_theme_stylebox_override("panel", style)
+	match_ui.add_child(card)
+	_pin(card, Vector2(0.5, anchor_y), Rect2(0, top, 0, 0))
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var text := Ui.label(card, "", size)
+	return [card, text]
 
 
-func _centered(parent: Control, size: int, anchor_y: float, offset_y: float) -> Label:
-	var l := _label(parent, "", size)
-	l.anchor_right = 1.0
-	l.anchor_top = anchor_y
-	l.anchor_bottom = anchor_y
-	l.offset_top = offset_y
-	return l
+func _chip(anchor: Vector2, rect: Rect2, fill: Color, color: Color, size: int, radius := 16) -> Array:
+	var card := Ui.chip(match_ui, Rect2(Vector2.ZERO, rect.size), "", size, fill, color, radius)
+	_pin(card, anchor, rect)
+	return [card, card.get_child(0)]
 
 
-func _bar(offset_y: float, color: Color) -> ProgressBar:
-	var b := ProgressBar.new()
-	b.max_value = 1.0
-	b.step = 0.01
-	b.show_percentage = false
-	b.anchor_left = 0.5
-	b.anchor_right = 0.5
-	b.anchor_top = 1.0
-	b.anchor_bottom = 1.0
-	b.offset_left = -130
-	b.offset_right = 130
-	b.offset_top = offset_y
-	b.offset_bottom = offset_y + 14
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	b.add_theme_stylebox_override("fill", fill)
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	match_ui.add_child(b)
-	return b
+func _side_panel(anchor: Vector2, rect: Rect2) -> Label:
+	var card := Ui.panel(match_ui, Rect2(Vector2.ZERO, rect.size))
+	_pin(card, anchor, rect)
+	var title := Ui.label(card, "", 16)
+	title.position = Vector2(0, 6)
+	title.size = Vector2(rect.size.x, 22)
+	return title
 
 
-func _button(parent: Control, value: String, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = value
-	b.custom_minimum_size = Vector2(150, 46)
-	b.add_theme_font_size_override("font_size", 20)
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(action)
-	parent.add_child(b)
-	return b
+func _bar(top: float, color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.step = 0.01
+	bar.show_percentage = false
+	var back := Ui.box(Ui.INK, 12, 3, 0)
+	back.set_content_margin_all(0)
+	bar.add_theme_stylebox_override("background", back)
+	var fill := Ui.box(color, 12, 3, 0)
+	fill.set_content_margin_all(0)
+	bar.add_theme_stylebox_override("fill", fill)
+	match_ui.add_child(bar)
+	_pin(bar, Vector2(0.5, 1.0), Rect2(-144, top, 288, 22))
+	bar.visible = false
+	return bar
+
+
+func _build_match() -> void:
+	match_ui = _full(self)
+	var top := Vector2(0.5, 0.0)
+	_score = [_chip(top, Rect2(-224, 16, 176, 58), Ui.RED, Ui.PAPER, 27)[1],
+		_chip(top, Rect2(48, 16, 176, 58), Ui.BLUE, Ui.PAPER, 27)[1]]
+	var timer := _chip(top, Rect2(-60, 8, 120, 80), Ui.PAPER, Ui.INK, 36, 40)
+	_timer_chip = timer[0]
+	_timer = timer[1]
+	_round = _chip(top, Rect2(-170, 94, 340, 34), Ui.PAPER, Ui.INK, 16, 17)[1]
+
+	_stack_title = _side_panel(Vector2.ZERO, Rect2(18, 18, 186, 104))
+	_side_title = _side_panel(Vector2(1, 0), Rect2(-204, 18, 186, 104))
+	for i in 3:
+		_stack_icons.append(Ui.sandal_icon(_stack_title.get_parent(), Vector2(45 + i * 48, 66), 58))
+		_side_icons.append(Ui.sandal_icon(_side_title.get_parent(), Vector2(45 + i * 48, 66), 58))
+	_side_count = Ui.label(_side_title.get_parent(), "", 34)
+	_side_count.position = Vector2(0, 38)
+	_side_count.size = Vector2(186, 54)
+
+	var banner := _strip(0.0, 138, 22)
+	_banner = banner[0]
+	_banner_text = banner[1]
+	var hint := _strip(1.0, -52, 17)
+	_hint = hint[0]
+	_hint_text = hint[1]
+	build_bar = _bar(-112, Color("7ed957"))
+	charge_bar = _bar(-84, Ui.YELLOW)
+
+	_marker = Control.new()
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	match_ui.add_child(_marker)
+	Ui.you_marker(_marker, Vector2.ZERO)
+	for part in _marker.get_children():
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shouts = _full(match_ui)
+
+
+func _build_menu() -> void:
+	menu = _full(self, 0.45)
+	var box := _card(menu, 10)
+	var title := Ui.label(box, "LEMPAR\nSANDAL", 76, Ui.YELLOW, 20)
+	title.custom_minimum_size = Vector2(440, 180)
+	title.add_theme_constant_override("line_spacing", -18)
+	Ui.sandal_icon(title, Vector2(34, 82), 110, Ui.YELLOW, Ui.RED, -0.45)
+	Ui.sandal_icon(title, Vector2(406, 100), 110, Ui.PAPER_DARK, Ui.BLUE, 0.5)
+	Ui.label(box, "Main di lapangan kampung, seperti dulu.", 18)
+	var sizes := HBoxContainer.new()
+	sizes.alignment = BoxContainer.ALIGNMENT_CENTER
+	sizes.add_theme_constant_override("separation", 10)
+	box.add_child(sizes)
+	var group := ButtonGroup.new()
+	for n in [3, 5, 7]:
+		var b := Ui.button(sizes, "%d vs %d" % [n, n], Ui.PAPER_DARK, Ui.INK, 22, Vector2(120, 46))
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = n == 3
+		b.add_theme_stylebox_override("pressed", Ui.box(Ui.YELLOW, 16, 3, 2))
+		b.add_theme_stylebox_override("hover_pressed", Ui.box(Ui.YELLOW, 16, 3, 2))
+		b.pressed.connect(func(): team_size = n)
+	play_button = Ui.button(box, "Main Sendiri", Ui.RED, Ui.PAPER, 30, Vector2(380, 66))
+	play_button.pressed.connect(func(): play_pressed.emit(team_size))
+	Ui.button(box, "Buat / Gabung Ruang (segera hadir)", Ui.PAPER_DARK, Ui.INK, 17, Vector2(380, 46)).disabled = true
+	Ui.button(box, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(380, 46)).pressed.connect(func(): help_panel.show())
+	status_label = Ui.label(box, "", 15, Ui.RED)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.custom_minimum_size = Vector2(440, 0)
+
+
+func _build_result() -> void:
+	result = _full(self, 0.45)
+	var box := _card(result, 16)
+	_result_title = Ui.label(box, "", 42)
+	_result_title.custom_minimum_size = Vector2(440, 0)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	for team in 2:
+		var card := Ui.chip(row, Rect2(0, 0, 190, 66), "", 28, TEAM_COLORS[team], Ui.PAPER)
+		card.custom_minimum_size = Vector2(190, 66)
+		_result_score.append(card.get_child(0))
+	Ui.button(box, "Main Lagi", Ui.RED, Ui.PAPER, 28, Vector2(380, 62)).pressed.connect(func(): rematch_pressed.emit())
+	Ui.button(box, "Menu Utama", Ui.PAPER, Ui.INK, 21, Vector2(380, 46)).pressed.connect(func(): menu_pressed.emit())
+
+
+func _build_pause() -> void:
+	pause_panel = _full(self, 0.5)
+	var box := _card(pause_panel)
+	Ui.label(box, "Jeda", 40)
+	Ui.button(box, "Lanjut", Ui.RED, Ui.PAPER, 26, Vector2(320, 58)).pressed.connect(func(): pause_panel.hide())
+	Ui.button(box, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(320, 46)).pressed.connect(func(): help_panel.show())
+	Ui.button(box, "Menu Utama", Ui.PAPER, Ui.INK, 21, Vector2(320, 46)).pressed.connect(func(): menu_pressed.emit())
+
+
+func _build_help() -> void:
+	help_panel = _full(self, 0.6)
+	var box := _card(help_panel)
+	Ui.label(box, "Cara Bermain", 32)
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.text = HELP
+	text.fit_content = true
+	text.custom_minimum_size = Vector2(700, 0)
+	text.add_theme_color_override("default_color", Ui.INK)
+	text.add_theme_font_size_override("normal_font_size", 16)
+	text.add_theme_font_size_override("bold_font_size", 17)
+	box.add_child(text)
+	Ui.button(box, "Tutup", Ui.RED, Ui.PAPER, 22, Vector2(220, 46)).pressed.connect(func(): help_panel.hide())
+	box.get_child(box.get_child_count() - 1).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
