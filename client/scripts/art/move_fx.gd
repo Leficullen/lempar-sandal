@@ -7,10 +7,10 @@ signal dodged(id: int)
 
 const CAPACITY := 160
 const STEP_GAP := 0.19  # seconds between puffs behind a running child
-const LINE_TIME := 0.32
+const LINE_TIME := 0.24
 const DUST := Color(0.97, 0.85, 0.66)
 ## Speed lines: height, sideways offset, width.
-const LINES := [[0.25, -0.32, 0.18], [0.75, 0.05, 0.3], [1.2, 0.32, 0.18]]
+const LINES := [[0.25, -0.26, 0.09], [0.7, 0.05, 0.14], [1.1, 0.26, 0.09]]
 const TINTS := [Color("ffd6c8"), Color("cfe0ff")]  # a little of each team's colour
 
 var _many := MultiMesh.new()
@@ -67,17 +67,17 @@ func update(kids: Array, players: Array, delta: float) -> void:
 		var forward := Vector3(cos(p.yaw), 0, sin(p.yaw))
 		if dodging and not memo.dodging:
 			dodged.emit(i)
-			for n in 12:
-				var aside := Vector3(-forward.z, 0, forward.x) * randf_range(-2.6, 2.6)
+			for n in 6:
+				var aside := Vector3(-forward.z, 0, forward.x) * randf_range(-1.6, 1.6)
 				_puff(kid.position, aside - forward * randf_range(0.4, 2.0) + Vector3.UP * randf_range(0.3, 0.9),
-					randf_range(0.45, 0.75), randf_range(0.4, 0.6), 0.8)
+					randf_range(0.24, 0.38), randf_range(0.3, 0.45), 0.6)
 		memo.dodging = dodging
 		memo.wait -= delta
 		if running and memo.wait <= 0.0:
 			memo.wait = 0.03 if dodging else STEP_GAP * randf_range(0.85, 1.15)
 			var at := kid.position - forward * 0.25 + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12))
 			_puff(at, -forward * 0.6 + Vector3.UP * randf_range(0.25, 0.55),
-				randf_range(0.26, 0.42) * (1.4 if dodging else 1.0), randf_range(0.35, 0.5), 0.75)
+				randf_range(0.16, 0.26) * (1.3 if dodging else 1.0), randf_range(0.25, 0.4), 0.5)
 		for point in memo.trail:
 			point.age += delta
 		while memo.trail and memo.trail[0].age > LINE_TIME:

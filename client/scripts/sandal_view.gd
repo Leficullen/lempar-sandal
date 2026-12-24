@@ -9,7 +9,7 @@ const Props := preload("res://scripts/art/props.gd")
 const Fx := preload("res://scripts/art/sandal_fx.gd")
 
 const HAND_SIZE := 0.62  # sized to the palm that holds it
-const AIR_SIZE := 1.6  # larger once thrown, so it can be followed
+const AIR_SIZE := 1.9  # larger once thrown, so it can be followed
 const GROUND := 0.06
 const CATCH_UP := 0.18  # from the hand back onto the real path
 const BUILD_LIFT := 0.6  # how far up a sandal is when the progress bar is full
@@ -70,12 +70,12 @@ func on_event(type: String, kid: Kid, state: Dictionary) -> void:
 		"knockdown":
 			_finish_release()
 			_scatter = 0.0
-			shake = 1.0
-			_fx.dust(Vector3.ZERO, 16, 2.4)
+			shake = 0.5
+			_fx.dust(Vector3.ZERO, 7, 0.8)
 		"hit":
 			_finish_release()
-			shake = 0.45  # felt, without throwing the view around
-			_fx.dust(kid.position, 6, 0.7)
+			shake = 0.3  # felt, without throwing the view around
+			_fx.dust(kid.position, 4, 0.45)
 		"place":
 			var i := clampi(state.placed - 1, 0, 2)
 			_placed[i] = 0.0
@@ -131,7 +131,7 @@ func _update_flying(state: Dictionary, kids: Array[Kid], delta: float) -> void:
 	_fx.place_shadow(_shadow, flying.position)
 	_shadow.visible = airborne
 	var moved := flying.position - _last
-	_fx.trail(flying.position, airborne and s.state == "shot" and moved.length() > 6.0 * delta, delta)
+	_fx.trail(flying.position, airborne and s.state in ["shot", "pass"] and moved.length() > 6.0 * delta, delta)
 	_last = flying.position
 
 
@@ -149,12 +149,12 @@ func _pose_loose(sandal_state: String, delta: float) -> void:
 		return
 	if _was_high:
 		_was_high = false
-		_fx.dust(flying.position, 9, 1.1)
+		_fx.dust(flying.position, 4, 0.45)
 		landed.emit()
 	_skid_dust -= delta
 	if speed > 2.0 and _skid_dust <= 0.0:
 		_skid_dust = 0.07
-		_fx.dust(flying.position, 2, 0.45)
+		_fx.dust(flying.position, 1, 0.25)
 	# Settle flat, keeping the way it was pointing when it landed.
 	var flat := Basis(Vector3.UP, flying.basis.get_euler().y)
 	flying.basis = flying.basis.orthonormalized().slerp(flat, 1.0 - exp(-24.0 * delta)).scaled_local(size)
@@ -177,7 +177,7 @@ func _update_stack(state: Dictionary, delta: float) -> void:
 			_placed[i] += delta
 			node.transform = _fx.rise_pose(i, _placed[i], _placed_from[i])
 			if age < Fx.RISE_TIME and _placed[i] >= Fx.RISE_TIME:
-				_fx.dust(Vector3(node.position.x, 0, node.position.z), 5, 0.6)
+				_fx.dust(Vector3(node.position.x, 0, node.position.z), 3, 0.4)
 			if _placed[i] > 0.6:
 				_placed[i] = -1.0
 		elif state.standing or i < state.placed:
@@ -186,7 +186,7 @@ func _update_stack(state: Dictionary, delta: float) -> void:
 			node.transform = _fx.scatter_pose(i, _scatter)
 			var land := Fx.SCATTER_TIME * 0.75
 			if before < land and _scatter >= land:
-				_fx.dust(node.position, 6, 0.8)
+				_fx.dust(node.position, 3, 0.45)
 		elif i == state.placed and _lift > 0.0:
 			node.transform = _fx.lift_pose(i, _lift)
 		else:

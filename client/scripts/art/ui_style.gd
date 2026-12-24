@@ -136,7 +136,7 @@ class Burst extends Control:
 static func shout(parent: Node, value: String, at: Vector2, size: int, fill := YELLOW, color := RED, turn := -0.12) -> Control:
 	var burst := Burst.new()
 	burst.fill = fill
-	burst.size = Vector2(size * value.length() * 0.95, size * 2.3)
+	burst.size = Vector2(size * value.length() * 0.85, size * 2.0)
 	burst.position = at - burst.size / 2.0
 	burst.pivot_offset = burst.size / 2.0
 	burst.rotation = turn

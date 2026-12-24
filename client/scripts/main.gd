@@ -359,7 +359,9 @@ func _on_event(type: String, player: int) -> void:
 		"throw", "pass":
 			sounds.play(type)
 			kid.throw_anim()
-			_shout("SYUUT!", "syuut", kid.position)
+			# Behind the thrower: the sandal leaves the other way.
+			var yaw: float = state.players[player].yaw
+			_shout("SYUUT!", "syuut", kid.position - Vector3(cos(yaw), 0, sin(yaw)) * 1.6)
 		"pickup":
 			sounds.play("catch", -3.0)
 		"knockdown":
@@ -390,5 +392,14 @@ func _on_event(type: String, player: int) -> void:
 
 
 func _shout(value: String, kind: String, at: Vector3) -> void:
-	var height := 1.1 if kind == "syuut" else 2.3  # the throw shout stays under your arrow
+	# High above what it is about; over the stack higher still, clear of the
+	# sandals flying out. The throw shout stays low, under your arrow.
+	var height := 3.0
+	if kind == "syuut":
+		height = 0.9
+	elif kind in ["brak", "susun", "jadi"]:
+		height = 4.6
+	elif kind == "plak":  # beside the child, not over the name tag or the arrow
+		at += Vector3(1.6, 0, 0)
+		height = 1.2
 	hud.shout(value, kind, camera.unproject_position(at + Vector3(0, height, 0)))

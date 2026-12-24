@@ -30,15 +30,16 @@ Klik kanan / Q: oper ke teman
 Tahan E: ambil sandal (penjaga) atau susun sandal (penyerang)
 Spasi: menghindar          Esc: menu
 Roda mouse: perbesar / perkecil          M: suara nyala / mati"""
-## Shouts: size, burst colour, text colour, tilt.
+## Shouts: size, burst colour, text colour, tilt. Kept small, so that they
+## never hide the sandal.
 const SHOUTS := {
-	"brak": [52, Ui.YELLOW, Ui.RED, -0.12],
-	"plak": [26, Ui.YELLOW, Ui.RED, 0.1],
-	"syuut": [28, Ui.PAPER, Ui.BLUE, 0.08],
-	"tangkap": [28, Ui.PAPER, Ui.RED, -0.08],
-	"susun": [30, Ui.PAPER, Ui.RED, -0.06],
-	"jadi": [36, Ui.GREEN, Ui.PAPER, -0.06],
-	"meleset": [28, Ui.PAPER_DARK, Ui.INK, 0.05],
+	"brak": [24, Ui.YELLOW, Ui.RED, -0.12],
+	"plak": [17, Ui.YELLOW, Ui.RED, 0.1],
+	"syuut": [14, Ui.PAPER, Ui.BLUE, 0.08],
+	"tangkap": [16, Ui.PAPER, Ui.RED, -0.08],
+	"susun": [17, Ui.PAPER, Ui.RED, -0.06],
+	"jadi": [21, Ui.GREEN, Ui.PAPER, -0.06],
+	"meleset": [16, Ui.PAPER_DARK, Ui.INK, 0.05],
 }
 
 var menu: Control
@@ -127,15 +128,13 @@ func show_sound(on: bool) -> void:
 func shout(value: String, kind: String, at: Vector2) -> void:
 	var style: Array = SHOUTS[kind]
 	var view := get_viewport().get_visible_rect().size
-	var margin := Vector2(120, 60)
-	if kind == "syuut":
-		at.x += 130.0  # beside the thrower, not over them
+	var margin := Vector2(60, 40)
 	var burst := Ui.shout(_shouts, value, at.clamp(margin, view - margin), style[0], style[1], style[2], style[3])
-	burst.scale = Vector2.ONE * 0.6
+	burst.scale = Vector2.ONE * 0.7
 	var tween := burst.create_tween()
-	tween.tween_property(burst, "scale", Vector2.ONE * 1.18, 0.09)
-	tween.tween_property(burst, "scale", Vector2.ONE, 0.09)
-	tween.tween_property(burst, "modulate:a", 0.0, 0.25).set_delay(0.45)
+	tween.tween_property(burst, "scale", Vector2.ONE * 1.08, 0.08)
+	tween.tween_property(burst, "scale", Vector2.ONE, 0.06)
+	tween.tween_property(burst, "modulate:a", 0.0, 0.18).set_delay(0.26)
 	tween.tween_callback(burst.queue_free)
 
 

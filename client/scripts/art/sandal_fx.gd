@@ -8,7 +8,7 @@ const MeshKit := preload("res://scripts/art/meshkit.gd")
 const RELEASE_TIME := 0.09  # the sandal leaves the hand with the arm, not before
 const SCATTER_TIME := 0.62
 const RISE_TIME := 0.34
-const TRAIL_TIME := 0.12
+const TRAIL_TIME := 0.4  # long enough to read the whole path of a throw
 const STACK_SIZE := 1.9
 
 var _puffs: Array[Dictionary] = []
@@ -102,10 +102,10 @@ func trail(at: Vector3, fast: bool, delta: float) -> void:
 		var along: Vector3 = _trail[mini(i + 1, _trail.size() - 1)].at - _trail[maxi(i - 1, 0)].at
 		var side := along.cross(Vector3.UP).normalized()
 		var strength := 1.0 - clampf(_trail[i].age / TRAIL_TIME, 0.0, 1.0)
-		_ribbon.surface_set_color(Color(1.0, 0.95, 0.75, 0.55 * strength))
-		_ribbon.surface_add_vertex(_trail[i].at - side * 0.11 * strength)
-		_ribbon.surface_set_color(Color(1.0, 0.95, 0.75, 0.55 * strength))
-		_ribbon.surface_add_vertex(_trail[i].at + side * 0.11 * strength)
+		_ribbon.surface_set_color(Color(1.0, 0.95, 0.6, 0.85 * strength))
+		_ribbon.surface_add_vertex(_trail[i].at - side * 0.16 * strength)
+		_ribbon.surface_set_color(Color(1.0, 0.95, 0.6, 0.85 * strength))
+		_ribbon.surface_add_vertex(_trail[i].at + side * 0.16 * strength)
 	_ribbon.surface_end()
 
 
