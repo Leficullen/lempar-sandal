@@ -108,6 +108,12 @@ func flash(message: String, seconds := 1.8) -> void:
 	_banner.size = Vector2.ZERO  # shrink to the new text
 
 
+## A problem to tell the player about on the menu.
+func set_status(message: String) -> void:
+	status_label.text = message
+	status_label.visible = message != ""
+
+
 func show_sound(on: bool) -> void:
 	for button in _sound_buttons:
 		button.text = "Suara: %s" % ("Nyala" if on else "Mati")
@@ -371,6 +377,7 @@ func _build_menu() -> void:
 	status_label = Ui.label(box, "", 15, Ui.RED)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.custom_minimum_size = Vector2(440, 0)
+	status_label.hide()  # takes no room on the card until there is something to say
 	var sound := _sound_button(menu, Vector2(160, 44))
 	_pin(sound, Vector2(1, 0), Rect2(-176, 16, 160, 44))
 	sound.mouse_filter = Control.MOUSE_FILTER_STOP

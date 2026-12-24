@@ -56,9 +56,13 @@ func _ready() -> void:
 		js = JavaScriptBridge.get_interface("window")
 	else:
 		hud.play_button.disabled = true
-		hud.status_label.text = "Main sendiri hanya tersedia di versi web (lihat README)."
+		hud.set_status("Main sendiri hanya tersedia di versi web (lihat README).")
 	field.build(MENU_FIELD)
 	_aim_camera(Vector3.ZERO, 13.0)
+	# A match aims the camera every frame; the menu only when the window changes.
+	get_viewport().size_changed.connect(func():
+		if not playing:
+			_aim_camera(Vector3.ZERO, cfg.get("fieldHalfW", 13.0)))
 
 
 func _setup_input() -> void:
@@ -119,7 +123,7 @@ func _aim_camera(target: Vector3, half_w: float) -> void:
 
 func start_match(team_size: int) -> void:
 	if js == null or not js.lsReady:
-		hud.status_label.text = "Simulasi belum siap. %s" % (js.lsError if js else "")
+		hud.set_status("Simulasi belum siap. %s" % (js.lsError if js else ""))
 		return
 	var data: Dictionary = JSON.parse_string(js.lsNew(team_size, randi() % 1000000))
 	cfg = data.config
