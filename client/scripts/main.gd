@@ -218,6 +218,7 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 	focus = Vector3.ZERO
 	pending = {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 	hud.dodge_cooldown = cfg.dodgeCooldown
+	hud.build_reach = cfg.buildReach
 	hud.show_match()
 	hud.set_online(online != null)
 	hud.result_buttons(online != null, online != null and online.is_host())

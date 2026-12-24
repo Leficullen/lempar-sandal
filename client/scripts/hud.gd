@@ -20,6 +20,8 @@ const PauseScreen := preload("res://scripts/pause_screen.gd")
 const HelpScreen := preload("res://scripts/help_screen.gd")
 const ResultScreen := preload("res://scripts/result_screen.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
+const BuildMeter := preload("res://scripts/build_meter.gd")
+const BuildPrompt := preload("res://scripts/build_prompt.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -43,9 +45,9 @@ var match_ui: Control
 var result: ResultScreen
 var pause_panel: PauseScreen
 var play_button: Button
-var build_bar: ProgressBar
 var charge_bar: ProgressBar
 var intro := IntroScreen.new()
+var build_reach := 1.4  # from the match config
 var team_size := 3
 var online := OnlineScreens.new()
 var online_button: Button
@@ -74,6 +76,10 @@ var _dodge_ready := true
 var _shouts: Control
 var _tags: Control
 var _net: NetBadge
+var _meter := BuildMeter.new()
+var _prompt := BuildPrompt.new()
+var _meter_time := 0.0  # keeps the meter up a moment after a sandal is placed
+var _placed := 0
 
 
 func _ready() -> void:
@@ -135,6 +141,8 @@ func set_playing_view(shown: bool) -> void:
 
 func show_match() -> void:
 	_banner_time = 0.0
+	_meter_time = 0.0
+	_placed = 0
 	_show_only(match_ui)
 
 
@@ -183,6 +191,8 @@ func shout(value: String, kind: String, at: Vector2) -> void:
 func place_marker(at: Vector2) -> void:
 	var view := get_viewport().get_visible_rect().size
 	_marker.position = at.clamp(Vector2(60, 70), view - Vector2(60, 60))
+	_prompt.position = at.clamp(Vector2(140, 130), view - Vector2(140, 60))
+	_marker.visible = not _prompt.visible
 
 
 func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
@@ -222,8 +232,7 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 				alive += 1
 	_side_count.text = "%d / %d" % [alive, total]
 
-	build_bar.visible = state.phase == "chase" and state.progress > 0.0
-	build_bar.value = state.progress
+	_update_build(state, you, delta)
 	var holding: bool = state.sandal.holder == you.id
 	_update_dodge(state.phase == "chase" and you.alive, holding, float(you.get("dodgeCool", 0.0)))
 	var hint := ""
@@ -254,7 +263,8 @@ func set_lesson(value: bool) -> void:
 			_stack_title.get_parent(), _side_title.get_parent(), _hint]:
 		part.visible = not value
 	_dodge_card.visible = false
-	build_bar.visible = false
+	_meter.hide()
+	_prompt.hide()
 
 
 ## The lesson's counterpart of update_match.
@@ -268,9 +278,33 @@ func update_lesson(state: Dictionary, you: Dictionary, delta: float) -> void:
 	for i in 3:
 		var built: bool = state.standing or i < state.placed
 		_set_icon(_stack_icons[i], Ui.PAPER if built else Ui.PAPER_DARK, STACK_COLORS[i] if built else FADED)
-	build_bar.visible = state.progress > 0.0
-	build_bar.value = state.progress
+	_update_build(state, you, delta)
 	_update_dodge(step == "dodge" and you.alive, false, float(you.get("dodgeCool", 0.0)))
+
+
+## Whether `you` could be putting a sandal back right now, standing still.
+func can_build(state: Dictionary, you: Dictionary) -> bool:
+	return state.phase == "chase" and you.alive and you.team == state.attackTeam and not state.standing \
+		and state.placed < 3 and Vector2(you.x, you.z).length() <= build_reach
+
+
+## The meter shows whenever rebuilding is on someone's mind, and the prompt
+## when it is yours to do.
+func _update_build(state: Dictionary, you: Dictionary, delta: float) -> void:
+	var near := can_build(state, you)
+	var placed := int(state.placed)
+	if placed > _placed:
+		_meter_time = 2.0
+	_placed = placed
+	_meter_time = maxf(_meter_time - delta, 0.0)
+	var working: bool = state.phase == "chase" and state.progress > 0.0
+	_meter.visible = working or near or (_meter_time > 0.0 and state.phase in ["chase", "roundEnd"])
+	_meter.update(placed, state.progress if working else 0.0)
+	_prompt.visible = near
+	if near:
+		var other: bool = state.players.any(func(p: Dictionary) -> bool:
+			return p.id != you.id and p.get("building", false))
+		_prompt.update(0.0 if other else state.progress, placed, other, delta)
 
 
 ## Seconds the dodge needs to recharge, from the match config.
@@ -434,8 +468,9 @@ func _build_match() -> void:
 	var hint := _strip(1.0, -52, 17)
 	_hint = hint[0]
 	_hint_text = hint[1]
-	build_bar = _bar(-112, Color("7ed957"))
 	charge_bar = _bar(-84, Ui.YELLOW)
+	match_ui.add_child(_meter)
+	_pin(_meter, Vector2(0.5, 1.0), Rect2(-235, -182, 470, 88))
 
 	_marker = Control.new()
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -443,6 +478,7 @@ func _build_match() -> void:
 	Ui.you_marker(_marker, Vector2.ZERO)
 	for part in _marker.get_children():
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	match_ui.add_child(_prompt)
 	_tags = Ui.full(match_ui)
 	_shouts = Ui.full(match_ui)
 	_net = NetBadge.new()
