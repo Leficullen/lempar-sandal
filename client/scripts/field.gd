@@ -3,9 +3,18 @@ extends Node3D
 ## Placeholder neighbourhood play area, sized from the simulation config.
 
 const GROUND := preload("res://shaders/ground.gdshader")
+const MeshKit := preload("res://scripts/art/meshkit.gd")
+const Props := preload("res://scripts/art/props.gd")
+
+var _built := ""  # what the field was last built from
 
 
 func build(cfg: Dictionary) -> void:
+	# A rematch has the same field, so there is nothing to build again.
+	var key := str([cfg.fieldHalfW, cfg.fieldHalfH, cfg.lineX, cfg.buildReach, cfg.obstacles])
+	if key == _built:
+		return
+	_built = key
 	for child in get_children():
 		child.queue_free()
 	var w: float = cfg.fieldHalfW
@@ -16,7 +25,8 @@ func build(cfg: Dictionary) -> void:
 	for o in cfg.obstacles:
 		_obstacle(o)
 	_houses(w, h)
-	_greenery(w, h, rng)
+	_plants(w, h, rng)
+	_grove(w, h, rng)
 	_fence(w, h)
 	_flag(Vector3(w + 1.6, 0, -h + 1))
 	_bunting(w, h)
@@ -44,9 +54,13 @@ func _obstacle(o: Dictionary) -> void:
 	var r: float = o.r
 	match o.kind:
 		"pohon":
-			Shapes.cylinder(self, r * 0.55, r * 0.8, 1.8, p + Vector3(0, 0.9, 0), Color("6b4a30"))
-			for off in [Vector3(0, 2.5, 0), Vector3(0.6, 2.2, 0.2), Vector3(-0.5, 2.3, -0.3)]:
-				Shapes.ball(self, 0.75, p + off, Color("4f7d36"))
+			var tree_solid := MeshKit.new()
+			var tree_leaves := MeshKit.new()
+			tree_solid.xform = Transform3D(Basis.IDENTITY, p)
+			tree_leaves.xform = tree_solid.xform
+			Props.mango_tree(tree_solid, tree_leaves)
+			tree_solid.node(self)
+			tree_leaves.node(self, 0.0)
 		"bangku":
 			Shapes.box(self, Vector3(r * 2, 0.14, r * 1.2), p + Vector3(0, 0.45, 0), Color("9b6b3f"))
 			for x in [-0.8, 0.8]:
@@ -85,19 +99,71 @@ func _houses(w: float, h: float) -> void:
 		i += 1
 
 
-func _greenery(w: float, h: float, rng: RandomNumberGenerator) -> void:
+## Banana plants beside the field, and grass and stones around it. Each side is
+## its own mesh, so that what the camera cannot see is not drawn.
+func _plants(w: float, h: float, rng: RandomNumberGenerator) -> void:
 	for side in [-1.0, 1.0]:
-		var z := -h
+		var s := MeshKit.new()
+		var l := MeshKit.new()
+		var spots := [Vector2(3.0, -0.55), Vector2(3.6, 0.15), Vector2(2.8, 0.8)] if side < 0.0 \
+			else [Vector2(3.6, -0.6), Vector2(3.2, 0.75)]
+		for spot in spots:
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.15))
+			s.xform = Transform3D(basis, Vector3(side * (w + spot.x), 0, h * spot.y))
+			l.xform = s.xform
+			Props.banana(s, l, rng.randi())
+		s.node(self)
+		l.node(self, 0.0)
+
+	# Grass and stones: too low for their shadows to matter.
+	for area in [Rect2(-w - 7.0, -h - 4.0, w * 2 + 14.0, 2.7), Rect2(-w - 7.0, -h - 1.3, 6.0, h * 2 + 6.3),
+			Rect2(w + 1.0, -h - 1.3, 6.0, h * 2 + 6.3), Rect2(-w - 1.0, h + 1.3, w * 2 + 2.0, 3.7)]:
+		var s := MeshKit.new()
+		var l := MeshKit.new()
+		for n in int(area.get_area() * 0.3):
+			var at := Vector3(rng.randf_range(area.position.x, area.end.x), 0, rng.randf_range(area.position.y, area.end.y))
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5))
+			s.xform = Transform3D(basis, at)
+			l.xform = s.xform
+			Props.grass(l, rng)
+			if n % 7 == 0:
+				s.xform = Transform3D(basis, at + Vector3(0.3, 0, 0.2))
+				Props.rock(s, rng.randf_range(0.08, 0.2))
+		for node in [s.node(self, 0.0), l.node(self, 0.0)]:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Bamboo behind the houses and along the sides: two clump shapes, repeated.
+func _grove(w: float, h: float, rng: RandomNumberGenerator) -> void:
+	var spots := [[], []]
+	var x := -w - 12.0
+	while x <= w + 12.0:
+		var at := Vector3(x + rng.randf_range(-0.6, 0.6), 0, -h - 8.0 + rng.randf_range(-0.6, 0.6))
+		spots[rng.randi() % 2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(
+			Vector3.ONE * rng.randf_range(0.85, 1.2)), at))
+		x += 2.3
+	for side in [-1.0, 1.0]:
+		var z := -h - 6.0
 		while z <= h:
-			var p := Vector3(side * (w + 2.8 + rng.randf_range(0, 1.2)), 0, z + rng.randf_range(-0.5, 0.5))
-			Shapes.cylinder(self, 0.14, 0.18, 1.6, p + Vector3(0, 0.8, 0), Color("7c8a45"))
-			for k in 5:  # banana leaves
-				var leaf := Shapes.ball(self, 0.5, p, Color("5f9440") if k % 2 else Color("77ab4a"))
-				var a := k * TAU / 5.0 + rng.randf()
-				leaf.position = p + Vector3(cos(a) * 0.55, 1.75, sin(a) * 0.55)
-				leaf.scale = Vector3(1.5, 0.16, 0.55)
-				leaf.rotation = Vector3(0, -a, -0.35)
-			z += 3.1
+			var at := Vector3(side * (w + 4.6 + rng.randf_range(-0.5, 1.8)), 0, z)
+			spots[rng.randi() % 2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at))
+			z += 3.0
+	for kind in 2:
+		var s := MeshKit.new()
+		var l := MeshKit.new()
+		Props.bamboo(s, l, 21 + kind, 10, 3, 5)
+		for kit in [s, l]:
+			var many := MultiMesh.new()
+			many.transform_format = MultiMesh.TRANSFORM_3D
+			many.mesh = kit.mesh()
+			many.instance_count = spots[kind].size()
+			for i in spots[kind].size():
+				many.set_instance_transform(i, spots[kind][i])
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = many
+			node.material_override = MeshKit.material(0.0)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # backdrop only
+			add_child(node)
 
 
 func _fence(w: float, h: float) -> void:

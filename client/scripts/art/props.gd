@@ -113,7 +113,7 @@ static func mango_tree(s: MeshKit, l: MeshKit) -> void:
 
 
 ## A clump of bamboo about 5 m tall.
-static func bamboo(s: MeshKit, l: MeshKit, seed_value: int, bunches := 15, rows := 5) -> void:
+static func bamboo(s: MeshKit, l: MeshKit, seed_value: int, bunches := 15, rows := 5, sides := 7) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	for culm in 8:
@@ -125,16 +125,17 @@ static func bamboo(s: MeshKit, l: MeshKit, seed_value: int, bunches := 15, rows 
 			return base + Vector3(0, height * t, 0) + lean * t * t
 		var path := []
 		var radii := []
-		for i in 9:
-			path.append(at.call(i / 8.0))
-			radii.append(lerpf(0.065, 0.03, i / 8.0))
-		s.tube(path, radii, color, 7)
+		var steps := 8 if sides > 5 else 4
+		for i in steps + 1:
+			path.append(at.call(i / float(steps)))
+			radii.append(lerpf(0.065, 0.03, i / float(steps)))
+		s.tube(path, radii, color, sides)
 		var t := 0.09
 		while t < 0.96:  # joints
 			var p: Vector3 = at.call(t)
 			var up: Vector3 = (at.call(t + 0.02) - p).normalized()
 			var r := lerpf(0.065, 0.03, t)
-			s.tube([p - up * 0.012, p + up * 0.012], [r * 1.22, r * 1.22], color.darkened(0.3), 7, [], false)
+			s.tube([p - up * 0.012, p + up * 0.012], [r * 1.22, r * 1.22], color.darkened(0.3), sides, [], false)
 			t += 0.11
 		for i in bunches:
 			var from: Vector3 = at.call(rng.randf_range(0.3, 1.0))
@@ -183,7 +184,7 @@ static func grass(l: MeshKit, rng: RandomNumberGenerator) -> void:
 		var a := rng.randf() * TAU
 		var out := Vector3(cos(a), 0, sin(a))
 		l.leaf(out * rng.randf_range(0.0, 0.09), Vector3.UP * 1.2 + out * rng.randf_range(0.2, 0.9), out + Vector3.UP,
-			rng.randf_range(0.2, 0.42), 0.04, GREENS[rng.randi() % 3], 0.25, 0.08)
+			rng.randf_range(0.2, 0.42), 0.04, GREENS[rng.randi() % 3], 0.25, 0.08, 0.25, 3)
 
 
 static func rock(s: MeshKit, size: float, color := Color("8d8275")) -> void:
