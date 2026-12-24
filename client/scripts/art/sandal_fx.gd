@@ -10,6 +10,9 @@ const SCATTER_TIME := 0.62
 const RISE_TIME := 0.34
 const TRAIL_TIME := 0.4  # long enough to read the whole path of a throw
 const STACK_SIZE := 1.4
+# The built stack: three sandals on their heels, toes leaning together.
+const LEAN := 0.42  # radians from upright
+const TOE_GAP := 0.052  # from the middle to each toe, so that they never cross
 
 var _puffs: Array[Dictionary] = []
 var _trail: Array[Dictionary] = []
@@ -125,18 +128,23 @@ func tick(delta: float) -> void:
 
 
 ## Where stack sandal `i` sits: leaning in the tent, or lying around it.
-func stack_pose(i: int, built: bool) -> Transform3D:
-	var a := i * TAU / 3.0
+static func stack_pose(i: int, built: bool) -> Transform3D:
+	var a := i * TAU / 3.0 + PI / 2.0  # one faces the usual view
 	if built:
-		var lean := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 1.95)
-		return Transform3D(lean.scaled_local(Vector3.ONE * STACK_SIZE), Vector3(cos(a) * 0.22, 0.43, sin(a) * 0.22))
+		var up := Vector3(-sin(LEAN), cos(LEAN), 0)  # heel to toe
+		var face := Vector3(cos(LEAN), sin(LEAN), 0)  # the straps face outward
+		var round_it := Basis(Vector3.UP, -a)
+		var lean := round_it * Basis(up, face, up.cross(face))
+		var length := 0.46 * STACK_SIZE
+		var at := round_it * Vector3(TOE_GAP * STACK_SIZE + sin(LEAN) * length / 2.0, cos(LEAN) * length / 2.0 + 0.01, 0)
+		return Transform3D(lean.scaled_local(Vector3.ONE * STACK_SIZE), at)
 	return Transform3D(Basis(Vector3.UP, a * 2.0).scaled_local(Vector3.ONE * STACK_SIZE),
-		Vector3(cos(a + 0.6) * 0.9, 0.08, sin(a + 0.6) * 0.9))
+		Vector3(cos(a + 0.6) * 0.85, 0.024 * STACK_SIZE, sin(a + 0.6) * 0.85))
 
 
 ## Sandal `i`, `age` seconds after the stack is hit: it arcs out, spins, lands
 ## and bounces once. It ends exactly where `stack_pose(i, false)` puts it.
-func scatter_pose(i: int, age: float) -> Transform3D:
+static func scatter_pose(i: int, age: float) -> Transform3D:
 	var from := stack_pose(i, true)
 	var to := stack_pose(i, false)
 	var t := clampf(age / SCATTER_TIME, 0.0, 1.0)
@@ -150,7 +158,7 @@ func scatter_pose(i: int, age: float) -> Transform3D:
 
 
 ## Sandal `i` part of the way from the ground to its place; `k` from 0 to 1.
-func lift_pose(i: int, k: float) -> Transform3D:
+static func lift_pose(i: int, k: float) -> Transform3D:
 	var from := stack_pose(i, false)
 	var to := stack_pose(i, true)
 	var at := from.origin.lerp(to.origin, smoothstep(0.0, 1.0, k))
@@ -161,7 +169,7 @@ func lift_pose(i: int, k: float) -> Transform3D:
 
 ## Sandal `i` hopping into the stack, `age` seconds after it is placed. It
 ## starts from wherever the builder had lifted it to.
-func rise_pose(i: int, age: float, from_k := 0.0) -> Transform3D:
+static func rise_pose(i: int, age: float, from_k := 0.0) -> Transform3D:
 	var t := clampf(age / RISE_TIME, 0.0, 1.0)
 	var out := lift_pose(i, lerpf(from_k, 1.0, t))
 	var squash := 1.0 + sin(PI * clampf((age - RISE_TIME) / 0.16, 0.0, 1.0)) * 0.18

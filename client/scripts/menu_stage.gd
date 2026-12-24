@@ -4,13 +4,14 @@ extends Node3D
 ## and tosses it back. It is a show only; no game rules run here.
 
 const Props := preload("res://scripts/art/props.gd")
+const Fx := preload("res://scripts/art/sandal_fx.gd")
 const CREAM := Color("fff3d6")
 const LOOP := 6.2  # seconds
 const MENU_WIDTH := 560.0  # of the screen, on the left, that the signs cover
 const MIDDLE := 1.4  # where along the field the children are gathered
 const STACK := Vector3(1.9, 0, 0.9)
-const LANDING := Vector3(3.0, 0.07, 1.7)
-const SCATTER := [Vector3(1.35, 0.07, 1.5), Vector3(2.45, 0.07, 1.45), Vector3(2.25, 0.07, 0.2)]
+const LANDING := Vector3(3.0, 0.03, 1.7)
+const SCATTER := [Vector3(1.35, 0.03, 1.5), Vector3(2.45, 0.03, 1.45), Vector3(2.25, 0.03, 0.2)]
 const STRAPS := [Color("d8432f"), Color("2f6fd1"), Color("3d9a52")]
 # team, place in team (which decides the looks), where each stands
 const THROWER := [0, 0, Vector3(0.1, 0, 0.35)]
@@ -43,7 +44,6 @@ func _ready() -> void:
 		var one := Node3D.new()
 		add_child(one)
 		Props.sandal(one, CREAM, STRAPS[i], STRAPS[i])
-		one.scale = Vector3.ONE * 1.8
 		_stack.append(one)
 	add_child(_thrown)
 	Props.sandal(_thrown, Color("ffd23f"), STRAPS[0], STRAPS[0])
@@ -154,44 +154,50 @@ func _process(delta: float) -> void:
 
 func _move_thrown() -> void:
 	var hit := STACK + Vector3(0, 0.3, 0)
-	var at: Vector3
+	var holder := -1
+	var at := LANDING
 	var spin := 0.0
-	var size := 1.5
 	if _time < 1.12:
-		at = _kids[0].hand_position()
+		holder = 0
 	elif _time < 1.57:
 		at = _arc(_kids[0].hand_position(), hit, _part(1.12, 1.57), 0.55)
 		spin = _time * 18.0
-		size = 2.1  # larger in the air, so that it is easy to follow
 	elif _time < 1.95:
 		at = _arc(hit, LANDING, _part(1.57, 1.95), 0.5)
 		spin = _time * 12.0
-		size = 1.9
 	elif _time < 3.05:
 		at = LANDING
 	elif _time < 5.0:
-		at = _kids[2].hand_position()
+		holder = 2
 	elif _time < 5.5:
 		at = _arc(_kids[2].hand_position(), _kids[0].hand_position(), _part(5.0, 5.5), 1.2)
 		spin = _time * 14.0
-		size = 2.0
 	else:
-		at = _kids[0].hand_position()
+		holder = 0
+	if holder >= 0:
+		_thrown.transform = SandalView.held_pose(_kids[holder])
+		return
 	_thrown.position = at
-	_thrown.rotation = Vector3(spin * 0.4, spin, 0.4)
-	_thrown.scale = Vector3.ONE * size
+	_thrown.rotation = Vector3(spin * 0.4, spin, 0.0)
+	_thrown.scale = Vector3.ONE * SandalView.AIR_SIZE
 
 
 func _move_stack() -> void:
 	for i in 3:
-		var home := STACK + Vector3(0, 0.1 + i * 0.17, 0)
-		var one := _stack[i]
+		var built := Fx.stack_pose(i, true)
+		built.origin += STACK
+		var lying := Transform3D(Basis(Vector3.UP, i * 2.6).scaled_local(Vector3.ONE * Fx.STACK_SIZE), SCATTER[i])
 		var out := _part(1.57, 1.95)
 		var back := _part(3.45 + i * 0.45, 3.75 + i * 0.45)
+		var from := built
+		var to := lying
+		var t := out
+		var height := 0.8 - 0.15 * i
 		if back > 0.0:
-			one.position = _arc(SCATTER[i], home, back, 0.3)
-		elif out > 0.0:
-			one.position = _arc(home, SCATTER[i], out, 0.8 - 0.15 * i)
-		else:
-			one.position = home
-		one.rotation = Vector3(sin(out * PI) * (1.0 - back), i * 0.9 + out * (i + 1.0) * (1.0 - back), 0)
+			from = lying
+			to = built
+			t = back
+			height = 0.3
+		var turn := from.basis.orthonormalized().slerp(to.basis.orthonormalized(), t)
+		_stack[i].transform = Transform3D(turn.scaled_local(Vector3.ONE * Fx.STACK_SIZE),
+			_arc(from.origin, to.origin, t, height))
