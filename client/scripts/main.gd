@@ -36,6 +36,7 @@ func _ready() -> void:
 	_setup_input()
 	_setup_scene()
 	add_child(hud)
+	add_child(PerfOverlay.new())
 	hud.play_pressed.connect(start_match)
 	hud.rematch_pressed.connect(func(): start_match(cfg.teamSize))
 	hud.menu_pressed.connect(func():

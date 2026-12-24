@@ -32,6 +32,7 @@ shows the menu only, because solo play runs the Go rules as WebAssembly.
 | Space | Dodge |
 | Esc | Pause |
 | Mouse wheel | Zoom in on your child |
+| F3 | Show frame rate and draw calls |
 
 ## Tests
 
