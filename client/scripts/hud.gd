@@ -19,6 +19,7 @@ const MenuScreen := preload("res://scripts/menu_screen.gd")
 const PauseScreen := preload("res://scripts/pause_screen.gd")
 const HelpScreen := preload("res://scripts/help_screen.gd")
 const ResultScreen := preload("res://scripts/result_screen.gd")
+const IntroScreen := preload("res://scripts/intro_screen.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -44,6 +45,7 @@ var pause_panel: PauseScreen
 var play_button: Button
 var build_bar: ProgressBar
 var charge_bar: ProgressBar
+var intro := IntroScreen.new()
 var team_size := 3
 var online := OnlineScreens.new()
 var online_button: Button
@@ -79,6 +81,7 @@ func _ready() -> void:
 	_build_menu()
 	_build_result()
 	add_child(lesson)  # under the pause menu, over everything before it
+	add_child(intro)
 	_build_pause()
 	add_child(online)
 	online.entry_toggled.connect(_update_menu)
@@ -125,6 +128,11 @@ func set_tags(tags: Array) -> void:
 			label.position = tags[i][0] - Vector2(80, 22)
 
 
+## Out of the way while the opening scene plays.
+func set_playing_view(shown: bool) -> void:
+	match_ui.visible = shown and _current == match_ui
+
+
 func show_match() -> void:
 	_banner_time = 0.0
 	_show_only(match_ui)
@@ -137,6 +145,7 @@ func result_buttons(in_room: bool, host: bool) -> void:
 
 func show_result(state: Dictionary) -> void:
 	match_ui.hide()  # the board takes the whole screen
+	intro.stop()
 	result.announce(int(state.winner), state.score)
 
 
@@ -305,6 +314,7 @@ func _show_only(which: Control) -> void:
 		c.visible = c == which
 	online.close()
 	lesson.close()
+	intro.stop()
 	if which != match_ui:
 		for burst in _shouts.get_children():
 			burst.queue_free()

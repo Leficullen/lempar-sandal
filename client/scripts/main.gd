@@ -9,6 +9,7 @@ const LocalSession := preload("res://scripts/net/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
+const IntroScreen := preload("res://scripts/intro_screen.gd")
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
 ## The field behind the menu, laid out like a match.
@@ -56,6 +57,7 @@ var _swung_at := -SWUNG_FOR  # when your arm last swung ahead of the server
 var pending := {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 var focus := Vector3.ZERO
 var zoom_level := 1.0  # mouse wheel; below 1 moves the camera toward your child
+var _in_intro := false
 
 
 func _ready() -> void:
@@ -81,6 +83,7 @@ func _ready() -> void:
 	hud.lesson.play_pressed.connect(func(): start_match(hud.team_size))
 	hud.lesson.menu_pressed.connect(_to_menu)
 	_connect_online_screens()
+	hud.intro.counted.connect(func(number: int): sounds.play("place", -3.0, 1.0 + (3 - number) * 0.12))
 	if OS.has_feature("web"):
 		js = JavaScriptBridge.get_interface("window")
 	else:
@@ -188,7 +191,7 @@ func start_match(team_size: int) -> void:
 		return
 	session = LocalSession.new(js)
 	var data: Dictionary = session.start(team_size)
-	_begin(data.config, data.you, data.state)
+	_begin(data.config, data.you, data.state, IntroScreen.LENGTH)
 
 
 func start_lesson() -> void:
@@ -201,8 +204,9 @@ func start_lesson() -> void:
 	_begin(data.config, data.you, data.state)
 
 
-## Shows a match that the current session has just started or rejoined.
-func _begin(config: Dictionary, player: int, first: Dictionary) -> void:
+## Shows a match that the current session has just started or rejoined, after
+## `intro` seconds of opening scene.
+func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) -> void:
 	cfg = config
 	you = player
 	state = first
@@ -220,7 +224,12 @@ func _begin(config: Dictionary, player: int, first: Dictionary) -> void:
 	shown_round = state.round
 	lesson_step = ""
 	hud.set_lesson(state.has("lesson"))
-	if not state.has("lesson"):
+	_in_intro = intro > 0.0 and not state.has("lesson")
+	if _in_intro:
+		var attacking: bool = state.attackTeam == state.players[you].team
+		hud.set_playing_view(false)
+		hud.intro.start("BABAK %d" % (state.round + 1), int(state.players[you].team), attacking, intro, online == null)
+	elif not state.has("lesson"):
 		_announce_round()
 
 
@@ -426,7 +435,7 @@ func _toggle_sound() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("mute"):
 		_toggle_sound()
-	if not playing:
+	if not playing or _in_intro:
 		return
 	if event.is_action_pressed("pause"):
 		if hud.help_panel.visible:
@@ -495,19 +504,27 @@ func _process(delta: float) -> void:
 		_show_cheer(not cheer.visible)
 	if not playing:
 		return
+	if _in_intro:
+		hud.intro.advance()
+		if not hud.intro.running:  # played out, or tapped away
+			_in_intro = false
+			hud.set_playing_view(true)
+			hud.flash("MULAI!", 1.4)
+			sounds.play("throw", 0.0, 1.2)
 	if charge >= 0.0:
 		charge = minf(1.0, charge + delta)
 		if state.sandal.holder != you:
 			charge = -1.0
 	var events := []
 	var sandal_was: String = state.sandal.state
-	var paused: bool = online == null and hud.pause_panel.visible  # only solo play can pause
+	var held_back: bool = _in_intro or hud.pause_panel.visible
+	var paused: bool = online == null and held_back  # only solo play can pause
 	var move := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var out: Dictionary = session.advance({
 		"mx": move.x, "mz": move.y, "aim": _aim_angle(), "power": pending.power,
 		"throw": pending.throw, "pass": pending["pass"], "dodge": pending.dodge,
 		"interact": Input.is_action_pressed("interact"),
-	}, delta, hud.pause_panel.visible)
+	}, delta, held_back)
 	if out.has("sent"):
 		pending.throw = false
 		pending["pass"] = false
@@ -593,7 +610,7 @@ func _draw(delta: float) -> void:
 		_goal.scale = Vector3.ONE * (1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.006))
 
 	var s: Dictionary = state.sandal
-	aim.visible = s.holder == you and state.players[you].alive and not _swung()
+	aim.visible = s.holder == you and state.players[you].alive and not _swung() and not _in_intro
 	if aim.visible:
 		var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, maxf(charge, 0.0))
 		aim.update(me.position, _aim_angle(), speed)
@@ -604,12 +621,23 @@ func _draw(delta: float) -> void:
 	focus = focus.lerp(want, 1.0 - exp(-3.0 * delta))
 	if not cheer.visible:  # the result has its own view
 		_aim_camera(focus, cfg.fieldHalfW)
+		if _in_intro:
+			_circle_camera()
 	# A short jolt when something is hit.
 	var jolt := sandals.shake * sandals.shake * 0.22
 	var now := Time.get_ticks_msec()
 	camera.position += Vector3(sin(now * 0.087), cos(now * 0.111), 0) * jolt
 	hud.place_marker(camera.unproject_position(me.position + Vector3(0, 1.85, 0)))
 	_name_friends()
+
+
+## The opening scene: low around the stack, then back up to the playing view.
+func _circle_camera() -> void:
+	var blend := hud.intro.camera_blend()
+	var around := PI * 0.75 - hud.intro.elapsed() * 0.32
+	var near := Vector3(cos(around) * 7.0, 3.2, sin(around) * 7.0)
+	camera.position = near.lerp(camera.position, blend)
+	camera.look_at(Vector3(0, 0.7, 0).lerp(focus, blend))
 
 
 ## Nicknames over your teammates who are people.

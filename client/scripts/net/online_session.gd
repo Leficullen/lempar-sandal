@@ -5,7 +5,7 @@ extends Node
 ## Go code built to WebAssembly predicts it with the server's movement rules.
 
 signal room_changed(room: Dictionary)
-signal started(config: Dictionary, you: int, state: Dictionary)
+signal started(config: Dictionary, you: int, state: Dictionary, intro: float)
 signal refused(message: String)  # the room cannot be entered; nothing to retry
 signal lost  # the connection dropped; retrying
 signal restored
@@ -224,7 +224,7 @@ func _receive(message: Dictionary, text: String) -> void:
 			_view.clear()
 			_you = int(message.you)
 			_predicting = js != null and bool(js.lsReady) and bool(js.lsPredictStart(text, _you))
-			started.emit(config, int(message.you), Snapshots.clean(message.state))
+			started.emit(config, int(message.you), Snapshots.clean(message.state), float(message.get("intro", 0.0)))
 		"snapshot":
 			if _predicting:
 				js.lsPredictCorrect(text)
