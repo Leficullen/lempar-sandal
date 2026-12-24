@@ -31,6 +31,7 @@ shows the menu only, because solo play runs the Go rules as WebAssembly.
 | Hold E | Pick up the sandal (defender) or rebuild (attacker) |
 | Space | Dodge |
 | Esc | Pause |
+| Mouse wheel | Zoom in on your child |
 
 ## Tests
 

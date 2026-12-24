@@ -21,7 +21,8 @@ WASD / panah: jalan        Mouse: arah
 Tahan klik kiri lalu lepas: lempar
 Klik kanan / Q: oper ke teman
 Tahan E: ambil sandal (penjaga) atau susun sandal (penyerang)
-Spasi: menghindar          Esc: menu"""
+Spasi: menghindar          Esc: menu
+Roda mouse: perbesar / perkecil"""
 
 var menu: Control
 var help_panel: Control

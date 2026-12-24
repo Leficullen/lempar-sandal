@@ -29,6 +29,7 @@ var acc := 0.0
 var charge := -1.0
 var pending := {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 var focus := Vector3.ZERO
+var zoom_level := 1.0  # mouse wheel; below 1 moves the camera toward your child
 
 
 func _ready() -> void:
@@ -90,7 +91,9 @@ func _aim_camera(target: Vector3, half_w: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	# Pull back on narrower windows so the sides of the field stay visible.
 	var zoom := (0.45 + 0.55 * half_w / 13.0) * clampf(1.78 / (view.x / view.y), 1.0, 2.1)
-	camera.position = target + Vector3(0, 16.5, 15.0) * zoom
+	# Zooming in also lowers the camera, so faces and clothes can be seen.
+	var height := lerpf(9.0, 16.5, inverse_lerp(0.25, 1.0, zoom_level))
+	camera.position = target + Vector3(0, height, 15.0) * zoom * zoom_level
 	camera.look_at(target)
 
 
@@ -165,6 +168,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.pause_panel.visible = not hud.pause_panel.visible
 	if hud.pause_panel.visible or hud.result.visible:
 		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_level = maxf(0.25, zoom_level - 0.08)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_level = minf(1.0, zoom_level + 0.08)
 	if event.is_action_pressed("throw") and state.sandal.holder == you:
 		charge = 0.0
 	elif event.is_action_released("throw") and charge >= 0.0:
@@ -241,6 +249,7 @@ func _draw(delta: float) -> void:
 	var me := kids[you]
 	you_ring.position = me.position
 	marker.position = me.position + Vector3(0, 2.1, 0)
+	(marker.get_child(0) as Label3D).pixel_size = 0.008 * lerpf(0.4, 1.0, inverse_lerp(0.25, 1.0, zoom_level))
 
 	var s: Dictionary = state.sandal
 	# Smaller in the hand, so it does not cover the child holding it.
@@ -277,6 +286,7 @@ func _draw(delta: float) -> void:
 		aim_line.rotation.y = -angle
 
 	var want := Vector3((me.position.x + sandal.position.x) * 0.2, 0, (me.position.z + sandal.position.z) * 0.15)
+	want = (me.position + Vector3(0, 0.9, 0)).lerp(want, inverse_lerp(0.25, 1.0, zoom_level))
 	focus = focus.lerp(want, 1.0 - exp(-3.0 * delta))
 	_aim_camera(focus, cfg.fieldHalfW)
 
