@@ -59,6 +59,7 @@ type startMessage struct {
 	Config game.Config   `json:"config"`
 	You    int           `json:"you"`
 	State  game.Snapshot `json:"state"`
+	Intro  float64       `json:"intro"` // seconds of opening scene still to run
 }
 
 type snapshotMessage struct {

@@ -20,6 +20,9 @@ const (
 	staleInput = game.TickRate / 2      // a silent player's child stops walking
 	awayAfter  = 2 * game.TickRate      // no snapshots for someone silent this long
 	maxName    = 12
+	// introTicks is how long a new match waits while the browsers show its
+	// opening scene, so that nobody throws before everyone can see.
+	introTicks = 4 * game.TickRate
 )
 
 // Conn is one player's connection. Send must not block.
@@ -50,6 +53,7 @@ type Room struct {
 	nextID  int
 	host    int
 	match   *game.Match
+	hold    int // ticks left of the opening scene
 	empty   int // ticks with nobody connected
 
 	late, lateBefore, lateSteps int // worst late step, this second and last
@@ -195,6 +199,13 @@ func (r *Room) Tick() {
 	if r.Phase() != PhaseMatch {
 		return
 	}
+	if r.hold > 0 {
+		r.hold--
+		for _, m := range r.members { // nothing pressed early counts
+			m.throw, m.pass, m.once = false, false, false
+		}
+		return
+	}
 	inputs := map[int]game.Input{}
 	for _, m := range r.members {
 		if m.Player < 0 || !m.Online {
@@ -285,6 +296,7 @@ func (r *Room) start(host *member) error {
 		humans = append(humans, m.Player)
 	}
 	r.match = game.New(cfg, humans...)
+	r.hold = introTicks
 	r.broadcastRoom()
 	for _, m := range r.members {
 		r.sendStart(m)
@@ -340,7 +352,8 @@ func (r *Room) catchUp(m *member) {
 }
 
 func (r *Room) sendStart(m *member) {
-	send(m, startMessage{"start", r.match.Cfg, m.Player, r.match.Snapshot(nil).Compact()})
+	send(m, startMessage{"start", r.match.Cfg, m.Player, r.match.Snapshot(nil).Compact(),
+		float64(r.hold) / game.TickRate})
 }
 
 func (r *Room) remove(m *member) {

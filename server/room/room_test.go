@@ -131,10 +131,31 @@ func TestTwoFriendsPlayAWholeMatch(t *testing.T) {
 	}
 }
 
+// skipIntro lets a test play at once.
+func skipIntro(r *Room) { r.hold = 0 }
+
+func TestANewMatchWaitsForItsOpeningScene(t *testing.T) {
+	r := New("ABCDE", 3)
+	a := join(t, r, "A", "")
+	r.Handle(a.id, ClientMessage{T: "start"})
+	r.Handle(a.id, ClientMessage{T: "input", Input: game.Input{Throw: true, Power: 0.6}})
+	for range introTicks {
+		r.Tick()
+	}
+	if r.match.Tick != 0 || a.events["throw"] != 0 {
+		t.Fatalf("the match ran during the opening scene: tick %d, %v", r.match.Tick, a.events)
+	}
+	r.Tick()
+	if r.match.Tick != 1 || a.events["throw"] != 0 {
+		t.Fatalf("after the scene: tick %d, %v", r.match.Tick, a.events)
+	}
+}
+
 func TestInputMovesYourChildAndOneShotsApplyOnce(t *testing.T) {
 	r := New("ABCDE", 3)
 	a := join(t, r, "A", "")
 	r.Handle(a.id, ClientMessage{T: "start"})
+	skipIntro(r)
 	r.Handle(a.id, ClientMessage{T: "input", Input: game.Input{Throw: true, Power: 0.6}})
 	r.Tick()
 	r.Tick()
@@ -236,6 +257,7 @@ func TestAHiddenTabGetsNoSnapshotsAndCatchesUp(t *testing.T) {
 	r := New("ABCDE", 3)
 	a, b := join(t, r, "A", ""), join(t, r, "B", "")
 	r.Handle(a.id, ClientMessage{T: "start"})
+	skipIntro(r)
 	play := func(ticks int) {
 		for range ticks {
 			r.Handle(a.id, ClientMessage{T: "ping"})
