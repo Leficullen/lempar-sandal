@@ -1,23 +1,45 @@
 # Visual refinement plan
 
-Status: **awaiting feedback on drafts**, 24 December 2026. It covers everything
-except the children, which are done for now. Draft art for phases 1 to 6 is in
-`client/scripts/art/` and the `ground` and `prop` shaders, shown to the owner as
-numbered previews. **The game does not use any of it yet**; each phase now means
-revising the drafts from feedback, wiring them in and testing in the browser.
+Status: **all phases are in the game**, 24 December 2026, awaiting the owner's
+playtest. It covered everything except the children. The owner approved the
+draft art as numbered previews before it was wired in.
 
-## Where we are
+## Results
 
-- **Sandals** are three boxes each.
-- **Movement** is a flat spin. The stack snaps apart when hit, placed sandals pop
-  into place, and there is no dust or landing effect. The thrown sandal also
-  leaves about 0.09 s before the arm reaches its release pose.
-- **Field and surroundings** are flat colours, 140 round patches, box houses,
+| Measure | Before | After | Target |
+|---|---|---|---|
+| Draw calls, 3v3 (native) | about 690 | about 290 | |
+| Draw calls, 7v7 (native) | about 950 | about 500 | |
+| Draw calls, scenery only | 512 | about 110 | 150 at most |
+| Triangles, 3v3 / 7v7 (native) | 154k / 209k | 480k / 615k | none set |
+
+In the Claude desktop app's browser on an Apple M5, the F3 overlay showed about
+120 frames a second in 3v3 and 7v7 and 80 to 120 in 5v5, with a single stutter
+of about 0.15 s around the first throw. Slower computers and other browsers have
+not been measured, and the higher triangle count matters most there.
+
+Differences from the plan:
+
+- The golden late afternoon was chosen; no alternative light was picked.
+- The camera sits 15% further back to show the surroundings.
+- The "GARIS LEMPAR" lettering on the ground is gone, as in the previews.
+- A ring marks where a throw will land, which makes aiming easier than before.
+- A pass that is caught no longer plays the stoop to pick it up.
+- Sounds are synthesized by `scripts/make_sounds.py`; nothing was downloaded.
+  They have not been judged by ear.
+
+## Where we started
+
+- **Sandals** were three boxes each.
+- **Movement** was a flat spin. The stack snapped apart when hit, placed sandals
+  popped into place, and there was no dust or landing effect. The thrown sandal
+  also left about 0.09 s before the arm reached its release pose.
+- **Field and surroundings** were flat colours, 140 round patches, box houses,
   ball-shaped trees and a plain sky colour.
-- **Speed:** the placeholder field alone is 357 nodes and 512 draw calls, more
-  than 14 children (355). Browser frame rate has never been measured.
+- **Speed:** the placeholder field alone was 357 nodes and 512 draw calls, more
+  than 14 children (355).
 
-## Direction (recommended, open to change)
+## Direction
 
 | Choice | Recommended | Alternative |
 |---|---|---|
@@ -36,8 +58,7 @@ from light and colour, not from a painted sunset.
   is asked about first and recorded in [assets](assets.md).
 - Sandals, players and chalk lines must stay readable at the default zoom in 7v7.
 - Targets: scenery at most 150 draw calls, and at most 3 MB more to download.
-- Each phase ends with before and after pictures from the game for approval, and
-  has its own commits.
+- Each phase has its own commits; before and after pictures come from the game.
 
 ## Phases
 

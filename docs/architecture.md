@@ -33,8 +33,15 @@ every hair style in the same file (see [assets](assets.md)). At spawn the client
 keeps one hair style and tints the materials (`client/scripts/kid.gd`), so all
 children share one skeleton and one set of animations. Faces are painted
 textures laid over the skin colour. A two-tone shader and an outline pass
-(`client/shaders`) draw them. The scenery is built from primitive meshes in code
-and is **placeholder** art.
+(`client/shaders`) draw them.
+
+The sandals, plants, buildings and props are meshes built in code at start-up
+(`client/scripts/art`), so they add nothing to the download. `field.gd` lays
+them out from the match's field size and obstacles, merging what it can into few
+meshes; the bamboo grove is drawn with `MultiMesh`. `sandal_view.gd` draws the
+sandals from the simulation's state and events and never decides a hit. The
+screens are built in code too (`hud.gd`, `art/ui_style.gd`). Sounds are WAV
+files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
 
 A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
 sun uses two shadow layers, and the ground, lettering and ears cast no shadow.

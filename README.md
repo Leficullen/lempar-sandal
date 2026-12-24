@@ -32,6 +32,7 @@ shows the menu only, because solo play runs the Go rules as WebAssembly.
 | Space | Dodge |
 | Esc | Pause |
 | Mouse wheel | Zoom in on your child |
+| M | Sound on or off (remembered) |
 | F3 | Show frame rate and draw calls |
 
 ## Tests
@@ -54,14 +55,18 @@ cd server && go test ./...
 - Built-in browser of the Claude desktop app: menu, a 3v3 match with throwing,
   moving, rebuilding, being hit and picking up; a 7v7 match fast-forwarded to
   the results screen and rematch; 5v5 start; pause and help.
+- After the art, screen and sound passes, in the same browser: menu, a 3v3
+  throw, pause, help, mute (remembered after a reload), a 7v7 match
+  fast-forwarded to the result and rematch, and a 5v5 start, with no console
+  errors. About 120 frames a second in 3v3 and 7v7 on an Apple M5.
 - Children: 3v3 and 7v7 matches loaded in the built-in browser, with waiting and
   throwing seen up close. Running, pickup, rebuilding, being knocked down and
   cheering were checked in Godot renders, not in a match with these models.
 - Speed: in native Godot through ANGLE on an Apple M5, 14 animated children took
   roughly 7 to 19 ms a frame, varying between runs.
-- **Not checked:** browser frame rate and game feel (the test window was
-  throttled to about 1 frame per second), slower computers, Chrome, Edge, Firefox or Safari, and passing and
-  dodging through the UI, or a throw by a defending human.
+- **Not checked:** game feel, how the sounds sound (they were only confirmed to
+  play), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
+  through the UI, or a throw by a defending human.
 
 The first load downloads about 40 MB before compression.
 
@@ -85,6 +90,5 @@ steps are in [docs/assets.md](docs/assets.md).
 
 - Online rooms, lobby and Go game server
 - Home server deployment (HTTPS, `wss://`)
-- Sound, difficulty settings, gamepad and touch controls
-- Final art: the scenery, props and sandals are still placeholders made from
-  simple shapes, and faces do not change expression
+- Difficulty settings, volume control, gamepad and touch controls
+- Faces do not change expression
