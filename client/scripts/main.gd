@@ -8,6 +8,7 @@ const Snapshots := preload("res://scripts/net/snapshots.gd")
 const LocalSession := preload("res://scripts/net/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
+const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
 ## The field behind the menu, laid out like a match.
 const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "buildReach": 1.4, "obstacles": [
 	{"x": 3.5, "z": -4.5, "r": 0.8, "kind": "pohon"}, {"x": -2.5, "z": 5.0, "r": 0.7, "kind": "bangku"},
@@ -47,6 +48,7 @@ var you := 0
 var playing := false
 var shown_round := 0
 var charge := -1.0
+var _swung_at := -SWUNG_FOR  # when your arm last swung ahead of the server
 var pending := {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 var focus := Vector3.ZERO
 var zoom_level := 1.0  # mouse wheel; below 1 moves the camera toward your child
@@ -177,6 +179,7 @@ func _begin(config: Dictionary, player: int, first: Dictionary) -> void:
 	_spawn(state)
 	playing = true
 	charge = -1.0
+	_swung_at = -SWUNG_FOR
 	focus = Vector3.ZERO
 	pending = {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 	hud.dodge_cooldown = cfg.dodgeCooldown
@@ -234,6 +237,7 @@ func _enter_room(request: Dictionary, nickname: String) -> void:
 		if saved.get("code", "") == request.code:
 			request.spare = saved.token
 	online = OnlineSession.new()
+	online.js = js
 	session = online
 	add_child(online)
 	online.room_changed.connect(_on_room)
@@ -411,10 +415,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		pending.throw = true
 		pending.power = charge
 		charge = -1.0
+		_swing_now("throw")
 	elif event.is_action_pressed("pass"):
 		pending["pass"] = true
+		if _has_receiver():
+			_swing_now("pass")
 	elif event.is_action_pressed("dodge"):
 		pending.dodge = true
+
+
+## Online, your own arm swings as you let go, not a round trip later. Whether
+## and where the sandal flies is still the server's to say.
+func _swing_now(kind: String) -> void:
+	if online == null or state.sandal.holder != you or _swung():
+		return
+	_swung_at = Time.get_ticks_msec()
+	kids[you].throw_anim()
+	sounds.play(kind)
+
+
+func _swung() -> bool:
+	return Time.get_ticks_msec() - _swung_at < SWUNG_FOR
+
+
+## Whether a pass would go to anyone: the server's cone (match.go, pass).
+func _has_receiver() -> bool:
+	if state.phase != "chase":
+		return false
+	var me: Dictionary = state.players[you]
+	var toward := _aim_angle()
+	return state.players.any(func(p: Dictionary) -> bool:
+		return p.id != you and p.team == me.team and absf(angle_difference(atan2(p.z - me.z, p.x - me.x), toward)) < PI / 3)
 
 
 func _aim_angle() -> float:
@@ -503,7 +534,8 @@ func _draw(delta: float) -> void:
 			kid.position = target
 			kid.rotation.y = PI / 2
 		else:
-			kid.position = kid.position.lerp(target, smooth)
+			# Your predicted child is already smooth; easing would only delay it.
+			kid.position = target if p.get("predicted", false) else kid.position.lerp(target, smooth)
 			kid.rotation.y = lerp_angle(kid.rotation.y, -p.yaw, smooth)
 		var celebrate: bool = state.phase in ["roundEnd", "matchEnd"] and p.team == state.roundWon
 		kid.animate(delta, p, celebrate)
@@ -526,7 +558,7 @@ func _draw(delta: float) -> void:
 		_goal.scale = Vector3.ONE * (1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.006))
 
 	var s: Dictionary = state.sandal
-	aim.visible = s.holder == you and state.players[you].alive
+	aim.visible = s.holder == you and state.players[you].alive and not _swung()
 	if aim.visible:
 		var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, maxf(charge, 0.0))
 		aim.update(me.position, _aim_angle(), speed)
@@ -588,11 +620,16 @@ func _announce_round() -> void:
 func _on_event(type: String, player: int) -> void:
 	var mine := player == you
 	var kid: Kid = kids[player] if player >= 0 else null
-	sandals.on_event(type, kid, state)
+	# Your own throw that has already been acted out is not acted out twice.
+	var acted := mine and type in ["throw", "pass"] and _swung()
+	sandals.on_event(type, kid, state, (Time.get_ticks_msec() - _swung_at) / 1000.0 if acted else 0.0)
 	match type:
 		"throw", "pass":
-			sounds.play(type)
-			kid.throw_anim()
+			if acted:
+				_swung_at = -SWUNG_FOR
+			else:
+				sounds.play(type)
+				kid.throw_anim()
 			# Behind the thrower: the sandal leaves the other way.
 			var yaw: float = state.players[player].yaw
 			_shout("SYUUT!", "syuut", kid.position - Vector3(cos(yaw), 0, sin(yaw)) * 1.6)

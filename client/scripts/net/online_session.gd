@@ -1,6 +1,8 @@
 extends Node
 ## A room on the game server, over a WebSocket. The server simulates; this sends
 ## what the player does and receives snapshots. A dropped connection is retried.
+## Your own child is drawn ahead of the snapshots, so that it moves at once: the
+## Go code built to WebAssembly predicts it with the server's movement rules.
 
 signal room_changed(room: Dictionary)
 signal started(config: Dictionary, you: int, state: Dictionary)
@@ -11,7 +13,7 @@ signal refused_action(message: String)  # in the room, but not allowed
 
 const Snapshots := preload("res://scripts/net/snapshots.gd")
 const Interpolation := preload("res://scripts/net/interpolation.gd")
-const VERSION := 2  # must match room.Version on the server
+const VERSION := 3  # must match room.Version on the server
 const TICK := Snapshots.TICK
 const RETRY_EVERY := 2.0
 const GIVE_UP := 60.0
@@ -24,6 +26,7 @@ var id := -1
 var room := {}
 var ping_ms := -1
 var server_late_ms := 0
+var js  # browser window object, for predicting; null outside a browser
 
 var _peer: WebSocketPeer
 var _name := ""
@@ -32,10 +35,17 @@ var _greeted := false
 var _lost_for := -1.0  # seconds since the connection dropped, or -1
 var _wait := 0.0
 var _trying := 0.0
-var _send_wait := 0.0
+var _clock := 0.0  # time not yet counted as a tick
+var _you := -1
+var _predicting := false
 var _ping_wait := 0.0
 var _silent := 0.0  # seconds since the last answer to a ping
 var _view := Interpolation.new()
+
+
+func _ready() -> void:
+	# Read what has arrived before the match is drawn, not a frame after.
+	process_priority = -1
 
 
 ## `request` is {"t": "create", "size": n} or {"t": "join", "code": c}.
@@ -78,18 +88,44 @@ func jitter_ms() -> int:
 ## The same shape as the local session: {state, events, sent}.
 func advance(input: Dictionary, delta: float, paused: bool) -> Dictionary:
 	var out := {}
-	_send_wait -= delta
-	var urgent: bool = input.throw or input["pass"] or input.dodge
-	if _send_wait <= 0.0 or urgent:
-		# Carried over, so that a 60 fps screen sends every frame, not every other.
-		_send_wait = maxf(_send_wait + TICK, 0.0)
+	# Input goes out once a tick. Rounding keeps a 60 fps screen at exactly one a
+	# frame, however unevenly the frames come.
+	_clock = minf(_clock + delta, 0.25)
+	var ticks := maxi(roundi(_clock / TICK), 0)
+	if input.throw or input["pass"] or input.dodge:
+		ticks = maxi(ticks, 1)  # not a moment's wait for these
+	if ticks > 0:
+		_clock -= ticks * TICK
 		var message := input.duplicate()
 		if paused:  # the menu is open: stand still, the match goes on
 			message.merge({"mx": 0.0, "mz": 0.0, "interact": false}, true)
+		if _predicting:
+			message.seq = int(js.lsPredictInput(JSON.stringify(message), ticks))
 		message.t = "input"
 		send(message)
 		out.sent = true
 	out.merge(_view.sample(delta))
+	if out.has("state") and _predicting:
+		out.state = _with_own_child(out.state, delta)
+	return out
+
+
+## The same picture with your child where it is now, not where it was.
+func _with_own_child(state: Dictionary, delta: float) -> Dictionary:
+	if _you >= state.players.size() or not state.players[_you].alive:
+		return state
+	var json := str(js.lsPredictDraw(0.5 + _clock / TICK, delta))
+	if json == "":
+		return state
+	var guess: Dictionary = JSON.parse_string(json)
+	var mine: Dictionary = state.players[_you].duplicate()
+	for key in ["x", "z", "yaw", "moving", "dodging", "dodgeCool"]:
+		mine[key] = guess[key]
+	mine.predicted = true
+	var players: Array = state.players.duplicate()
+	players[_you] = mine
+	var out := state.duplicate()  # the buffered snapshot itself stays as sent
+	out.players = players
 	return out
 
 
@@ -122,9 +158,10 @@ func _process(delta: float) -> void:
 		return
 	_peer.poll()
 	while _peer and _peer.get_available_packet_count() > 0:
-		var message = JSON.parse_string(_peer.get_packet().get_string_from_utf8())
+		var text := _peer.get_packet().get_string_from_utf8()
+		var message = JSON.parse_string(text)
 		if message is Dictionary:
-			_receive(message)
+			_receive(message, text)
 	if _peer == null:
 		return
 	match _peer.get_ready_state():
@@ -164,7 +201,7 @@ func _fail(message: String) -> void:
 	refused.emit(message)
 
 
-func _receive(message: Dictionary) -> void:
+func _receive(message: Dictionary, text: String) -> void:
 	match message.t:
 		"welcome":
 			id = int(message.id)
@@ -185,8 +222,12 @@ func _receive(message: Dictionary) -> void:
 			var config: Dictionary = message.config
 			config.teamSize = int(config.teamSize)
 			_view.clear()
+			_you = int(message.you)
+			_predicting = js != null and bool(js.lsReady) and bool(js.lsPredictStart(text, _you))
 			started.emit(config, int(message.you), Snapshots.clean(message.state))
 		"snapshot":
+			if _predicting:
+				js.lsPredictCorrect(text)
 			_view.push(Snapshots.clean(message.s))
 		"error":
 			if id < 0 or _lost_for >= 0.0:  # turned away at the door

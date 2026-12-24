@@ -36,6 +36,7 @@ type member struct {
 	held              game.Input // latest movement, aim and interact
 	throw, pass, once bool       // one-shot actions waiting for the next tick
 	power             float64
+	seq, ran          int // the latest input's number, and ticks it was applied
 	age               int // ticks since the last input
 	quiet             int // ticks since any message
 }
@@ -93,6 +94,7 @@ func (r *Room) Join(conn Conn, name, token, spare string) (int, error) {
 			m.conn.Close()
 		}
 		m.conn, m.Online, m.held, m.quiet = conn, true, game.Input{}, 0
+		m.seq, m.ran = 0, 0
 		if r.match != nil && m.Player >= 0 {
 			r.match.SetBot(m.Player, false)
 		}
@@ -139,7 +141,7 @@ func (r *Room) Handle(id int, msg ClientMessage) {
 	var err error
 	switch msg.T {
 	case "input":
-		r.input(m, msg.Input)
+		r.input(m, msg.Seq, msg.Input)
 	case "team":
 		err = r.setTeam(m, msg.Team)
 	case "size":
@@ -208,6 +210,7 @@ func (r *Room) Tick() {
 		}
 		m.throw, m.pass, m.once = false, false, false
 		inputs[m.Player] = in
+		m.ran++
 	}
 	events := r.match.Step(inputs)
 	r.sendSnapshot(r.match.Snapshot(events))
@@ -219,7 +222,7 @@ func (r *Room) Tick() {
 // Expired reports that the room has been empty long enough to be dropped.
 func (r *Room) Expired() bool { return r.empty >= emptyLimit }
 
-func (r *Room) input(m *member, in game.Input) {
+func (r *Room) input(m *member, seq int, in game.Input) {
 	if r.match == nil {
 		return
 	}
@@ -230,6 +233,9 @@ func (r *Room) input(m *member, in game.Input) {
 		m.power = in.Power
 	}
 	m.held, m.age = in, 0
+	if seq != m.seq {
+		m.seq, m.ran = seq, 0
+	}
 }
 
 func (r *Room) setTeam(m *member, team int) error {
@@ -275,6 +281,7 @@ func (r *Room) start(host *member) error {
 		m.Player = next[m.Team]
 		next[m.Team]++
 		m.held, m.throw, m.pass, m.once = game.Input{}, false, false, false
+		m.seq, m.ran = 0, 0
 		humans = append(humans, m.Player)
 	}
 	r.match = game.New(cfg, humans...)
@@ -304,12 +311,19 @@ func (r *Room) backToLobby(m *member) error {
 // sendSnapshot skips the silent. A hidden browser tab stops running the game
 // but still receives, until its buffer overflows and messages are lost.
 func (r *Room) sendSnapshot(s game.Snapshot) {
-	b := encode(snapshotMessage{"snapshot", s.Compact()})
+	b := encode(snapshotMessage{T: "snapshot", S: s.Compact()})
 	for _, m := range r.members {
 		if m.conn != nil && m.quiet <= awayAfter {
-			m.conn.Send(b)
+			m.conn.Send(withAck(b, m.seq, m.ran))
 		}
 	}
+}
+
+// withAck adds to an encoded snapshot the one thing that differs per member, so
+// that the rest is encoded only once. It copies, as Send keeps the bytes.
+func withAck(snapshot []byte, seq, ran int) []byte {
+	n := len(snapshot) - 1 // without the closing brace
+	return fmt.Appendf(snapshot[:n:n], `,"ack":[%d,%d]}`, seq, ran)
 }
 
 // catchUp brings back someone who was away. What happened meanwhile is skipped,
@@ -322,7 +336,7 @@ func (r *Room) catchUp(m *member) {
 	if r.match.Phase == game.PhaseMatchEnd {
 		events = []game.Event{{Type: "matchEnd", Player: -1}}
 	}
-	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events).Compact()})
+	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events).Compact(), &[2]int{m.seq, m.ran}})
 }
 
 func (r *Room) sendStart(m *member) {

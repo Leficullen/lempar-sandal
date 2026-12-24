@@ -60,12 +60,13 @@ func reset() -> void:
 	shake = 0.0
 
 
-## `kid` is the child the event is about, if any.
-func on_event(type: String, kid: Kid, state: Dictionary) -> void:
+## `kid` is the child the event is about, if any. `swung` is how long ago their
+## arm already started throwing, so the sandal does not wait for a second swing.
+func on_event(type: String, kid: Kid, state: Dictionary, swung := 0.0) -> void:
 	match type:
 		"throw", "pass":
 			_releaser = kid
-			_release = Fx.RELEASE_TIME
+			_release = maxf(Fx.RELEASE_TIME - swung, 0.001)
 			_age = 0.0
 		"knockdown":
 			_finish_release()
