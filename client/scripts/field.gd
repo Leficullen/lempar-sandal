@@ -10,8 +10,8 @@ func build(cfg: Dictionary) -> void:
 		child.queue_free()
 	var w: float = cfg.fieldHalfW
 	var h: float = cfg.fieldHalfH
-	Shapes.box(self, Vector3(90, 0.2, 70), Vector3(0, -0.12, 0), Color("7f9a52"))
-	Shapes.box(self, Vector3(w * 2 + 1, 0.2, h * 2 + 1), Vector3(0, -0.1, 0), Color("c89a66"))
+	_flat(Shapes.box(self, Vector3(90, 0.2, 70), Vector3(0, -0.12, 0), Color("7f9a52")))
+	_flat(Shapes.box(self, Vector3(w * 2 + 1, 0.2, h * 2 + 1), Vector3(0, -0.1, 0), Color("c89a66")))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for i in 140:  # pebbles and worn patches
@@ -19,6 +19,7 @@ func build(cfg: Dictionary) -> void:
 		var patch := Shapes.cylinder(self, 1.0, 1.0, 0.004, p, Color("bd8d5a") if i % 2 else Color("d2a873"))
 		patch.scale = Vector3.ONE * rng.randf_range(0.05, 0.45)
 		patch.scale.y = 1.0
+		_flat(patch)
 	for z in [-h, h]:
 		_line(Vector3(w * 2, 0.02, 0.09), Vector3(0, 0.01, z))
 	for x in [-w, w]:
@@ -33,6 +34,11 @@ func build(cfg: Dictionary) -> void:
 	_fence(w, h)
 	_flag(Vector3(w + 1.6, 0, -h + 1))
 	_bunting(w, h)
+
+
+## Ground is level, so its shadow would only stripe itself.
+func _flat(mesh: MeshInstance3D) -> void:
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _line(size: Vector3, pos: Vector3) -> void:

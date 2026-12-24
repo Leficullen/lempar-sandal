@@ -54,6 +54,8 @@ func setup(team: int, slot: int) -> void:
 			if mesh.name != "Hair_" + look.hair:
 				mesh.free()  # the other styles
 				continue
+		if mesh.name in ["Print", "Ears"]:  # too small for a shadow worth drawing
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
 			var source := mesh.mesh.surface_get_material(i) as BaseMaterial3D
 			mesh.set_surface_override_material(i, _cartoon(source, team, look))

@@ -80,6 +80,8 @@ func _setup_scene() -> void:
 	sun.light_energy = 0.68
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70
+	# Two shadow layers, not four: each layer draws every child again.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	camera.fov = 40
 	add_child(camera)
