@@ -64,6 +64,10 @@ cd server && go test ./...
   cheering were checked in Godot renders, not in a match with these models.
 - Speed: in native Godot through ANGLE on an Apple M5, 14 animated children took
   roughly 7 to 19 ms a frame, varying between runs.
+- After moving the throwing line to 10 m and adding obstacles, the dodge meter
+  and the dust: `go test`, then in the same browser a throw from the new line
+  that knocked the stack down, one dodge with a second press refused during the
+  cooldown, and a 7v7 chase at about 120 frames a second.
 - **Not checked:** game feel, how the sounds sound (they were only confirmed to
   play), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
@@ -84,7 +88,8 @@ steps are in [docs/assets.md](docs/assets.md).
 - `server/game`: rules, physics, bots; tuning values in `config.go`
 - `client`: Godot project
 - `docs`: [rules](docs/rules.md), [architecture](docs/architecture.md),
-  [assets](docs/assets.md), [visual plan](docs/visual-plan.md)
+  [assets](docs/assets.md), [visual plan](docs/visual-plan.md),
+  [multiplayer and deployment plan](docs/multiplayer-plan.md)
 
 ## Not built yet
 
