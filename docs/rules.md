@@ -13,7 +13,7 @@ sources, not an official rulebook.
 
 **Taken from these references:** two teams, the three-sandal stack, a separate
 throwing sandal, three attempts per attacker, rebuild-before-everyone-is-hit,
-and a throwing distance in the 6-10 m range.
+and a throwing distance in the 6-10 m range (ours is 10 m).
 
 **Digital adaptations (ours):** round timer, hold-to-rebuild one sandal at a
 time, passing, dodge, the holder standing still, the low arc that then skids,

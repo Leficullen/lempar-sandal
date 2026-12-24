@@ -5,7 +5,7 @@ extends Node3D
 const TICK := 1.0 / 30.0
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 ## The field behind the menu, laid out like a match.
-const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -7.0, "buildReach": 1.4, "obstacles": [
+const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "buildReach": 1.4, "obstacles": [
 	{"x": 3.5, "z": -4.5, "r": 0.8, "kind": "pohon"}, {"x": -2.5, "z": 5.0, "r": 0.7, "kind": "bangku"},
 	{"x": 7.0, "z": 3.5, "r": 0.5, "kind": "drum"}]}
 const KEYS := {

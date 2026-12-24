@@ -90,7 +90,7 @@ func (m *Match) thinkThrow(p *Player) Input {
 		return Input{Aim: aim}
 	}
 	b.wait = 0
-	return Input{Aim: aim + m.rng.NormFloat64()*0.09, Power: 0.25 + m.rng.Float64()*0.2, Throw: true}
+	return Input{Aim: aim + m.rng.NormFloat64()*0.09, Power: 0.45 + m.rng.Float64()*0.25, Throw: true}
 }
 
 // builderID is the living bot-or-human attacker nearest the stack.

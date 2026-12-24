@@ -64,7 +64,7 @@ func DefaultConfig(teamSize int) Config {
 	}
 	return Config{
 		TeamSize: teamSize, Seed: 1, Rounds: 6,
-		FieldHalfW: w, FieldHalfH: h, LineX: -7,
+		FieldHalfW: w, FieldHalfH: h, LineX: -10,
 		ThrowTimeLimit: 10, ChaseTime: 90, RoundEndPause: 4, Attempts: 3,
 		AttackerSpeed: 4.6, DefenderSpeed: 4.3,
 		DodgeSpeed: 10, DodgeTime: 0.22, DodgeCooldown: 2.5,

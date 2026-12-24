@@ -34,12 +34,24 @@ func almostBuilt(m *Match) map[int]Input {
 
 func TestThrowKnocksStackDown(t *testing.T) {
 	m := New(DefaultConfig(3), 0)
-	m.Step(map[int]Input{0: {Aim: 0, Power: 0.3, Throw: true}})
+	m.Step(map[int]Input{0: {Aim: 0, Power: 0.6, Throw: true}})
 	for i := 0; i < 90 && m.Phase == PhaseThrow; i++ {
 		m.Step(nil)
 	}
 	if m.Phase != PhaseChase || m.Standing {
 		t.Fatalf("phase %s standing %v", m.Phase, m.Standing)
+	}
+}
+
+// From 10 m a soft throw no longer reaches the stack.
+func TestWeakThrowFallsShort(t *testing.T) {
+	m := New(DefaultConfig(3), 0)
+	m.Step(map[int]Input{0: {Aim: 0, Power: 0.1, Throw: true}})
+	for i := 0; i < 90 && m.Attempts == 3; i++ {
+		m.Step(nil)
+	}
+	if m.Phase != PhaseThrow || m.Attempts != 2 {
+		t.Fatalf("phase %s attempts %d", m.Phase, m.Attempts)
 	}
 }
 
