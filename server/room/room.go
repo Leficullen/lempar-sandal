@@ -17,6 +17,7 @@ import (
 const (
 	emptyLimit = 2 * 60 * game.TickRate // an empty room closes after two minutes
 	staleInput = game.TickRate / 2      // a silent player's child stops walking
+	awayAfter  = 2 * game.TickRate      // no snapshots for someone silent this long
 	maxName    = 12
 )
 
@@ -35,6 +36,7 @@ type member struct {
 	throw, pass, once bool       // one-shot actions waiting for the next tick
 	power             float64
 	age               int // ticks since the last input
+	quiet             int // ticks since any message
 }
 
 // Room holds the people, and the match while there is one. It is not safe for
@@ -78,7 +80,7 @@ func (r *Room) Join(conn Conn, name, token, spare string) (int, error) {
 		if m.conn != nil && m.conn != conn {
 			m.conn.Close()
 		}
-		m.conn, m.Online, m.held = conn, true, game.Input{}
+		m.conn, m.Online, m.held, m.quiet = conn, true, game.Input{}, 0
 		if r.match != nil && m.Player >= 0 {
 			r.match.SetBot(m.Player, false)
 		}
@@ -118,6 +120,10 @@ func (r *Room) Handle(id int, msg ClientMessage) {
 	if m == nil {
 		return
 	}
+	if m.quiet > awayAfter {
+		r.catchUp(m)
+	}
+	m.quiet = 0
 	var err error
 	switch msg.T {
 	case "input":
@@ -164,6 +170,9 @@ func (r *Room) Tick() {
 		return
 	}
 	r.empty = 0
+	for _, m := range r.members {
+		m.quiet++
+	}
 	if r.Phase() != PhaseMatch {
 		return
 	}
@@ -184,7 +193,7 @@ func (r *Room) Tick() {
 		inputs[m.Player] = in
 	}
 	events := r.match.Step(inputs)
-	r.broadcast(snapshotMessage{"snapshot", r.match.Snapshot(events)})
+	r.sendSnapshot(r.match.Snapshot(events))
 	if r.Phase() == PhaseResult {
 		r.broadcastRoom()
 	}
@@ -273,6 +282,30 @@ func (r *Room) backToLobby(m *member) error {
 	}
 	r.broadcastRoom()
 	return nil
+}
+
+// sendSnapshot skips the silent. A hidden browser tab stops running the game
+// but still receives, until its buffer overflows and messages are lost.
+func (r *Room) sendSnapshot(s game.Snapshot) {
+	b := encode(snapshotMessage{"snapshot", s})
+	for _, m := range r.members {
+		if m.conn != nil && m.quiet <= awayAfter {
+			m.conn.Send(b)
+		}
+	}
+}
+
+// catchUp brings back someone who was away. What happened meanwhile is skipped,
+// except that the match ended.
+func (r *Room) catchUp(m *member) {
+	if r.match == nil || m.Player < 0 {
+		return
+	}
+	var events []game.Event
+	if r.match.Phase == game.PhaseMatchEnd {
+		events = []game.Event{{Type: "matchEnd", Player: -1}}
+	}
+	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events)})
 }
 
 func (r *Room) sendStart(m *member) {

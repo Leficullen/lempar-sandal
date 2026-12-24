@@ -118,6 +118,8 @@ func TestTwoFriendsPlayAWholeMatch(t *testing.T) {
 		if i > 200000 {
 			t.Fatal("the match never ended")
 		}
+		r.Handle(a.id, ClientMessage{T: "ping"})
+		r.Handle(b.id, ClientMessage{T: "ping"})
 		r.Tick()
 	}
 	if b.room.Phase != PhaseResult || b.events["matchEnd"] != 1 || b.state.Phase != game.PhaseMatchEnd {
@@ -227,5 +229,35 @@ func TestSpareTokenOnlyReclaimsAWaitingChild(t *testing.T) {
 	reopened := &fake{events: map[string]int{}}
 	if id, _ = r.Join(reopened, "A", "", a.welc.Token); id != a.id || r.match.Players[0].Bot {
 		t.Fatalf("reopened tab got member %d", id)
+	}
+}
+
+func TestAHiddenTabGetsNoSnapshotsAndCatchesUp(t *testing.T) {
+	r := New("ABCDE", 3)
+	a, b := join(t, r, "A", ""), join(t, r, "B", "")
+	r.Handle(a.id, ClientMessage{T: "start"})
+	play := func(ticks int) {
+		for range ticks {
+			r.Handle(a.id, ClientMessage{T: "ping"})
+			r.Tick()
+		}
+	}
+	play(10 * game.TickRate)
+	if b.state.Tick != awayAfter {
+		t.Fatalf("still sending to a silent player at tick %d", b.state.Tick)
+	}
+	r.Handle(b.id, ClientMessage{T: "input"})
+	if b.state.Tick != r.match.Tick {
+		t.Fatalf("not caught up: tick %d of %d", b.state.Tick, r.match.Tick)
+	}
+	for r.Phase() == PhaseMatch {
+		play(1)
+	}
+	if b.events["matchEnd"] != 0 || b.room.Phase != PhaseResult {
+		t.Fatalf("away player: %v, room %q", b.events, b.room.Phase)
+	}
+	r.Handle(b.id, ClientMessage{T: "input"})
+	if b.events["matchEnd"] != 1 || b.state.Phase != game.PhaseMatchEnd {
+		t.Fatalf("never told the match ended: %v", b.events)
 	}
 }

@@ -551,6 +551,8 @@ func _on_event(type: String, player: int) -> void:
 			else:
 				hud.flash("Penjaga (%s) menang babak ini" % team, 3.5)
 		"matchEnd":
+			if hud.result.visible:  # told again after being away
+				return
 			_result_sound(state.winner)
 			hud.show_result(state)
 
