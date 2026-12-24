@@ -22,6 +22,7 @@ const ResultScreen := preload("res://scripts/result_screen.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
 const BuildMeter := preload("res://scripts/build_meter.gd")
 const BuildPrompt := preload("res://scripts/build_prompt.gd")
+const TouchControls := preload("res://scripts/touch_controls.gd")
 const Signs := preload("res://scripts/art/signs.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
@@ -48,6 +49,8 @@ var pause_panel: PauseScreen
 var play_button: Button
 var charge_bar: ProgressBar
 var intro := IntroScreen.new()
+var controls := TouchControls.new()  # thumbs, on a touch screen
+var touch := false
 var build_reach := 1.4  # from the match config
 var team_size := 3
 var online := OnlineScreens.new()
@@ -83,6 +86,7 @@ var _meter_time := 0.0  # keeps the meter up a moment after a sandal is placed
 var _placed := 0
 var _pause_button: Button
 var _pause_icon: PauseIcon
+var _rotate: Control
 
 
 func _ready() -> void:
@@ -95,6 +99,7 @@ func _ready() -> void:
 	add_child(online)
 	online.entry_toggled.connect(_update_menu)
 	_build_help()
+	_build_rotate()
 	for button in find_children("*", "Button", true, false):
 		button.pressed.connect(func(): clicked.emit())
 	show_menu()
@@ -137,6 +142,20 @@ func set_tags(tags: Array) -> void:
 		if label.visible:
 			label.text = tags[i][1]
 			label.position = tags[i][0] - Vector2(80, 22)
+
+
+## A touch screen: thumb controls, bigger words and no key names.
+func set_touch(value: bool) -> void:
+	touch = value
+	_prompt.touch = value
+	lesson.touch = value
+	help_panel.touch = value
+	online.touch = value
+	_hint_text.add_theme_font_size_override("font_size", 23 if value else 17)
+	_hint.size = Vector2.ZERO
+	if not value:
+		controls.enabled = false
+	_place_rotate()
 
 
 ## Out of the way while the opening scene plays.
@@ -243,16 +262,18 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 	var hint := ""
 	if state.phase == "throw":
 		if holding:
-			hint = "Giliranmu! Bidik tumpukan, tahan klik kiri lalu lepas."
+			hint = "Giliranmu! Geser tombol LEMPAR ke arah tumpukan." if touch \
+				else "Giliranmu! Bidik tumpukan, tahan klik kiri lalu lepas."
 		else:
 			hint = "Menunggu lemparan..."
 	elif state.phase == "chase":
 		if not you.alive:
 			hint = "Kamu kena! Menonton dulu sampai babak selesai."
 		elif attacking:
-			hint = "Susun sandal: berdiri di lingkaran, tahan E. Awas lemparan!"
+			hint = "Susun sandal: berdiri di lingkaran, tahan %s. Awas lemparan!" % ("SUSUN" if touch else "E")
 		elif holding:
-			hint = "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
+			hint = "Geser LEMPAR ke arah lawan, atau tekan OPER." if touch \
+				else "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
 		else:
 			hint = "Dekati sandal lempar untuk mengambilnya."
 	if _hint_text.text != hint:
@@ -317,7 +338,7 @@ var dodge_cooldown := 2.5
 
 
 func _update_dodge(shown: bool, holding: bool, cool: float) -> void:
-	_dodge_card.visible = shown
+	_dodge_card.visible = shown and not touch  # the HINDAR button shows it
 	if not shown:
 		_dodge_ready = true
 		return
@@ -490,6 +511,7 @@ func _build_match() -> void:
 	match_ui.add_child(_net)
 	_pin(_net, Vector2(1, 0), Rect2(-204, 132, 186, 34))  # under the right card
 	_net.hide()
+	match_ui.add_child(controls)
 	_build_pause_button()
 
 
@@ -504,6 +526,28 @@ func _build_pause_button() -> void:
 	_pause_icon.size = Vector2(66, 66)
 	_pause_button.add_child(_pause_icon)
 	_pause_button.pressed.connect(func(): pause_panel.show())
+
+
+## A touch screen held upright is too narrow for the field.
+func _build_rotate() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	_rotate = Ui.full(layer, 0.96)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 40)
+	_rotate.add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Ui.label(column, "Putar HP-mu", 110, Ui.PAPER)
+	Ui.label(column, "Lempar Sandal dimainkan mendatar.", 52, Ui.PAPER)
+	get_viewport().size_changed.connect(_place_rotate)
+	_place_rotate()
+
+
+func _place_rotate() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_rotate.visible = touch and view.y > view.x
 
 
 func _build_menu() -> void:

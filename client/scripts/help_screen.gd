@@ -11,6 +11,13 @@ const TEXT := [
 	"[center]Menghindar bisa dipakai lagi setelah [b]2,5 detik[/b]; lihat lingkaran di kakimu.\nMain sendiri: Esc menghentikan permainan. Main bareng: permainan tetap jalan.[/center]",
 ]
 
+## The controls page with thumbs.
+const TOUCH_CONTROLS := "[center]Menghindar bisa dipakai lagi setelah [b]2,5 detik[/b]; lihat tombol HINDAR.\nTombol jeda ada di kanan atas. Main bareng: permainan tetap jalan.[/center]"
+
+var touch := false:
+	set(value):
+		touch = value
+		_picture.touch = value
 var _picture := Pictures.new()
 var _words := RichTextLabel.new()
 var _tabs: Array[Signs.Sign] = []
@@ -50,6 +57,6 @@ func _ready() -> void:
 func open(index: int) -> void:
 	_picture.page = index
 	_picture.queue_redraw()
-	_words.text = TEXT[index]
+	_words.text = TOUCH_CONTROLS if touch and index == 3 else TEXT[index]
 	for i in _tabs.size():
 		_tabs[i].repaint(Signs.GOLD if i == index else Signs.TAN)
