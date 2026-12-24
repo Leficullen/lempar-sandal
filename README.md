@@ -38,6 +38,14 @@ Other devices need HTTPS: Godot's web build only runs on a secure address or on
 The server's flags (`go run ./cmd/server -help`) set the address, the limits,
 extra allowed origins and, behind a proxy, the header with the player's address.
 
+## Learning to play
+
+**Latihan** on the menu is a playable lesson: walk, throw, rebuild, dodge, pick
+up, pass and hit, one at a time, each with its keys drawn. Nothing can be lost,
+and any step can be skipped. A first visitor is offered it once, except when
+they arrive by an invite link. The steps live in `server/game/lesson.go`; their
+words in `client/scripts/lesson_screens.gd`.
+
 ## Controls
 
 | Input | Action |
@@ -132,5 +140,6 @@ steps are in [docs/assets.md](docs/assets.md).
 - Prediction of your own child online (your moves appear after the round trip
   plus 100 ms)
 - On the deployed server: capacity, and a match between two real devices
-- Difficulty settings, volume control, gamepad and touch controls
+- Difficulty settings, volume control, gamepad and touch controls (the lesson's
+  key pictures will need touch versions)
 - Faces do not change expression

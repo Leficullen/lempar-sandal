@@ -15,7 +15,20 @@ func _init(window) -> void:
 
 ## Returns {config, you, state}.
 func start(team_size: int) -> Dictionary:
-	var data: Dictionary = JSON.parse_string(js.lsNew(team_size, randi() % 1000000))
+	return _opened(js.lsNew(team_size, randi() % 1000000))
+
+
+## The practice lesson; its state comes with a `lesson` entry.
+func start_lesson() -> Dictionary:
+	return _opened(js.lsLesson())
+
+
+func skip_step() -> void:
+	js.lsSkip()
+
+
+func _opened(json: String) -> Dictionary:
+	var data: Dictionary = JSON.parse_string(json)
 	data.config.teamSize = int(data.config.teamSize)
 	data.you = int(data.you)
 	data.state = Snapshots.clean(data.state)
