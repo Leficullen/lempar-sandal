@@ -58,7 +58,7 @@ func DefaultConfig(teamSize int) Config {
 	case 5:
 		w, h, place = 15, 10, 2.0
 	case 7:
-		w, h, place = 18, 12, 2.7
+		w, h, place = 18, 12, 2.5
 	default:
 		teamSize = 3
 	}
@@ -75,6 +75,10 @@ func DefaultConfig(teamSize int) Config {
 			{X: 3.5, Z: -4.5, R: 0.8, Kind: "pohon"},
 			{X: -2.5, Z: 5, R: 0.7, Kind: "bangku"},
 			{X: 7, Z: 3.5, R: 0.5, Kind: "drum"},
+			{X: -3.5, Z: -5.5, R: 0.45, Kind: "pisang"},
+			{X: 2, Z: 6, R: 0.7, Kind: "batu"},
+			{X: -6, Z: 3, R: 0.5, Kind: "drum"},
+			{X: 8, Z: -2.5, R: 0.7, Kind: "bangku"},
 		},
 	}
 }

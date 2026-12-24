@@ -143,6 +143,7 @@ func (m *Match) startRound() {
 		} else {
 			p.X, p.Z, p.Yaw = 4+float64(p.Slot%2)*2, spread*1.3, math.Pi
 		}
+		m.confine(p) // a starting place may fall inside a prop
 	}
 	m.Thrower = m.AttackTeam * c.TeamSize
 	m.Attempts = c.Attempts

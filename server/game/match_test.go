@@ -55,6 +55,37 @@ func TestWeakThrowFallsShort(t *testing.T) {
 	}
 }
 
+// Props must not sit on the stack, in the throwing lane, on a starting place
+// or on each other.
+func TestObstaclesLeaveRoomToPlay(t *testing.T) {
+	const player = 0.35
+	for _, size := range []int{3, 5, 7} {
+		m := New(DefaultConfig(size))
+		c := m.Cfg
+		for i, o := range c.Obstacles {
+			if math.Abs(o.X)+o.R > c.FieldHalfW || math.Abs(o.Z)+o.R > c.FieldHalfH {
+				t.Errorf("%dv%d: %s is off the field", size, size, o.Kind)
+			}
+			if math.Hypot(o.X, o.Z) < c.BuildReach+o.R+1 {
+				t.Errorf("%dv%d: %s crowds the stack", size, size, o.Kind)
+			}
+			if o.X > c.LineX-1 && o.X < 1 && math.Abs(o.Z) < o.R+1.5 {
+				t.Errorf("%dv%d: %s is in the throwing lane", size, size, o.Kind)
+			}
+			for _, p := range m.Players {
+				if math.Hypot(o.X-p.X, o.Z-p.Z) < o.R+player-1e-9 {
+					t.Errorf("%dv%d: player %d starts inside %s", size, size, p.ID, o.Kind)
+				}
+			}
+			for _, q := range c.Obstacles[i+1:] {
+				if math.Hypot(o.X-q.X, o.Z-q.Z) < o.R+q.R+2*player {
+					t.Errorf("%dv%d: no way between %s and %s", size, size, o.Kind, q.Kind)
+				}
+			}
+		}
+	}
+}
+
 func TestAllAttemptsMissedEndsRoundWithoutPoint(t *testing.T) {
 	m := New(DefaultConfig(3), 0, 1, 2)
 	for i := 0; i < 9; i++ {

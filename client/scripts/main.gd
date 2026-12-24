@@ -7,7 +7,9 @@ const CAMERA_BACK := 1.15  # far enough to see the surroundings
 ## The field behind the menu, laid out like a match.
 const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "buildReach": 1.4, "obstacles": [
 	{"x": 3.5, "z": -4.5, "r": 0.8, "kind": "pohon"}, {"x": -2.5, "z": 5.0, "r": 0.7, "kind": "bangku"},
-	{"x": 7.0, "z": 3.5, "r": 0.5, "kind": "drum"}]}
+	{"x": 7.0, "z": 3.5, "r": 0.5, "kind": "drum"}, {"x": -3.5, "z": -5.5, "r": 0.45, "kind": "pisang"},
+	{"x": 2.0, "z": 6.0, "r": 0.7, "kind": "batu"}, {"x": -6.0, "z": 3.0, "r": 0.5, "kind": "drum"},
+	{"x": 8.0, "z": -2.5, "r": 0.7, "kind": "bangku"}]}
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
