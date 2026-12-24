@@ -28,5 +28,7 @@ the static files over HTTPS and `wss://` to the game server.
 
 ## Art
 
-Characters and scenery are built from primitive meshes in code. They are
-**placeholders**, not a finished art pass. No third-party assets are used.
+`scripts/make_character.py` generates one rigged, animated child in Blender, used
+for the player's own character as a quality test. Other characters and the
+scenery are built from primitive meshes in code and are **placeholders**. No
+third-party assets are used.

@@ -135,7 +135,8 @@ func _spawn(s: Dictionary) -> void:
 	stack.clear()
 	for p in s.players:
 		var kid := Kid.new()
-		kid.setup(int(p.team), int(p.slot))
+		# Test character: only your own child uses the rigged model for now.
+		kid.setup(int(p.team), int(p.slot), int(p.id) == you)
 		kid.position = Vector3(p.x, 0, p.z)
 		actors.add_child(kid)
 		kids.append(kid)
@@ -242,9 +243,12 @@ func _draw(delta: float) -> void:
 	marker.position = me.position + Vector3(0, 2.1, 0)
 
 	var s: Dictionary = state.sandal
+	# Smaller in the hand, so it does not cover the child holding it.
+	sandal.scale = Vector3.ONE * (0.65 if s.holder >= 0 else 1.0)
 	if s.holder >= 0:
 		var holder := kids[s.holder]
-		sandal.position = holder.position + holder.basis * Vector3(0.05, 1.45, 0.25)
+		var hand = holder.hand_position()
+		sandal.position = hand if hand != null else holder.position + holder.basis * Vector3(0.05, 1.45, 0.25)
 		sandal.rotation = Vector3(0, holder.rotation.y, 0.4)
 	else:
 		var to := Vector3(s.x, maxf(s.y, 0.06), s.z)
