@@ -22,6 +22,7 @@ const ResultScreen := preload("res://scripts/result_screen.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
 const BuildMeter := preload("res://scripts/build_meter.gd")
 const BuildPrompt := preload("res://scripts/build_prompt.gd")
+const Signs := preload("res://scripts/art/signs.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -80,6 +81,8 @@ var _meter := BuildMeter.new()
 var _prompt := BuildPrompt.new()
 var _meter_time := 0.0  # keeps the meter up a moment after a sandal is placed
 var _placed := 0
+var _pause_button: Button
+var _pause_icon: PauseIcon
 
 
 func _ready() -> void:
@@ -104,6 +107,8 @@ func show_menu() -> void:
 ## In a room there is no pausing, and leaving means leaving the room.
 func set_online(value: bool) -> void:
 	pause_panel.set_online(value)
+	_pause_icon.online = value
+	_pause_icon.queue_redraw()
 	if not value:
 		_net.hide()
 		set_tags([])
@@ -485,6 +490,20 @@ func _build_match() -> void:
 	match_ui.add_child(_net)
 	_pin(_net, Vector2(1, 0), Rect2(-204, 132, 186, 34))  # under the right card
 	_net.hide()
+	_build_pause_button()
+
+
+## Esc does the same, but nobody would guess it.
+func _build_pause_button() -> void:
+	_pause_button = Signs.Press.new(Rect2(0, 0, 66, 66))
+	match_ui.add_child(_pause_button)
+	_pin(_pause_button, Vector2(1, 0), Rect2(-284, 22, 66, 66))
+	_pause_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	Signs.lid(_pause_button, 31.0).size = Vector2(66, 66)
+	_pause_icon = PauseIcon.new()
+	_pause_icon.size = Vector2(66, 66)
+	_pause_button.add_child(_pause_icon)
+	_pause_button.pressed.connect(func(): pause_panel.show())
 
 
 func _build_menu() -> void:
@@ -521,3 +540,20 @@ func _build_help() -> void:
 	add_child(help_panel)
 	help_panel.hide()
 	help_panel.visibility_changed.connect(_update_menu)
+
+
+## Two bars in a match of your own; three lines in a room, which cannot pause.
+class PauseIcon extends Control:
+	var online := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		if online:
+			for y in [-10.0, 0.0, 10.0]:
+				draw_line(c + Vector2(-13, y), c + Vector2(13, y), Ui.INK, 5.0, true)
+		else:
+			for x in [-8.0, 8.0]:
+				draw_line(c + Vector2(x, -13), c + Vector2(x, 13), Ui.INK, 8.0, true)
