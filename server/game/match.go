@@ -210,28 +210,37 @@ func sanitize(in Input) Input {
 }
 
 func (m *Match) act(p *Player, in Input) {
+	holding := m.Sandal.Holder == p.ID
+	m.Cfg.stride(p, in, p.Team == m.AttackTeam, holding, m.Phase)
+	if !p.Alive || !holding {
+		return
+	}
+	c := m.Cfg
+	if in.Throw {
+		m.launch(p, in.Aim, c.ThrowMinSpeed+(c.ThrowMaxSpeed-c.ThrowMinSpeed)*in.Power, 2.2, SandalShot, -1)
+	} else if in.Pass && m.Phase == PhaseChase {
+		m.pass(p, in.Aim)
+	}
+}
+
+// stride is one tick of a child's own movement. Predictor runs the very same,
+// so that a browser can tell where its child will be.
+func (c Config) stride(p *Player, in Input, attacking, holding bool, phase string) {
 	p.Moving = false
 	if !p.Alive {
 		return
 	}
-	c := m.Cfg
 	p.DodgeCool = math.Max(0, p.DodgeCool-dt)
-	holding := m.Sandal.Holder == p.ID
-	if holding {
+	if holding { // the holder stands still and only turns
 		p.Yaw = in.Aim
-		if in.Throw {
-			m.launch(p, in.Aim, c.ThrowMinSpeed+(c.ThrowMaxSpeed-c.ThrowMinSpeed)*in.Power, 2.2, SandalShot, -1)
-		} else if in.Pass && m.Phase == PhaseChase {
-			m.pass(p, in.Aim)
-		}
-		return // the holder stands still
+		return
 	}
 	speed := c.AttackerSpeed
-	if p.Team != m.AttackTeam {
+	if !attacking {
 		speed = c.DefenderSpeed
 	}
 	mx, mz := in.MX, in.MZ
-	if in.Dodge && p.DodgeCool == 0 && m.Phase == PhaseChase && (mx != 0 || mz != 0) {
+	if in.Dodge && p.DodgeCool == 0 && phase == PhaseChase && (mx != 0 || mz != 0) {
 		l := math.Hypot(mx, mz)
 		p.dodgeX, p.dodgeZ = mx/l, mz/l
 		p.dodgeLeft, p.DodgeCool = c.DodgeTime, c.DodgeCooldown
@@ -247,24 +256,29 @@ func (m *Match) act(p *Player, in Input) {
 	p.Moving = true
 	p.Yaw = math.Atan2(mz, mx)
 	p.X, p.Z = p.X+mx*speed*dt, p.Z+mz*speed*dt
-	m.confine(p)
+	c.confine(p, attacking, phase)
 }
 
-func (m *Match) confine(p *Player) {
-	c := m.Cfg
+// confine keeps a child on the field, out of the props and, before the stack
+// falls, on their own side of the lines.
+func (c Config) confine(p *Player, attacking bool, phase string) {
 	const r = 0.35
 	p.X = clamp(p.X, -c.FieldHalfW+r, c.FieldHalfW-r)
 	p.Z = clamp(p.Z, -c.FieldHalfH+r, c.FieldHalfH-r)
 	for _, o := range c.Obstacles {
 		p.X, p.Z = pushOut(p.X, p.Z, o.X, o.Z, o.R+r)
 	}
-	if m.Phase == PhaseThrow {
-		if p.Team == m.AttackTeam {
+	if phase == PhaseThrow {
+		if attacking {
 			p.X = math.Min(p.X, c.LineX-0.2)
 		} else {
 			p.X = math.Max(p.X, 2)
 		}
 	}
+}
+
+func (m *Match) confine(p *Player) {
+	m.Cfg.confine(p, p.Team == m.AttackTeam, m.Phase)
 }
 
 func (m *Match) launch(p *Player, aim, speed, vy float64, state string, target int) {

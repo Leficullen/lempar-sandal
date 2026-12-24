@@ -237,6 +237,7 @@ func _enter_room(request: Dictionary, nickname: String) -> void:
 	session = online
 	add_child(online)
 	online.room_changed.connect(_on_room)
+	online.js = js
 	online.started.connect(_begin)
 	online.refused.connect(_on_refused)
 	online.refused_action.connect(func(message: String): hud.online.set_message(message))
@@ -503,7 +504,8 @@ func _draw(delta: float) -> void:
 			kid.position = target
 			kid.rotation.y = PI / 2
 		else:
-			kid.position = kid.position.lerp(target, smooth)
+			# Your predicted child is already smooth; easing would only delay it.
+			kid.position = target if p.get("predicted", false) else kid.position.lerp(target, smooth)
 			kid.rotation.y = lerp_angle(kid.rotation.y, -p.yaw, smooth)
 		var celebrate: bool = state.phase in ["roundEnd", "matchEnd"] and p.team == state.roundWon
 		kid.animate(delta, p, celebrate)

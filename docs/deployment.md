@@ -115,7 +115,7 @@ keep the port mapping on `127.0.0.1`.
 
 Measured with the load test on an Apple M5 over `localhost`, **not** on the
 Zenbook: 5 rooms of 7 vs 7 (70 players) kept all 60 snapshots a second, used
-about 0.6 of one CPU core and 125 MB of memory, and sent about 6.0 Mbit/s (one
+about 0.6 of one CPU core and 125 MB of memory, and sent about 6.2 Mbit/s (one
 full room: 1.2 Mbit/s).
 The upload line is the likelier limit; aim for at least 10 Mbit/s.
 

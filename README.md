@@ -140,8 +140,6 @@ steps are in [docs/assets.md](docs/assets.md).
 
 ## Not built yet
 
-- Prediction of your own child online (your moves appear after the round trip
-  plus 100 ms)
 - On the deployed server: capacity, and a match between two real devices
 - Difficulty settings, volume control, gamepad and touch controls (the lesson's
   key pictures will need touch versions)

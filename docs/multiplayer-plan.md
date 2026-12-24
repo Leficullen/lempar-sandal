@@ -9,7 +9,7 @@ current.
 |---|---|
 | 1 rooms, 2 server | Done, with Go tests over real connections |
 | 3 client and lobby | Done between two browser tabs. Two devices need HTTPS, so that check moves to milestone 6 |
-| 4 interpolation | Done; tried with about 120 ms round trip and 1% stalls. No prediction yet |
+| 4 interpolation | Done; tried with about 120 ms round trip and 1% stalls. Own-child prediction added after playtests, tried with up to 800 ms simulated round trip |
 | 5 rejoin and errors | Done |
 | 6 deployment | Deployed behind nginx and a Cloudflare Tunnel; see [steps](deployment.md). Capacity not measured there |
 | 7 playtest | Not started |
@@ -69,9 +69,8 @@ rejoin with the token. Empty rooms close after two minutes.
 
 - Other children are drawn about 100 ms in the past and interpolated, so uneven
   delivery does not make them jitter.
-- Your own child starts **without** prediction. If moving feels slow at real
-  latencies, add prediction for your own movement only. Throws and hits stay
-  with the server.
+- Your own child is predicted, for movement only, since moving felt slow in
+  playtests. Throws and hits stay with the server.
 - The dodge lasts 0.22 s, so it is the action most sensitive to delay. Test it
   early with added latency.
 - There is no pause online; Esc only opens the menu.

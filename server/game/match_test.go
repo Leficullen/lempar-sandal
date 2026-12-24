@@ -387,3 +387,22 @@ func TestDefenderPicksUpByReaching(t *testing.T) {
 		}
 	}
 }
+
+func TestPredictorSlidesToACorrectionAndJumpsAReset(t *testing.T) {
+	p := NewPredictor(DefaultConfig(3))
+	at := func(x float64) Correction {
+		return Correction{Phase: PhaseChase, Holder: -1, You: Player{Team: 1, X: x, Alive: true}, Seq: 1, Ran: 1}
+	}
+	p.Correct(at(5))
+	p.Correct(at(5.5))
+	if got, _ := p.Draw(1, 0); got.X != 5 {
+		t.Fatalf("jumped to the correction: %v", got.X)
+	}
+	if got, _ := p.Draw(1, 0.1); got.X <= 5.2 || got.X >= 5.5 {
+		t.Fatalf("not sliding toward it: %v", got.X)
+	}
+	p.Correct(at(-5))
+	if got, _ := p.Draw(1, 0); got.X != -5 {
+		t.Fatalf("slid across the field: %v", got.X)
+	}
+}

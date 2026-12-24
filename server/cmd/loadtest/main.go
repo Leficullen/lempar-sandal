@@ -172,7 +172,7 @@ func (p player) play(ctx context.Context) {
 			in.MX, in.MZ, in.Aim = math.Cos(angle), math.Sin(angle), rand.Float64()*2*math.Pi
 		}
 		in.Throw, in.Power = rand.IntN(3*game.TickRate) == 0, 0.5+rand.Float64()/2
-		if p.send(ctx, room.ClientMessage{T: "input", Input: in}) != nil {
+		if p.send(ctx, room.ClientMessage{T: "input", Seq: n + 1, Input: in}) != nil {
 			return
 		}
 		if n%(2*game.TickRate) == 0 {

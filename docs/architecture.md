@@ -33,7 +33,14 @@ change `Version` there and `VERSION` in `online_session.gd` together.
   the millimetre so that they compress.
 - The client draws 50 to 250 ms behind, further back the more unevenly
   snapshots arrive, and carries movement on for up to 100 ms when one is late
-  (`net/interpolation.gd`). There is no prediction.
+  (`net/interpolation.gd`).
+- Your own child is not drawn from that picture but predicted, so it moves at
+  once. Each input carries the sender's tick number, and each snapshot tells its
+  receiver which input the server is applying and for how many ticks. The page's
+  WebAssembly replays the newer inputs on the server's position with the same
+  movement code (`game/predict.go`), and slides any correction away.
+- The server still decides everything else, hits included. On a slow connection
+  you can dodge on your screen and be hit anyway.
 - A badge in a room shows ping, how unevenly snapshots arrive and the frame
   rate, and names the cause when one is bad. The pong carries how late the
   server's own steps have run.

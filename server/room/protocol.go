@@ -4,7 +4,7 @@ import "github.com/Leficullen/lempar-sandal/server/game"
 
 // Version of the wire protocol. A page built for another version is asked to
 // reload instead of being let in.
-const Version = 2
+const Version = 3
 
 // ClientMessage is anything a browser sends. T names the kind; each kind uses
 // only some of the fields.
@@ -18,6 +18,7 @@ type ClientMessage struct {
 	Size  int    `json:"size"`
 	Team  int    `json:"team"`
 	TS    int64  `json:"ts"`
+	Seq   int    `json:"seq"` // input: the sender's own number for it
 	game.Input
 }
 
@@ -63,6 +64,9 @@ type startMessage struct {
 type snapshotMessage struct {
 	T string        `json:"t"`
 	S game.Snapshot `json:"s"`
+	// Ack is [seq, ticks]: the receiver's input the server is applying and for
+	// how many ticks it has, so that their browser knows what S includes.
+	Ack *[2]int `json:"ack,omitempty"`
 }
 
 type errorMessage struct {

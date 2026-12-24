@@ -1,6 +1,7 @@
 //go:build js && wasm
 
-// Command wasm exposes the match simulation to the web page for solo play.
+// Command wasm exposes the match simulation to the web page: it runs solo play,
+// and online it predicts where one's own child is.
 package main
 
 import (
@@ -74,7 +75,66 @@ func step(_ js.Value, args []js.Value) any {
 	return toJSON(match.Snapshot(events))
 }
 
+// Online only: your own child, ahead of the server.
+var (
+	guess *game.Predictor
+	child int
+)
+
+// lsPredictStart(startMessage, you) begins predicting for a match, given the
+// server's message that started it.
+func predictStart(_ js.Value, args []js.Value) any {
+	guess = nil
+	var msg struct{ Config game.Config }
+	if json.Unmarshal([]byte(args[0].String()), &msg) != nil {
+		return false
+	}
+	guess, child = game.NewPredictor(msg.Config), args[1].Int()
+	return true
+}
+
+// lsPredictCorrect(snapshotMessage) takes the server's latest word.
+func predictCorrect(_ js.Value, args []js.Value) any {
+	var msg struct {
+		S   game.Snapshot
+		Ack [2]int
+	}
+	if guess == nil || json.Unmarshal([]byte(args[0].String()), &msg) != nil || child >= len(msg.S.Players) {
+		return nil
+	}
+	guess.Correct(game.Correction{Phase: msg.S.Phase, AttackTeam: msg.S.AttackTeam, Holder: msg.S.Sandal.Holder,
+		You: *msg.S.Players[child], Seq: msg.Ack[0], Ran: msg.Ack[1]})
+	return nil
+}
+
+// lsPredictInput(inputJSON, ticks) notes what is being done and returns the
+// number to send it to the server with.
+func predictInput(_ js.Value, args []js.Value) any {
+	var in game.Input
+	if guess == nil || json.Unmarshal([]byte(args[0].String()), &in) != nil {
+		return 0
+	}
+	return guess.Record(in, args[1].Int())
+}
+
+// lsPredictDraw(part, seconds) returns your child as it should be drawn, or ""
+// before the server has been heard from.
+func predictDraw(_ js.Value, args []js.Value) any {
+	if guess == nil {
+		return ""
+	}
+	p, ok := guess.Draw(args[0].Float(), args[1].Float())
+	if !ok {
+		return ""
+	}
+	return toJSON(p)
+}
+
 func main() {
+	js.Global().Set("lsPredictStart", js.FuncOf(predictStart))
+	js.Global().Set("lsPredictCorrect", js.FuncOf(predictCorrect))
+	js.Global().Set("lsPredictInput", js.FuncOf(predictInput))
+	js.Global().Set("lsPredictDraw", js.FuncOf(predictDraw))
 	js.Global().Set("lsNew", js.FuncOf(newMatch))
 	js.Global().Set("lsLesson", js.FuncOf(newLesson))
 	js.Global().Set("lsSkip", js.FuncOf(skip))
