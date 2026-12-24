@@ -78,7 +78,7 @@ steps are in [docs/assets.md](docs/assets.md).
 - `server/game`: rules, physics, bots; tuning values in `config.go`
 - `client`: Godot project
 - `docs`: [rules](docs/rules.md), [architecture](docs/architecture.md),
-  [assets](docs/assets.md)
+  [assets](docs/assets.md), [visual plan](docs/visual-plan.md)
 
 ## Not built yet
 
