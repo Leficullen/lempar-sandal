@@ -9,6 +9,10 @@ const LocalSession := preload("res://scripts/net/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
+const IntroScreen := preload("res://scripts/intro_screen.gd")
+const TouchControls := preload("res://scripts/touch_controls.gd")
+const FORESHORTEN := 0.74  # how much the camera squashes distances up the screen
+const TOUCH_ZOOM := 0.72  # children are small on a phone: stand a little closer
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
 ## The field behind the menu, laid out like a match.
@@ -56,6 +60,12 @@ var _swung_at := -SWUNG_FOR  # when your arm last swung ahead of the server
 var pending := {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 var focus := Vector3.ZERO
 var zoom_level := 1.0  # mouse wheel; below 1 moves the camera toward your child
+var touch_mode := false  # thumbs on the screen instead of keys and a mouse
+var _coarse := false  # a phone or tablet
+var _touch_aim := 0.0  # where the next throw or pass goes, on a touch screen
+var _dragging := false  # LEMPAR is being dragged
+var _held_before := false
+var _in_intro := false
 
 
 func _ready() -> void:
@@ -67,20 +77,30 @@ func _ready() -> void:
 	hud.show_sound(not sounds.muted)
 	hud.sound_toggled.connect(_toggle_sound)
 	hud.clicked.connect(func(): sounds.play("click"))
-	hud.play_pressed.connect(start_match)
+	hud.play_pressed.connect(func(team_size: int):
+		_go_fullscreen()
+		start_match(team_size))
 	hud.rematch_pressed.connect(func():
+		_go_fullscreen()
 		if online:
 			online.send({"t": "start"})
 		else:
 			start_match(cfg.teamSize))
 	hud.menu_pressed.connect(_to_menu)
-	hud.lesson_pressed.connect(start_lesson)
-	hud.lesson.start_pressed.connect(start_lesson)
+	for lesson_button in [hud.lesson_pressed, hud.lesson.start_pressed]:
+		lesson_button.connect(func():
+			_go_fullscreen()
+			start_lesson())
 	hud.lesson.offer_declined.connect(func(): _remember("lempar.lesson", "later"))
 	hud.lesson.skip_pressed.connect(func(): session.skip_step())
 	hud.lesson.play_pressed.connect(func(): start_match(hud.team_size))
 	hud.lesson.menu_pressed.connect(_to_menu)
 	_connect_online_screens()
+	hud.controls.throw_released.connect(_touch_throw)
+	hud.controls.throw_cancelled.connect(func(): hud.flash("Geser tombol LEMPAR untuk membidik.", 1.6))
+	hud.controls.pass_pressed.connect(_touch_pass)
+	hud.controls.dodge_pressed.connect(func(): pending.dodge = true)
+	hud.intro.counted.connect(func(number: int): sounds.play("place", -3.0, 1.0 + (3 - number) * 0.12))
 	if OS.has_feature("web"):
 		js = JavaScriptBridge.get_interface("window")
 	else:
@@ -93,11 +113,54 @@ func _ready() -> void:
 			stage.frame(get_viewport().get_visible_rect().size, env)
 		if cheer.visible:
 			cheer.frame(get_viewport().get_visible_rect().size, env))
+	_fit_device()
 	hud.online_button.disabled = _server_url() == ""
 	_follow_invite()
 	# A first visitor is offered the lesson, unless a friend's link brought them.
 	if js and _wanted_code == "" and _recall("lempar.lesson") == "":
 		hud.lesson.offer()
+
+
+## Phones and tablets get thumb controls and a lighter picture. `?touch=1` in
+## the address tries the controls on a computer.
+func _fit_device() -> void:
+	if js == null:
+		_coarse = OS.has_feature("mobile")
+	else:
+		_coarse = bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches", true))
+	if _coarse:
+		var view := get_viewport()
+		view.msaa_3d = Viewport.MSAA_DISABLED
+		# A phone's screen has about three times the dots; drawing them all is slow.
+		view.scaling_3d_scale = clampf(1.6 / DisplayServer.screen_get_scale(), 0.5, 1.0)
+		RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	if _coarse or (js != null and str(js.location.search).contains("touch=1")):
+		_set_touch(true)
+
+
+func _set_touch(value: bool) -> void:
+	if value == touch_mode:
+		return
+	touch_mode = value
+	hud.set_touch(value)
+	if value and zoom_level == 1.0:
+		zoom_level = TOUCH_ZOOM
+
+
+## A phone's browser bars take a good part of the screen. Only a browser that
+## allows it, and only from a press, goes full screen and stays on its side.
+func _go_fullscreen() -> void:
+	if not _coarse or js == null:
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	JavaScriptBridge.eval("setTimeout(() => { screen.orientation?.lock?.('landscape').catch(() => {}) }, 600)", true)
+
+
+## A call or another app on top: a match of your own waits for you.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and touch_mode and playing and online == null \
+			and not hud.result.visible and not _in_intro:
+		hud.pause_panel.show()
 
 
 func _setup_input() -> void:
@@ -188,7 +251,7 @@ func start_match(team_size: int) -> void:
 		return
 	session = LocalSession.new(js)
 	var data: Dictionary = session.start(team_size)
-	_begin(data.config, data.you, data.state)
+	_begin(data.config, data.you, data.state, IntroScreen.LENGTH)
 
 
 func start_lesson() -> void:
@@ -201,8 +264,9 @@ func start_lesson() -> void:
 	_begin(data.config, data.you, data.state)
 
 
-## Shows a match that the current session has just started or rejoined.
-func _begin(config: Dictionary, player: int, first: Dictionary) -> void:
+## Shows a match that the current session has just started or rejoined, after
+## `intro` seconds of opening scene.
+func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) -> void:
 	cfg = config
 	you = player
 	state = first
@@ -214,13 +278,21 @@ func _begin(config: Dictionary, player: int, first: Dictionary) -> void:
 	focus = Vector3.ZERO
 	pending = {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 	hud.dodge_cooldown = cfg.dodgeCooldown
+	hud.build_reach = cfg.buildReach
+	_dragging = false
+	_held_before = false
 	hud.show_match()
 	hud.set_online(online != null)
 	hud.result_buttons(online != null, online != null and online.is_host())
 	shown_round = state.round
 	lesson_step = ""
 	hud.set_lesson(state.has("lesson"))
-	if not state.has("lesson"):
+	_in_intro = intro > 0.0 and not state.has("lesson")
+	if _in_intro:
+		var attacking: bool = state.attackTeam == state.players[you].team
+		hud.set_playing_view(false)
+		hud.intro.start("BABAK %d" % (state.round + 1), int(state.players[you].team), attacking, intro, online == null)
+	elif not state.has("lesson"):
 		_announce_round()
 
 
@@ -256,6 +328,7 @@ func _connect_online_screens() -> void:
 
 
 func _enter_room(request: Dictionary, nickname: String) -> void:
+	_go_fullscreen()
 	_close_room()
 	_nickname = nickname
 	_remember("lempar.name", nickname)
@@ -423,10 +496,20 @@ func _toggle_sound() -> void:
 	hud.show_sound(not sounds.muted)
 
 
+## The first finger on any screen brings the thumb controls; a real mouse on a
+## computer takes them away again.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_set_touch(true)
+	elif not _coarse and event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION \
+			and event.relative.length() > 2.0 and not (js and str(js.location.search).contains("touch=1")):
+		_set_touch(false)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("mute"):
 		_toggle_sound()
-	if not playing:
+	if not playing or _in_intro:
 		return
 	if event.is_action_pressed("pause"):
 		if hud.help_panel.visible:
@@ -434,6 +517,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			hud.pause_panel.visible = not hud.pause_panel.visible
 	if hud.pause_panel.visible or hud.result.visible or hud.lesson.done_shown:
+		return
+	# A finger also arrives as a mouse click; the thumb controls deal with it.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -453,6 +539,93 @@ func _unhandled_input(event: InputEvent) -> void:
 			_swing_now("pass")
 	elif event.is_action_pressed("dodge"):
 		pending.dodge = true
+
+
+## The world's direction for a drag across the screen.
+func _drag_angle(drag: Vector2) -> float:
+	return atan2(drag.y / FORESHORTEN, drag.x)
+
+
+## Where a new sandal holder looks before their thumb says otherwise: at the
+## stack, or in play at the nearest child still in.
+func _default_aim() -> float:
+	var me: Dictionary = state.players[you]
+	if state.phase == "throw":
+		return atan2(-me.z, -me.x)
+	var best: float = me.yaw
+	var near := INF
+	for p in state.players:
+		var far := Vector2(p.x - me.x, p.z - me.z)
+		if p.team != me.team and p.alive and far.length() < near:
+			near = far.length()
+			best = far.angle()
+	return best
+
+
+## What the thumbs are offered, and where they are aiming.
+func _update_touch() -> void:
+	var on := touch_mode and not (_in_intro or hud.pause_panel.visible or hud.help_panel.visible
+		or hud.result.visible or hud.lesson.done_shown)
+	hud.controls.enabled = on
+	var me: Dictionary = state.players[you]
+	var holding: bool = state.sandal.holder == you
+	if holding and not _held_before:
+		_touch_aim = _default_aim()
+	_held_before = holding
+	if on:
+		var chase: bool = state.phase == "chase"
+		var learning: Dictionary = state.get("lesson", {})  # it brings in one thing at a time
+		var may_dodge: bool = chase and me.alive and not holding and learning.get("step", "dodge") == "dodge"
+		hud.controls.offer(holding and me.alive, holding and chase, may_dodge,
+			hud.can_build(state, me), float(me.get("dodgeCool", 0.0)) / cfg.dodgeCooldown)
+	if hud.controls.aiming:
+		_dragging = true
+		var drag: Vector2 = hud.controls.aim_drag
+		if drag.length() > TouchControls.DEAD:
+			_touch_aim = _drag_angle(drag)
+			charge = TouchControls.power(drag)
+		else:
+			charge = -1.0
+		return
+	if _dragging:  # let go of, or taken away
+		_dragging = false
+		charge = -1.0
+	# The holder cannot walk, so the stick only turns them.
+	if holding and not pending.throw and not pending["pass"] and hud.controls.move != Vector2.ZERO:
+		_touch_aim = hud.controls.move.angle()
+
+
+func _touch_throw(drag: Vector2) -> void:
+	_dragging = false
+	charge = -1.0
+	if state.sandal.holder != you:
+		return
+	_touch_aim = _drag_angle(drag)
+	pending.throw = true
+	pending.power = TouchControls.power(drag)
+	_swing_now("throw")
+
+
+## OPER goes to the teammate the stick points toward, or else the nearest one.
+func _touch_pass() -> void:
+	var me: Dictionary = state.players[you]
+	var stick: Vector2 = hud.controls.move
+	var best := INF
+	var found := false
+	for p in state.players:
+		if p.id == you or p.team != me.team:
+			continue
+		var far := Vector2(p.x - me.x, p.z - me.z)
+		var score := far.length() if stick == Vector2.ZERO else absf(angle_difference(stick.angle(), far.angle()))
+		if score < best:
+			best = score
+			found = true
+			_touch_aim = far.angle()
+	if not found:
+		return
+	pending["pass"] = true
+	if _has_receiver():
+		_swing_now("pass")
 
 
 ## Online, your own arm swings as you let go, not a round trip later. Whether
@@ -480,6 +653,8 @@ func _has_receiver() -> bool:
 
 
 func _aim_angle() -> float:
+	if touch_mode:
+		return _touch_aim
 	var mouse := get_viewport().get_mouse_position()
 	var hit = Plane(Vector3.UP, 0.0).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if hit == null:
@@ -494,20 +669,35 @@ func _process(delta: float) -> void:
 	if (playing and hud.result.visible) != cheer.visible:
 		_show_cheer(not cheer.visible)
 	if not playing:
+		hud.controls.enabled = false
 		return
+	if _in_intro:
+		hud.intro.advance()
+		if not hud.intro.running:  # played out, or tapped away
+			_in_intro = false
+			hud.set_playing_view(true)
+			hud.flash("MULAI!", 1.4)
+			sounds.play("throw", 0.0, 1.2)
+	_update_touch()
 	if charge >= 0.0:
-		charge = minf(1.0, charge + delta)
+		if not _dragging:
+			charge = minf(1.0, charge + delta)
 		if state.sandal.holder != you:
 			charge = -1.0
 	var events := []
 	var sandal_was: String = state.sandal.state
-	var paused: bool = online == null and hud.pause_panel.visible  # only solo play can pause
+	var held_back: bool = _in_intro or hud.pause_panel.visible
+	var paused: bool = online == null and held_back  # only solo play can pause
 	var move := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if hud.controls.move != Vector2.ZERO:
+		move = hud.controls.move
+	if touch_mode and pending.dodge and move == Vector2.ZERO:  # dodge the way you face
+		move = Vector2.from_angle(state.players[you].yaw)
 	var out: Dictionary = session.advance({
 		"mx": move.x, "mz": move.y, "aim": _aim_angle(), "power": pending.power,
 		"throw": pending.throw, "pass": pending["pass"], "dodge": pending.dodge,
-		"interact": Input.is_action_pressed("interact"),
-	}, delta, hud.pause_panel.visible)
+		"interact": Input.is_action_pressed("interact") or hud.controls.building,
+	}, delta, held_back)
 	if out.has("sent"):
 		pending.throw = false
 		pending["pass"] = false
@@ -593,7 +783,7 @@ func _draw(delta: float) -> void:
 		_goal.scale = Vector3.ONE * (1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.006))
 
 	var s: Dictionary = state.sandal
-	aim.visible = s.holder == you and state.players[you].alive and not _swung()
+	aim.visible = s.holder == you and state.players[you].alive and not _swung() and not _in_intro
 	if aim.visible:
 		var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, maxf(charge, 0.0))
 		aim.update(me.position, _aim_angle(), speed)
@@ -604,12 +794,23 @@ func _draw(delta: float) -> void:
 	focus = focus.lerp(want, 1.0 - exp(-3.0 * delta))
 	if not cheer.visible:  # the result has its own view
 		_aim_camera(focus, cfg.fieldHalfW)
+		if _in_intro:
+			_circle_camera()
 	# A short jolt when something is hit.
 	var jolt := sandals.shake * sandals.shake * 0.22
 	var now := Time.get_ticks_msec()
 	camera.position += Vector3(sin(now * 0.087), cos(now * 0.111), 0) * jolt
 	hud.place_marker(camera.unproject_position(me.position + Vector3(0, 1.85, 0)))
 	_name_friends()
+
+
+## The opening scene: low around the stack, then back up to the playing view.
+func _circle_camera() -> void:
+	var blend := hud.intro.camera_blend()
+	var around := PI * 0.75 - hud.intro.elapsed() * 0.32
+	var near := Vector3(cos(around) * 7.0, 3.2, sin(around) * 7.0)
+	camera.position = near.lerp(camera.position, blend)
+	camera.look_at(Vector3(0, 0.7, 0).lerp(focus, blend))
 
 
 ## Nicknames over your teammates who are people.

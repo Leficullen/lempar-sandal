@@ -29,6 +29,28 @@ const STEPS := {
 	"hit": ["Kenai lawan", "Lempar sandal ke anak biru yang berlari. Bidik sedikit di depannya.",
 		[["mouse_move", "bidik di depan"], ["mouse_left", "tahan, lepas"]]],
 }
+## The same steps with thumbs.
+const TOUCH_STEPS := {
+	"walk": ["Jalan", "Geser jempol kirimu untuk berjalan ke lingkaran hijau.",
+		[["stick", "geser"]]],
+	"throw": ["Lempar", "Robohkan tumpukan sandal. Tahan tombol LEMPAR, geser ke arahnya sampai garis bidik mencapai tumpukan, lalu lepas.",
+		[["LEMPAR", "geser, lepas"]]],
+	"build": ["Susun lagi", "Berdiri di lingkaran dan tahan tombol SUSUN sampai ketiga sandal tersusun.",
+		[["stick", "masuk lingkaran"], ["SUSUN", "tahan"]]],
+	"dodge": ["Menghindar", "Anak biru akan melemparmu. Saat sandalnya datang, tekan HINDAR sambil berjalan.",
+		[["stick", "sambil jalan"], ["HINDAR", "tekan"]]],
+	"pickup": ["Sekarang kamu PENJAGA", "Dekati sandal lempar. Kamu langsung mengambilnya.",
+		[["stick", "dekati sandal"]]],
+	"pass": ["Oper", "Yang memegang sandal tidak bisa jalan. Arahkan jempol kiri ke temanmu, lalu tekan OPER.",
+		[["stick", "arahkan"], ["OPER", "tekan"]]],
+	"hit": ["Kenai lawan", "Lempar sandal ke anak biru yang berlari. Geser tombol LEMPAR sedikit ke depannya.",
+		[["LEMPAR", "geser, lepas"]]],
+}
+const TOUCH_TIPS := {
+	"useDodge": "Hampir! Tekan HINDAR sambil berjalan saat sandal datang.",
+	"usePass": "Sandalnya jatuh. Oper dengan tombol OPER.",
+	"aimFriend": "Arahkan jempol kirimu ke temanmu dulu.",
+}
 const TIPS := {
 	"missed": "Meleset. Coba lagi, tidak ada batasnya.",
 	"hit": "Kena! Tidak apa-apa, coba lagi.",
@@ -37,6 +59,10 @@ const TIPS := {
 	"aimFriend": "Arahkan mouse ke temanmu dulu.",
 }
 
+var touch := false:
+	set(value):
+		touch = value
+		_step = ""  # written again with the other controls
 var done_shown: bool:
 	get:
 		return _done.visible
@@ -84,6 +110,8 @@ func update(lesson: Dictionary) -> void:
 		return
 	_title.text = "Latihan %d dari %d: %s" % [int(lesson.index) + 1, int(lesson.total), STEPS[step][0]]
 	var tip: String = "Bagus!" if lesson.solved else TIPS.get(lesson.tip, "")
+	if touch and not lesson.solved:
+		tip = TOUCH_TIPS.get(lesson.tip, tip)
 	if _tip.text != tip:
 		_tip.text = tip
 		_tip.add_theme_color_override("font_color", Ui.GREEN if lesson.solved else Ui.RED)
@@ -92,11 +120,12 @@ func update(lesson: Dictionary) -> void:
 
 
 func _fill(step: String) -> void:
-	_text.text = STEPS[step][1]
+	var words: Array = (TOUCH_STEPS if touch else STEPS)[step]
+	_text.text = words[1]
 	for child in _keys.get_children():
 		_keys.remove_child(child)
 		child.queue_free()
-	for key in STEPS[step][2]:
+	for key in words[2]:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 2)
 		_keys.add_child(column)
@@ -128,7 +157,7 @@ func _build_card() -> void:
 	_title = Ui.label(head, "", 22, Ui.RED)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var skip := Ui.button(head, "Lewati", Ui.PAPER_DARK, Ui.INK, 15, Vector2(92, 30))
+	var skip := Ui.button(head, "Lewati", Ui.PAPER_DARK, Ui.INK, 18, Vector2(120, 44))
 	skip.pressed.connect(func(): skip_pressed.emit())
 	# The keys beside the words, so that the card stays low over the field.
 	var body := HBoxContainer.new()
@@ -195,6 +224,18 @@ class KeyArt extends Control:
 				_key(Rect2(middle.x - 62, 12, 124, 32), kind)
 			"E", "Q":
 				_key(Rect2(middle.x - 21, 7, 42, 42), kind)
+			"stick":
+				draw_circle(middle, 27, Ui.PAPER_DARK, true, -1.0, true)
+				draw_circle(middle, 27, Ui.INK, false, 3.0, true)
+				draw_circle(middle + Vector2(8, -6), 13, Ui.YELLOW, true, -1.0, true)
+				draw_circle(middle + Vector2(8, -6), 13, Ui.INK, false, 3.0, true)
+			"LEMPAR", "HINDAR", "SUSUN", "OPER":
+				var fill: Color = {"LEMPAR": Color("d99a2b"), "HINDAR": Color("2f66b5"),
+					"SUSUN": Color("c4412f"), "OPER": Color("3d9a52")}[kind]
+				draw_circle(middle, 29, fill, true, -1.0, true)
+				draw_circle(middle, 29, Ui.INK, false, 3.0, true)
+				draw_string_outline(_font, Vector2(middle.x - 29, middle.y + 5), kind, HORIZONTAL_ALIGNMENT_CENTER, 58, 13, 5, Ui.INK)
+				draw_string(_font, Vector2(middle.x - 29, middle.y + 5), kind, HORIZONTAL_ALIGNMENT_CENTER, 58, 13, Color.WHITE)
 			_:
 				_mouse(middle)
 

@@ -8,8 +8,8 @@ Deployed; not yet playtested with people.**
 
 - Godot 4.8 (`brew install --cask godot`) with its web export templates
 - Go 1.24 or newer
-- A desktop browser with WebGL 2; Chrome, Edge or Firefox are recommended
-- Keyboard and mouse
+- A browser with WebGL 2; on a computer Chrome, Edge or Firefox are recommended
+- Keyboard and mouse, or a touch screen held sideways
 
 ## Build and run
 
@@ -56,10 +56,27 @@ words in `client/scripts/lesson_screens.gd`.
 | Right click / Q | Pass to a teammate |
 | Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
 | Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
-| Esc | Pause (in a room: menu; the match goes on) |
+| Esc, or the button at the top right | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |
 | M | Sound on or off (remembered) |
 | F3 | Show frame rate and draw calls |
+
+A new match opens with a short scene naming the teams and your role. A tap,
+Space or Enter skips it when playing solo; a room waits for it together.
+
+### On a phone
+
+Hold it sideways. Buttons appear only when they can be used.
+
+| Touch | Action |
+|---|---|
+| Left thumb | Move; while holding the sandal it also sets the direction |
+| LEMPAR: hold, drag, release | Aim and throw; the further the drag, the harder |
+| OPER | Pass to a teammate |
+| SUSUN (hold) | Rebuild the stack |
+| HINDAR | Dodge |
+
+Adding `?touch=1` to the address shows these on a computer.
 
 In a room, the badge at the top right shows ping, how much it wavers (±) and the
 frame rate, and says whether the network, the device or the server is the trouble.
@@ -79,7 +96,7 @@ running server with players; see [capacity](docs/deployment.md#capacity).
 1. Start a 3v3 solo match. Aim at the stack and click: it should fall.
 2. Walk into the circle and hold E until the progress bar places a sandal.
 3. In round 2, hold E on the loose sandal, then click toward an attacker.
-4. Press Esc to pause; open the help panel and return to the menu.
+4. Press Esc or the pause button; open the help panel and return to the menu.
 
 ## Verification so far
 
@@ -113,7 +130,11 @@ running server with players; see [capacity](docs/deployment.md#capacity).
   speed.
 - The Docker image, built for `linux/amd64` and run under emulation on the same
   Mac: healthy, and solo play and an online room worked in a browser.
-- **Not checked:** game feel, how the sounds sound (they were only confirmed to
+- Intro, rebuild prompt, pause button and touch controls, in the same browser:
+  solo and a room on one computer, with touch events made by script (including
+  two fingers at once), a phone-sized screen upright and sideways, the lesson's
+  first step and the help pages.
+- **Not checked:** a real phone or a phone simulator, game feel, how the sounds sound (they were only confirmed to
   play), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
 
@@ -141,6 +162,5 @@ steps are in [docs/assets.md](docs/assets.md).
 ## Not built yet
 
 - On the deployed server: capacity, and a match between two real devices
-- Difficulty settings, volume control, gamepad and touch controls (the lesson's
-  key pictures will need touch versions)
+- Difficulty settings, volume control and gamepad controls
 - Faces do not change expression

@@ -19,6 +19,14 @@ const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 var _entry: Signs.Screen
 var _lobby: Signs.Screen
 var _lost: Control
+## On a phone the fields are filled in with the browser's own box: the game has
+## no keyboard of its own there.
+var touch := false:
+	set(value):
+		touch = value
+		for one in [_name, _code]:
+			if one:
+				one.editable = not value
 var _name: LineEdit
 var _code: LineEdit
 var _code_shown := ""
@@ -153,7 +161,23 @@ func _field(page: Control, placeholder: String, length: int, rect: Rect2) -> Lin
 	out.add_theme_stylebox_override("normal", Ui.box(Signs.CREAM, 10, 4, 5))
 	out.position = rect.position
 	out.size = rect.size
+	out.add_theme_stylebox_override("read_only", Ui.box(Signs.CREAM, 10, 4, 5))
+	out.add_theme_color_override("font_uneditable_color", Ui.INK)
+	out.gui_input.connect(func(event: InputEvent):
+		if touch and event is InputEventMouseButton and not event.pressed:
+			_ask(out, placeholder))
 	return out
+
+
+func _ask(field: LineEdit, placeholder: String) -> void:
+	var window = JavaScriptBridge.get_interface("window")
+	if window == null:
+		return
+	var value = window.prompt("Kode ruang (5 huruf)" if field == _code else "Nama panggilanmu", field.text)
+	if value != null:
+		field.text = str(value).strip_edges().left(field.max_length)
+		if field == _code:
+			field.text = field.text.to_upper()
 
 
 func _build_entry() -> void:

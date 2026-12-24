@@ -19,6 +19,11 @@ const MenuScreen := preload("res://scripts/menu_screen.gd")
 const PauseScreen := preload("res://scripts/pause_screen.gd")
 const HelpScreen := preload("res://scripts/help_screen.gd")
 const ResultScreen := preload("res://scripts/result_screen.gd")
+const IntroScreen := preload("res://scripts/intro_screen.gd")
+const BuildMeter := preload("res://scripts/build_meter.gd")
+const BuildPrompt := preload("res://scripts/build_prompt.gd")
+const TouchControls := preload("res://scripts/touch_controls.gd")
+const Signs := preload("res://scripts/art/signs.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -42,8 +47,11 @@ var match_ui: Control
 var result: ResultScreen
 var pause_panel: PauseScreen
 var play_button: Button
-var build_bar: ProgressBar
 var charge_bar: ProgressBar
+var intro := IntroScreen.new()
+var controls := TouchControls.new()  # thumbs, on a touch screen
+var touch := false
+var build_reach := 1.4  # from the match config
 var team_size := 3
 var online := OnlineScreens.new()
 var online_button: Button
@@ -72,6 +80,13 @@ var _dodge_ready := true
 var _shouts: Control
 var _tags: Control
 var _net: NetBadge
+var _meter := BuildMeter.new()
+var _prompt := BuildPrompt.new()
+var _meter_time := 0.0  # keeps the meter up a moment after a sandal is placed
+var _placed := 0
+var _pause_button: Button
+var _pause_icon: PauseIcon
+var _rotate: Control
 
 
 func _ready() -> void:
@@ -79,10 +94,12 @@ func _ready() -> void:
 	_build_menu()
 	_build_result()
 	add_child(lesson)  # under the pause menu, over everything before it
+	add_child(intro)
 	_build_pause()
 	add_child(online)
 	online.entry_toggled.connect(_update_menu)
 	_build_help()
+	_build_rotate()
 	for button in find_children("*", "Button", true, false):
 		button.pressed.connect(func(): clicked.emit())
 	show_menu()
@@ -95,6 +112,8 @@ func show_menu() -> void:
 ## In a room there is no pausing, and leaving means leaving the room.
 func set_online(value: bool) -> void:
 	pause_panel.set_online(value)
+	_pause_icon.online = value
+	_pause_icon.queue_redraw()
 	if not value:
 		_net.hide()
 		set_tags([])
@@ -125,8 +144,29 @@ func set_tags(tags: Array) -> void:
 			label.position = tags[i][0] - Vector2(80, 22)
 
 
+## A touch screen: thumb controls, bigger words and no key names.
+func set_touch(value: bool) -> void:
+	touch = value
+	_prompt.touch = value
+	lesson.touch = value
+	help_panel.touch = value
+	online.touch = value
+	_hint_text.add_theme_font_size_override("font_size", 23 if value else 17)
+	_hint.size = Vector2.ZERO
+	if not value:
+		controls.enabled = false
+	_place_rotate()
+
+
+## Out of the way while the opening scene plays.
+func set_playing_view(shown: bool) -> void:
+	match_ui.visible = shown and _current == match_ui
+
+
 func show_match() -> void:
 	_banner_time = 0.0
+	_meter_time = 0.0
+	_placed = 0
 	_show_only(match_ui)
 
 
@@ -137,6 +177,7 @@ func result_buttons(in_room: bool, host: bool) -> void:
 
 func show_result(state: Dictionary) -> void:
 	match_ui.hide()  # the board takes the whole screen
+	intro.stop()
 	result.announce(int(state.winner), state.score)
 
 
@@ -174,6 +215,8 @@ func shout(value: String, kind: String, at: Vector2) -> void:
 func place_marker(at: Vector2) -> void:
 	var view := get_viewport().get_visible_rect().size
 	_marker.position = at.clamp(Vector2(60, 70), view - Vector2(60, 60))
+	_prompt.position = at.clamp(Vector2(140, 130), view - Vector2(140, 60))
+	_marker.visible = not _prompt.visible
 
 
 func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
@@ -213,23 +256,24 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 				alive += 1
 	_side_count.text = "%d / %d" % [alive, total]
 
-	build_bar.visible = state.phase == "chase" and state.progress > 0.0
-	build_bar.value = state.progress
+	_update_build(state, you, delta)
 	var holding: bool = state.sandal.holder == you.id
 	_update_dodge(state.phase == "chase" and you.alive, holding, float(you.get("dodgeCool", 0.0)))
 	var hint := ""
 	if state.phase == "throw":
 		if holding:
-			hint = "Giliranmu! Bidik tumpukan, tahan klik kiri lalu lepas."
+			hint = "Giliranmu! Geser tombol LEMPAR ke arah tumpukan." if touch \
+				else "Giliranmu! Bidik tumpukan, tahan klik kiri lalu lepas."
 		else:
 			hint = "Menunggu lemparan..."
 	elif state.phase == "chase":
 		if not you.alive:
 			hint = "Kamu kena! Menonton dulu sampai babak selesai."
 		elif attacking:
-			hint = "Susun sandal: berdiri di lingkaran, tahan E. Awas lemparan!"
+			hint = "Susun sandal: berdiri di lingkaran, tahan %s. Awas lemparan!" % ("SUSUN" if touch else "E")
 		elif holding:
-			hint = "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
+			hint = "Geser LEMPAR ke arah lawan, atau tekan OPER." if touch \
+				else "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
 		else:
 			hint = "Dekati sandal lempar untuk mengambilnya."
 	if _hint_text.text != hint:
@@ -245,7 +289,8 @@ func set_lesson(value: bool) -> void:
 			_stack_title.get_parent(), _side_title.get_parent(), _hint]:
 		part.visible = not value
 	_dodge_card.visible = false
-	build_bar.visible = false
+	_meter.hide()
+	_prompt.hide()
 
 
 ## The lesson's counterpart of update_match.
@@ -259,9 +304,33 @@ func update_lesson(state: Dictionary, you: Dictionary, delta: float) -> void:
 	for i in 3:
 		var built: bool = state.standing or i < state.placed
 		_set_icon(_stack_icons[i], Ui.PAPER if built else Ui.PAPER_DARK, STACK_COLORS[i] if built else FADED)
-	build_bar.visible = state.progress > 0.0
-	build_bar.value = state.progress
+	_update_build(state, you, delta)
 	_update_dodge(step == "dodge" and you.alive, false, float(you.get("dodgeCool", 0.0)))
+
+
+## Whether `you` could be putting a sandal back right now, standing still.
+func can_build(state: Dictionary, you: Dictionary) -> bool:
+	return state.phase == "chase" and you.alive and you.team == state.attackTeam and not state.standing \
+		and state.placed < 3 and Vector2(you.x, you.z).length() <= build_reach
+
+
+## The meter shows whenever rebuilding is on someone's mind, and the prompt
+## when it is yours to do.
+func _update_build(state: Dictionary, you: Dictionary, delta: float) -> void:
+	var near := can_build(state, you)
+	var placed := int(state.placed)
+	if placed > _placed:
+		_meter_time = 2.0
+	_placed = placed
+	_meter_time = maxf(_meter_time - delta, 0.0)
+	var working: bool = state.phase == "chase" and state.progress > 0.0
+	_meter.visible = working or near or (_meter_time > 0.0 and state.phase in ["chase", "roundEnd"])
+	_meter.update(placed, state.progress if working else 0.0)
+	_prompt.visible = near
+	if near:
+		var other: bool = state.players.any(func(p: Dictionary) -> bool:
+			return p.id != you.id and p.get("building", false))
+		_prompt.update(0.0 if other else state.progress, placed, other, delta)
 
 
 ## Seconds the dodge needs to recharge, from the match config.
@@ -269,7 +338,7 @@ var dodge_cooldown := 2.5
 
 
 func _update_dodge(shown: bool, holding: bool, cool: float) -> void:
-	_dodge_card.visible = shown
+	_dodge_card.visible = shown and not touch  # the HINDAR button shows it
 	if not shown:
 		_dodge_ready = true
 		return
@@ -305,6 +374,7 @@ func _show_only(which: Control) -> void:
 		c.visible = c == which
 	online.close()
 	lesson.close()
+	intro.stop()
 	if which != match_ui:
 		for burst in _shouts.get_children():
 			burst.queue_free()
@@ -424,8 +494,9 @@ func _build_match() -> void:
 	var hint := _strip(1.0, -52, 17)
 	_hint = hint[0]
 	_hint_text = hint[1]
-	build_bar = _bar(-112, Color("7ed957"))
 	charge_bar = _bar(-84, Ui.YELLOW)
+	match_ui.add_child(_meter)
+	_pin(_meter, Vector2(0.5, 1.0), Rect2(-235, -182, 470, 88))
 
 	_marker = Control.new()
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -433,12 +504,50 @@ func _build_match() -> void:
 	Ui.you_marker(_marker, Vector2.ZERO)
 	for part in _marker.get_children():
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	match_ui.add_child(_prompt)
 	_tags = Ui.full(match_ui)
 	_shouts = Ui.full(match_ui)
 	_net = NetBadge.new()
 	match_ui.add_child(_net)
 	_pin(_net, Vector2(1, 0), Rect2(-204, 132, 186, 34))  # under the right card
 	_net.hide()
+	match_ui.add_child(controls)
+	_build_pause_button()
+
+
+## Esc does the same, but nobody would guess it.
+func _build_pause_button() -> void:
+	_pause_button = Signs.Press.new(Rect2(0, 0, 66, 66))
+	match_ui.add_child(_pause_button)
+	_pin(_pause_button, Vector2(1, 0), Rect2(-284, 22, 66, 66))
+	_pause_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	Signs.lid(_pause_button, 31.0).size = Vector2(66, 66)
+	_pause_icon = PauseIcon.new()
+	_pause_icon.size = Vector2(66, 66)
+	_pause_button.add_child(_pause_icon)
+	_pause_button.pressed.connect(func(): pause_panel.show())
+
+
+## A touch screen held upright is too narrow for the field.
+func _build_rotate() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	_rotate = Ui.full(layer, 0.96)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 40)
+	_rotate.add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Ui.label(column, "Putar HP-mu", 110, Ui.PAPER)
+	Ui.label(column, "Lempar Sandal dimainkan mendatar.", 52, Ui.PAPER)
+	get_viewport().size_changed.connect(_place_rotate)
+	_place_rotate()
+
+
+func _place_rotate() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_rotate.visible = touch and view.y > view.x
 
 
 func _build_menu() -> void:
@@ -475,3 +584,20 @@ func _build_help() -> void:
 	add_child(help_panel)
 	help_panel.hide()
 	help_panel.visibility_changed.connect(_update_menu)
+
+
+## Two bars in a match of your own; three lines in a room, which cannot pause.
+class PauseIcon extends Control:
+	var online := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		if online:
+			for y in [-10.0, 0.0, 10.0]:
+				draw_line(c + Vector2(-13, y), c + Vector2(13, y), Ui.INK, 5.0, true)
+		else:
+			for x in [-8.0, 8.0]:
+				draw_line(c + Vector2(x, -13), c + Vector2(x, 13), Ui.INK, 8.0, true)

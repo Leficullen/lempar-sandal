@@ -7,6 +7,7 @@ const GROUND := Color("c98f5c")
 const CHALK := Color("fff6e2")
 
 var page := 0
+var touch := false  # thumbs instead of keys and a mouse
 
 
 func _draw() -> void:
@@ -18,7 +19,10 @@ func _draw() -> void:
 		2:
 			_defend()
 		3:
-			_controls()
+			if touch:
+				_thumbs()
+			else:
+				_controls()
 
 
 # Parts.
@@ -163,7 +167,7 @@ func _attack() -> void:
 	draw_line(Vector2(102, 70), Vector2(102, size.y - 56), CHALK, 5.0)
 	_stack(Vector2(200, 250), 3)
 	_arc(Vector2(90, 220), Vector2(196, 208), 105, Ui.PAPER)
-	_key(Rect2(x - 100, size.y - 46, 200, 32), "tahan klik kiri, lepas")
+	_key(Rect2(x - 100, size.y - 46, 200, 32), "geser LEMPAR, lepas" if touch else "tahan klik kiri, lepas")
 	x += w + 12
 	_stack(Vector2(x, 215), 0)
 	_burst(Vector2(x, 112), "BRAK!", 34)
@@ -174,7 +178,7 @@ func _attack() -> void:
 	draw_style_box(Ui.box(Ui.INK, 7, 0, 0), Rect2(x - 40, 104, 120, 16))
 	draw_style_box(Ui.box(Ui.GREEN, 7, 0, 0), Rect2(x - 37, 107, 76, 10))
 	_words(Vector2(x + 20, 90), "diam di lingkaran", 16)
-	_key(Rect2(x - 70, size.y - 46, 140, 32), "tahan  E")
+	_key(Rect2(x - 70, size.y - 46, 140, 32), "tahan SUSUN" if touch else "tahan  E")
 
 
 func _defend() -> void:
@@ -190,14 +194,39 @@ func _defend() -> void:
 	_child(Vector2(x + 78, 190), Ui.BLUE)
 	_arc(Vector2(x - 52, 190), Vector2(x + 52, 140), 55, Ui.PAPER)
 	_sandal(Vector2(x - 6, 128), 34, Ui.YELLOW, 1.0)
-	_key(Rect2(x - 100, size.y - 46, 200, 32), "klik kanan atau Q")
+	_key(Rect2(x - 100, size.y - 46, 200, 32), "tombol OPER" if touch else "klik kanan atau Q")
 	x += w + 12
 	_child(Vector2(x - 82, 260), Ui.BLUE)
 	_child(Vector2(x + 72, 236), Ui.RED, 1.0, true)
 	_arc(Vector2(x - 54, 205), Vector2(x + 44, 190), 60, Ui.PAPER)
 	_burst(Vector2(x + 60, 112), "PLAK!", 28)
 	_words(Vector2(x + 66, 262), "keluar", 17, Ui.RED)
-	_key(Rect2(x - 100, size.y - 46, 200, 32), "tahan klik kiri, lepas")
+	_key(Rect2(x - 100, size.y - 46, 200, 32), "geser LEMPAR, lepas" if touch else "tahan klik kiri, lepas")
+
+
+func _round(at: Vector2, radius: float, fill: Color, value: String) -> void:
+	draw_circle(at, radius, fill, true, -1.0, true)
+	draw_circle(at, radius, Ui.INK, false, 4.0, true)
+	_words(at + Vector2(0, 6), value, 17, Color.WHITE, Ui.INK, radius * 2.4)
+
+
+func _thumbs() -> void:
+	draw_style_box(Ui.box(Ui.PAPER_DARK, 16, 3, 0), Rect2(Vector2.ZERO, size))
+	var stick := Vector2(160, 140)
+	draw_circle(stick, 82, Color.WHITE, true, -1.0, true)
+	draw_circle(stick, 82, Ui.INK, false, 4.0, true)
+	draw_circle(stick + Vector2(26, -22), 36, Ui.YELLOW, true, -1.0, true)
+	draw_circle(stick + Vector2(26, -22), 36, Ui.INK, false, 4.0, true)
+	_words(Vector2(160, 262), "Jempol kiri: jalan", 18)
+	_words(Vector2(160, 290), "(saat memegang sandal: arah)", 15)
+	_round(Vector2(440, 90), 52, Color("d99a2b"), "LEMPAR")
+	_words(Vector2(440, 170), "tahan, geser, lepas", 16)
+	_round(Vector2(640, 90), 52, Color("2f66b5"), "HINDAR")
+	_words(Vector2(640, 170), "sambil berjalan", 16)
+	_round(Vector2(440, 236), 44, Color("3d9a52"), "OPER")
+	_words(Vector2(440, 308), "ke teman", 16)
+	_round(Vector2(640, 236), 44, Color("c4412f"), "SUSUN")
+	_words(Vector2(640, 308), "tahan di lingkaran", 16)
 
 
 func _controls() -> void:
