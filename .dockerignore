@@ -1,0 +1,8 @@
+.git
+.claude
+build
+assets-src
+client/.godot
+**/.DS_Store
+**/*.log
+**/.env
