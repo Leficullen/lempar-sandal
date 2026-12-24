@@ -45,6 +45,22 @@ func grid(points: Array, normals: Array, colors: Array, closed := true, sway: Ar
 ## A box with rounded edges.
 func box(center: Vector3, size: Vector3, color: Color, radius := 0.03, basis := Basis.IDENTITY) -> void:
 	var h := size / 2.0
+	if radius <= 0.0:  # sharp corners: a sixth of the triangles
+		for axis in 3:
+			var u := (axis + 1) % 3
+			var v := (axis + 2) % 3
+			for side in [-1.0, 1.0]:
+				var corners := []
+				for pair in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+					var p := Vector3.ZERO
+					p[axis] = side * h[axis]
+					p[u] = pair.x * h[u]
+					p[v] = pair.y * h[v]
+					corners.append(center + basis * p)
+				var normal := Vector3.ZERO
+				normal[axis] = side
+				quad(corners[0], corners[1], corners[2], corners[3], basis * normal, color)
+		return
 	var r := minf(radius, minf(h.x, minf(h.y, h.z)) * 0.98)
 	var inner := h - Vector3.ONE * r
 	for axis in 3:

@@ -202,7 +202,7 @@ static func _window(s: MeshKit, at: Vector3, shutter: Color) -> void:
 		var p := at + Vector3(side * 0.66, 0, 0.09)
 		s.box(p, Vector3(0.34, 0.8, 0.05), shutter, 0.015)
 		for i in 5:
-			s.box(p + Vector3(0, -0.28 + i * 0.14, 0.03), Vector3(0.26, 0.05, 0.02), shutter.darkened(0.25), 0.008)
+			s.box(p + Vector3(0, -0.28 + i * 0.14, 0.03), Vector3(0.26, 0.05, 0.02), shutter.darkened(0.25), 0.0)
 	s.box(at + Vector3(0, -0.47, 0.07), Vector3(1.08, 0.08, 0.16), WOOD, 0.02)
 
 
@@ -239,7 +239,7 @@ static func house(s: MeshKit, l: MeshKit, variant: int) -> void:
 			s.box(at, Vector3(w + 0.5, 0.09, slope.length() / 7.0 + 0.05), tile.darkened(0.1 if i % 2 else 0.0), 0.035, tilt)
 			var x := -w / 2.0 - 0.1
 			while face > 0.0 and x <= w / 2.0 + 0.1:  # tile ridges, on the side the camera sees
-				s.box(at + tilt * Vector3(x, 0.05, 0), Vector3(0.09, 0.05, slope.length() / 7.0), tile.lightened(0.08), 0.022, tilt)
+				s.box(at + tilt * Vector3(x, 0.05, 0), Vector3(0.09, 0.05, slope.length() / 7.0), tile.lightened(0.08), 0.0, tilt)
 				x += 0.34
 	s.rod(Vector3(-w / 2.0 - 0.28, ridge + 0.05, 0), Vector3(w / 2.0 + 0.28, ridge + 0.05, 0), 0.085, tile.darkened(0.25))
 	# Door with two panels.
@@ -290,7 +290,7 @@ static func warung(s: MeshKit, l: MeshKit) -> void:
 		for i in 5:
 			var pack: Color = [Color("d5352c"), Color("2f6fd1"), Color("e8b23a"), Color("3f9a5a")][(i + row) % 4]
 			for j in 3:
-				l.box(Vector3(x - 0.24 + i * 0.12, 1.89 - j * 0.14, 0.62), Vector3(0.09, 0.12, 0.025), pack.lightened(0.06 * j), 0.01)
+				l.box(Vector3(x - 0.24 + i * 0.12, 1.89 - j * 0.14, 0.62), Vector3(0.09, 0.12, 0.025), pack.lightened(0.06 * j), 0.0)
 	# Corrugated tin roof, sloping down to the front.
 	var points := []
 	var normals := []

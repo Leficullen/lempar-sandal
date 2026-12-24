@@ -1,10 +1,13 @@
 class_name Field
 extends Node3D
-## Placeholder neighbourhood play area, sized from the simulation config.
+## The kampung play area, laid out from the simulation config. Every prop is
+## built in code. Each group of props is one mesh, so that what the camera cannot
+## see is not drawn.
 
 const GROUND := preload("res://shaders/ground.gdshader")
 const MeshKit := preload("res://scripts/art/meshkit.gd")
 const Props := preload("res://scripts/art/props.gd")
+const HOUSE_SPACING := 5.4
 
 var _built := ""  # what the field was last built from
 
@@ -19,17 +22,15 @@ func build(cfg: Dictionary) -> void:
 		child.queue_free()
 	var w: float = cfg.fieldHalfW
 	var h: float = cfg.fieldHalfH
-	_ground(w, h, cfg.lineX, cfg.buildReach)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for o in cfg.obstacles:
+	_ground(w, h, cfg.lineX, cfg.buildReach)
+	_street(w, h)
+	_sides(w, h)
+	for o in cfg.obstacles:  # must match the simulation's positions and sizes
 		_obstacle(o)
-	_houses(w, h)
 	_plants(w, h, rng)
 	_grove(w, h, rng)
-	_fence(w, h)
-	_flag(Vector3(w + 1.6, 0, -h + 1))
-	_bunting(w, h)
 
 
 ## The whole ground, chalk lines included, is one quad drawn by a shader.
@@ -49,71 +50,81 @@ func _ground(w: float, h: float, line_x: float, ring: float) -> void:
 	add_child(plane)
 
 
-func _obstacle(o: Dictionary) -> void:
-	var p := Vector3(o.x, 0, o.z)
-	var r: float = o.r
-	match o.kind:
-		"pohon":
-			var tree_solid := MeshKit.new()
-			var tree_leaves := MeshKit.new()
-			tree_solid.xform = Transform3D(Basis.IDENTITY, p)
-			tree_leaves.xform = tree_solid.xform
-			Props.mango_tree(tree_solid, tree_leaves)
-			tree_solid.node(self)
-			tree_leaves.node(self, 0.0)
-		"bangku":
-			Shapes.box(self, Vector3(r * 2, 0.14, r * 1.2), p + Vector3(0, 0.45, 0), Color("9b6b3f"))
-			for x in [-0.8, 0.8]:
-				Shapes.box(self, Vector3(0.12, 0.45, r), p + Vector3(x * r, 0.22, 0), Color("7a5130"))
-		_:
-			Shapes.cylinder(self, r, r, 1.0, p + Vector3(0, 0.5, 0), Color("3b7f8c"))
-			Shapes.ring(self, r + 0.03, 0.06, p + Vector3(0, 0.7, 0), Color("e2b23c"))
+## Builds one group of props. `make` gets a kit for solid parts and one for
+## leaves and cloth, both already placed.
+func _place(make: Callable, at: Vector3, turn := 0.0, size := 1.0, shadows := true) -> void:
+	var solid := MeshKit.new()
+	var soft := MeshKit.new()
+	solid.xform = Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), at)
+	soft.xform = solid.xform
+	make.call(solid, soft)
+	for node in [solid.node(self), soft.node(self, 0.0)]:
+		if not shadows:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _houses(w: float, h: float) -> void:
-	var walls := [Color("e9d8a6"), Color("9fc9b5"), Color("e7a58a"), Color("b7c8e0")]
-	var roofs := [Color("a84b32"), Color("8f3f2d"), Color("b4603a")]
+## The far side: houses and the warung behind a bamboo fence, with bunting.
+func _street(w: float, h: float) -> void:
+	var x := -w - 0.5
 	var i := 0
-	var x := -w
-	while x <= w:
-		var base := Vector3(x, 0, -h - 4.0 - (i % 2) * 0.6)
-		Shapes.box(self, Vector3(4.2, 2.3, 2.6), base + Vector3(0, 1.15, 0), walls[i % walls.size()])
-		var roof := PrismMesh.new()
-		roof.size = Vector3(3.4, 1.3, 4.8)
-		var node := MeshInstance3D.new()
-		node.mesh = roof
-		node.material_override = Shapes.mat(roofs[i % roofs.size()])
-		node.position = base + Vector3(0, 2.95, 0)
-		node.rotation.y = PI / 2
-		add_child(node)
-		Shapes.box(self, Vector3(0.8, 1.5, 0.08), base + Vector3(-0.7, 0.75, 1.32), Color("5c3b28"))
-		Shapes.box(self, Vector3(1.1, 0.8, 0.08), base + Vector3(0.8, 1.3, 1.32), Color("5b7f8f"))
-		Shapes.box(self, Vector3(0.07, 0.8, 0.1), base + Vector3(0.8, 1.3, 1.33), Color("f0e6d0"))
-		if i == 1:  # signboard on posts, clear of the roof overhang
-			var at := Vector3(x, 1.25, -h - 1.6)
-			for post in [-1.4, 1.4]:
-				Shapes.box(self, Vector3(0.12, 1.3, 0.1), at + Vector3(post, -0.6, 0), Color("5c3b28"))
-			Shapes.box(self, Vector3(3.2, 0.65, 0.1), at, Color("1f6f54"))
-			Shapes.text(self, "WARUNG BU SITI", at + Vector3(0, 0, 0.08), Color("fff1c4"), 48)
-		x += 5.2
+	var warung_x := x + HOUSE_SPACING
+	while x <= w + 1.0:
+		if i == 1:
+			_place(func(s, l): Props.warung(s, l), Vector3(x, 0, -h - 2.5))
+			_sign("WARUNG BU SITI", Vector3(x, 2.74, -h - 2.5 + 0.4))
+		else:
+			# Their shadows fall behind them, out of sight, so none are drawn.
+			_place(func(s, l): Props.house(s, l, i), Vector3(x, 0, -h - 3.1 - (i % 2) * 0.3), 0.0, 1.0, false)
+		x += HOUSE_SPACING
 		i += 1
+	# A fence with a way through beside the warung.
+	_place(func(s, _l): Props.fence(s, warung_x - 1.9 + w + 1.0), Vector3(-w - 1.0, 0, -h - 1.35))
+	_place(func(s, _l): Props.fence(s, w + 1.0 - warung_x - 1.9), Vector3(warung_x + 1.9, 0, -h - 1.35))
+	x = -w
+	while x < w - 1.0:
+		var length := minf(6.5, w - x)
+		_place(func(s, l): Props.bunting(s, l, length), Vector3(x, 0, -h - 1.1), 0.0, 1.0, false)
+		x += 6.5
+	_place(func(s, l): Props.bunting(s, l, 0.01), Vector3(minf(x, w), 0, -h - 1.1), 0.0, 1.0, false)
 
 
-## Banana plants beside the field, and grass and stones around it. Each side is
-## its own mesh, so that what the camera cannot see is not drawn.
+## Things left beside the field.
+func _sides(w: float, h: float) -> void:
+	_place(func(s, l): Props.goal(s, l), Vector3(w + 1.7, 0, 0.4), -PI / 2)
+	_place(func(s, _l): Props.bicycle(s), Vector3(-w - 1.3, 0, -h * 0.35), 0.9, 1.15)
+	_place(func(s, l): Props.flag(s, l), Vector3(w + 1.8, 0, -h + 0.4))
+
+
+func _obstacle(o: Dictionary) -> void:
+	var make := func(s, l) -> void:
+		match o.kind:
+			"pohon":
+				Props.mango_tree(s, l)
+			"bangku":
+				Props.bench(s)
+			_:
+				Props.drum(s)
+	_place(make, Vector3(o.x, 0, o.z))
+
+
+func _sign(value: String, at: Vector3) -> void:
+	var label := Label3D.new()
+	label.text = value
+	label.position = at
+	label.font_size = 64
+	label.outline_size = 10
+	label.pixel_size = 0.0045
+	label.modulate = Color("fff1c4")
+	add_child(label)
+
+
+## Banana plants beside the field, and grass and stones around it.
 func _plants(w: float, h: float, rng: RandomNumberGenerator) -> void:
-	for side in [-1.0, 1.0]:
-		var s := MeshKit.new()
-		var l := MeshKit.new()
-		var spots := [Vector2(3.0, -0.55), Vector2(3.6, 0.15), Vector2(2.8, 0.8)] if side < 0.0 \
-			else [Vector2(3.6, -0.6), Vector2(3.2, 0.75)]
-		for spot in spots:
-			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.15))
-			s.xform = Transform3D(basis, Vector3(side * (w + spot.x), 0, h * spot.y))
-			l.xform = s.xform
-			Props.banana(s, l, rng.randi())
-		s.node(self)
-		l.node(self, 0.0)
+	for spot in [Vector2(-w - 3.0, -0.55), Vector2(-w - 3.6, 0.15), Vector2(-w - 2.8, 0.8),
+			Vector2(w + 3.6, -0.6), Vector2(w + 3.2, 0.75)]:
+		var kind := rng.randi()
+		_place(func(s, l): Props.banana(s, l, kind), Vector3(spot.x, 0, h * spot.y),
+			rng.randf() * TAU, rng.randf_range(0.9, 1.15))
 
 	# Grass and stones: too low for their shadows to matter.
 	for area in [Rect2(-w - 7.0, -h - 4.0, w * 2 + 14.0, 2.7), Rect2(-w - 7.0, -h - 1.3, 6.0, h * 2 + 6.3),
@@ -164,28 +175,3 @@ func _grove(w: float, h: float, rng: RandomNumberGenerator) -> void:
 			node.material_override = MeshKit.material(0.0)
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # backdrop only
 			add_child(node)
-
-
-func _fence(w: float, h: float) -> void:
-	var x := -w - 1.0
-	while x <= w + 1.0:
-		Shapes.box(self, Vector3(0.14, 0.85, 0.08), Vector3(x, 0.42, -h - 1.9), Color("e8e0cc"))
-		x += 0.55
-	Shapes.box(self, Vector3(w * 2 + 2, 0.08, 0.06), Vector3(0, 0.62, -h - 1.9), Color("cfc4ab"))
-
-
-func _flag(p: Vector3) -> void:
-	Shapes.cylinder(self, 0.05, 0.07, 4.0, p + Vector3(0, 2, 0), Color("cfd3d6"))
-	Shapes.box(self, Vector3(1.1, 0.36, 0.04), p + Vector3(0.58, 3.78, 0), Color("cf2b25"))
-	Shapes.box(self, Vector3(1.1, 0.36, 0.04), p + Vector3(0.58, 3.42, 0), Color("f7f5ef"))
-
-
-func _bunting(w: float, h: float) -> void:
-	var x := -w
-	var i := 0
-	while x <= w:
-		var sag := 0.35 * absf(sin(x * 0.45))
-		var flag := Shapes.box(self, Vector3(0.3, 0.34, 0.03), Vector3(x, 2.5 - sag, -h - 1.8), Color("cf2b25") if i % 2 else Color("f7f5ef"))
-		flag.rotation.z = PI / 4
-		x += 0.7
-		i += 1
