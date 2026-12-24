@@ -32,10 +32,10 @@ link. The host picks 3, 5 or 7 a side and starts; bots fill the empty places and
 take over for anyone who drops. To try it alone, open the link in a second tab.
 
 Other devices need HTTPS: Godot's web build only runs on a secure address or on
-`localhost`, so `http://192.168.x.x` will not work. That arrives with
-[deployment](docs/multiplayer-plan.md#deployment).
+`localhost`, so `http://192.168.x.x` will not work. For that, see
+[deployment](docs/deployment.md).
 
-The server's flags (`go run ./cmd/server -help`) set the address, the room limit,
+The server's flags (`go run ./cmd/server -help`) set the address, the limits,
 extra allowed origins and, behind a proxy, the header with the player's address.
 
 ## Controls
@@ -60,7 +60,8 @@ cd server && go test ./...
 ```
 
 They cover the rules, the rooms (including leaving, rejoining and hidden tabs)
-and the WebSocket server with real connections.
+and the WebSocket server with real connections. `go run ./cmd/loadtest` fills a
+running server with players; see [capacity](docs/deployment.md#capacity).
 
 ## Manual check
 
@@ -97,6 +98,8 @@ and the WebSocket server with real connections.
   about 5 to 9 KB a second per player.
 - **Not checked online:** two devices, two real people, a real network, or how
   moving and dodging feel with delay (the dodge is the most sensitive).
+- The load test on an Apple M5 over `localhost`: 5 rooms of 7 vs 7 kept full
+  speed. The Docker image has not been built.
 - **Not checked:** game feel, how the sounds sound (they were only confirmed to
   play), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
@@ -120,12 +123,12 @@ steps are in [docs/assets.md](docs/assets.md).
 - `client`: Godot project
 - `docs`: [rules](docs/rules.md), [architecture](docs/architecture.md),
   [assets](docs/assets.md), [visual plan](docs/visual-plan.md),
-  [multiplayer and deployment plan](docs/multiplayer-plan.md)
+  [multiplayer plan](docs/multiplayer-plan.md), [deployment](docs/deployment.md)
 
 ## Not built yet
 
 - Prediction of your own child online (your moves appear after the round trip
   plus 100 ms)
-- Home server deployment (HTTPS, `wss://`)
+- The deployment itself: the image and the steps are written, but untried
 - Difficulty settings, volume control, gamepad and touch controls
 - Faces do not change expression

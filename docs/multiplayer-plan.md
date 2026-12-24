@@ -2,8 +2,8 @@
 
 Status (25 December 2026): **milestones 1 to 5 are built and tried on one
 computer; deployment and playtesting are not.** The design below was written on
-24 December 2026 and is what was built, with the recommended answers to the
-questions at the end assumed.
+24 December 2026; where [deployment](deployment.md) differs from it, that page is
+current.
 
 | # | State |
 |---|---|
@@ -11,7 +11,8 @@ questions at the end assumed.
 | 3 client and lobby | Done between two browser tabs. Two devices need HTTPS, so that check moves to milestone 6 |
 | 4 interpolation | Done; tried with about 120 ms round trip and 1% stalls. No prediction yet |
 | 5 rejoin and errors | Done |
-| 6 deployment, 7 playtest | Not started; needs your answers below |
+| 6 deployment | Image and [steps](deployment.md) written, not tried. Chosen: Cloudflare Tunnel, Coolify, anyone with a room code, 5 rooms, nicknames only |
+| 7 playtest | Not started |
 
 ## Goal
 
