@@ -301,6 +301,14 @@ class Sign extends Press:
 		add_child(_face)
 		_grey()
 
+	func repaint(color: Color) -> void:
+		if color == wood:
+			return
+		wood = color
+		var text := value
+		value = ""
+		write(text)
+
 	## Greyed out when there is nothing it can do.
 	func _grey() -> void:
 		if _face:

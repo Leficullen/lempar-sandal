@@ -17,28 +17,11 @@ const LessonScreens := preload("res://scripts/lesson_screens.gd")
 const NetBadge := preload("res://scripts/net_badge.gd")
 const MenuScreen := preload("res://scripts/menu_screen.gd")
 const PauseScreen := preload("res://scripts/pause_screen.gd")
+const HelpScreen := preload("res://scripts/help_screen.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
 const FADED := Color("b5a58a")
-const HELP := """[b]Tujuan[/b]
-Tim penyerang merobohkan tumpukan tiga sandal, lalu menyusunnya lagi.
-Tim penjaga mengambil sandal lempar dan mengenai penyerang.
-
-[b]Babak[/b]
-Tiap penyerang punya 3 kesempatan melempar dari belakang garis lempar. Setelah
-roboh, ada 90 detik untuk menyusun. Kena lemparan = keluar sampai babak
-berikutnya. Susunan selesai = 1 poin. Penjaga yang memegang sandal tidak boleh
-berjalan.
-
-[b]Kontrol[/b]
-WASD / panah: jalan        Mouse: arah
-Tahan klik kiri lalu lepas: lempar
-Klik kanan / Q: oper ke teman
-Penjaga: dekati sandal lempar untuk mengambilnya
-Tahan E: susun sandal (penyerang)
-Spasi: menghindar          Esc: menu
-Roda mouse: perbesar / perkecil          M: suara nyala / mati"""
 ## Shouts: size, burst colour, text colour, tilt. Kept small, so that they
 ## never hide the sandal.
 const SHOUTS := {
@@ -53,7 +36,7 @@ const SHOUTS := {
 }
 
 var menu: MenuScreen
-var help_panel: Control
+var help_panel: HelpScreen
 var match_ui: Control
 var result: Control
 var pause_panel: PauseScreen
@@ -79,6 +62,7 @@ var _stack_icons := []
 var _side_title: Label
 var _side_icons := []
 var _side_count: Label
+var _current: Control  # the screen _show_only last chose
 var _marker: Control
 var _dodge_card: Panel
 var _dodge_title: Label
@@ -327,6 +311,7 @@ func _set_icon(icon: Control, fill: Color, strap: Color) -> void:
 
 
 func _show_only(which: Control) -> void:
+	_current = which
 	for c in [menu, match_ui, result, pause_panel, help_panel]:
 		c.visible = c == which
 	online.close()
@@ -334,6 +319,12 @@ func _show_only(which: Control) -> void:
 	if which != match_ui:
 		for burst in _shouts.get_children():
 			burst.queue_free()
+	_update_menu()
+
+
+## The menu's signs stay out of the way of a board opened over them.
+func _update_menu() -> void:
+	menu.visible = _current == menu and not help_panel.visible
 
 
 # --- building the screens ------------------------------------------------------
@@ -506,17 +497,7 @@ func _build_pause() -> void:
 
 
 func _build_help() -> void:
-	help_panel = Ui.full(self, 0.6)
-	var box := Ui.card(help_panel)
-	Ui.label(box, "Cara Bermain", 32)
-	var text := RichTextLabel.new()
-	text.bbcode_enabled = true
-	text.text = HELP
-	text.fit_content = true
-	text.custom_minimum_size = Vector2(700, 0)
-	text.add_theme_color_override("default_color", Ui.INK)
-	text.add_theme_font_size_override("normal_font_size", 16)
-	text.add_theme_font_size_override("bold_font_size", 17)
-	box.add_child(text)
-	Ui.button(box, "Tutup", Ui.RED, Ui.PAPER, 22, Vector2(220, 46)).pressed.connect(func(): help_panel.hide())
-	box.get_child(box.get_child_count() - 1).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	help_panel = HelpScreen.new()
+	add_child(help_panel)
+	help_panel.hide()
+	help_panel.visibility_changed.connect(_update_menu)
