@@ -253,10 +253,12 @@ func _draw(delta: float) -> void:
 
 	var s: Dictionary = state.sandal
 	# Smaller in the hand, so it does not cover the child holding it.
-	sandal.scale = Vector3.ONE * (0.65 if s.holder >= 0 else 1.0)
+	sandal.scale = Vector3.ONE
 	if s.holder >= 0:
 		var holder := kids[s.holder]
 		var hand = holder.hand_position()
+		# The rigged model holds it in its palm, so it is sized to that hand.
+		sandal.scale = Vector3.ONE * (0.65 if hand == null else 0.38)
 		sandal.position = hand if hand != null else holder.position + holder.basis * Vector3(0.05, 1.45, 0.25)
 		sandal.rotation = Vector3(0, holder.rotation.y, 0.4)
 	else:
