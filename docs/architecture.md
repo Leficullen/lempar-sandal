@@ -28,7 +28,10 @@ the static files over HTTPS and `wss://` to the game server.
 
 ## Art
 
-`scripts/make_character.py` generates one rigged, animated child in Blender, used
-for the player's own character as a quality test. Other characters and the
-scenery are built from primitive meshes in code and are **placeholders**. No
-third-party assets are used.
+`scripts/make_character.py` builds one animated child in Blender from CC0 parts
+(see [assets](assets.md)); it is used for the player's own character. The game
+draws it with a two-tone shader and an outline pass (`client/shaders`). Other
+characters and the scenery are built from primitive meshes in code and are
+**placeholders**. The model has about 17,000 vertices and is drawn twice for the
+outline, so fourteen of them in a 7v7 browser match will need a performance
+check and probably a lighter version.
