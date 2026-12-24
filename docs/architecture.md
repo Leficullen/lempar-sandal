@@ -4,27 +4,41 @@ Target: desktop browsers, keyboard and mouse. Hosting: the owner's home server.
 
 ```
 server/game        match rules, physics, bots (pure Go, deterministic)
+server/room        online rooms and lobby
+server/cmd/server  web files, /ws and /healthz; one goroutine per room
 server/cmd/wasm    exposes server/game to the web page for solo play
-server/cmd/webserve  static file server for local testing
+server/cmd/webserve  static file server for solo testing only
 client             Godot 4.8 project (GDScript, Compatibility renderer)
 ```
 
 ## One set of rules
 
 Solo play compiles `server/game` to WebAssembly and runs it in the page. Online
-play (not built yet) will run the same package in the Go server, which will be
-authoritative. The client only sends inputs and draws snapshots in both modes,
-so rules cannot drift between offline and online.
+play runs the same package in the Go server, which is authoritative. The client
+only sends inputs and draws snapshots in both modes, so rules cannot drift
+between offline and online. `client/scripts/net` holds the two sources of a
+match: `local_session.gd` and `online_session.gd`.
 
 Consequence: solo play needs a web build. Running the Godot project natively in
-the editor shows the menu but cannot start a match.
+the editor cannot start a solo match.
 
-## Planned online transport
+## Online
 
-WebSocket: supported by browsers and simple in Go. It runs over TCP, so packet
-loss causes stalls that UDP would avoid. WebRTC data channels are the fallback
-if playtests show that is a problem. Behind a reverse proxy, one domain serves
-the static files over HTTPS and `wss://` to the game server.
+JSON over WebSocket, compressed with its window kept between messages
+(`github.com/coder/websocket`, ISC). The messages are in `server/room/protocol.go`;
+change `Version` there and `VERSION` in `online_session.gd` together.
+
+- Each room has one goroutine that owns its match, so the rules need no locks.
+- The server sends a snapshot every tick. The client draws 100 ms behind and
+  interpolates (`net/interpolation.gd`). There is no prediction.
+- A player silent for two seconds, such as a hidden tab, is sent no snapshots
+  until they speak again, so that the browser's buffer cannot overflow.
+- Each player holds a token that gets the same child back after a reload or a
+  dropped connection. A room with nobody in it closes after two minutes.
+
+WebSocket runs over TCP, so packet loss causes stalls that UDP would avoid.
+WebRTC data channels are the fallback if playtests show that is a problem. To
+deploy, one domain serves the static files over HTTPS and `wss://`.
 
 ## Art
 

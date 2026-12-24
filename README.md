@@ -1,7 +1,8 @@
 # Lempar Sandal
 
 A browser game based on the Indonesian childhood game, built with Godot 4.8 and
-Go. **Status: early playable slice. Solo against bots only.**
+Go. **Status: early playable slice. Solo against bots, and online rooms that have
+only been tried on one computer. Not deployed.**
 
 ## Requirements
 
@@ -14,11 +15,28 @@ Go. **Status: early playable slice. Solo against bots only.**
 
 ```sh
 ./scripts/build-web.sh
-cd server && go run ./cmd/webserve
+```
+
+```sh
+cd server && go run ./cmd/server
 ```
 
 Open http://127.0.0.1:8060. Running the project natively from the Godot editor
-shows the menu only, because solo play runs the Go rules as WebAssembly.
+cannot play solo, because solo play runs the Go rules as WebAssembly. (Set
+`LEMPAR_SERVER=ws://127.0.0.1:8060/ws` to try online play natively.)
+
+## Playing together
+
+Choose **Main Bareng**, create a room, and share the 5-letter code or the invite
+link. The host picks 3, 5 or 7 a side and starts; bots fill the empty places and
+take over for anyone who drops. To try it alone, open the link in a second tab.
+
+Other devices need HTTPS: Godot's web build only runs on a secure address or on
+`localhost`, so `http://192.168.x.x` will not work. That arrives with
+[deployment](docs/multiplayer-plan.md#deployment).
+
+The server's flags (`go run ./cmd/server -help`) set the address, the room limit,
+extra allowed origins and, behind a proxy, the header with the player's address.
 
 ## Controls
 
@@ -30,7 +48,7 @@ shows the menu only, because solo play runs the Go rules as WebAssembly.
 | Right click / Q | Pass to a teammate |
 | Hold E | Pick up the sandal (defender) or rebuild (attacker) |
 | Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
-| Esc | Pause |
+| Esc | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |
 | M | Sound on or off (remembered) |
 | F3 | Show frame rate and draw calls |
@@ -40,6 +58,9 @@ shows the menu only, because solo play runs the Go rules as WebAssembly.
 ```sh
 cd server && go test ./...
 ```
+
+They cover the rules, the rooms (including leaving, rejoining and hidden tabs)
+and the WebSocket server with real connections.
 
 ## Manual check
 
@@ -68,6 +89,14 @@ cd server && go test ./...
   and the dust: `go test`, then in the same browser a throw from the new line
   that knocked the stack down, one dodge with a second press refused during the
   cooldown, and a 7v7 chase at about 120 frames a second.
+- Online, with two tabs of the built-in browser on one computer: create, join by
+  link, change team, 3v3 and 7v7 starts, names over teammates, a match to the
+  result screen as host and as guest, back to the lobby, leaving, rejoining after
+  a reload, a server restart, and a tab left hidden for a whole match. Also
+  through a proxy adding about 120 ms of round trip and 1% stalls: a 7v7 used
+  about 5 to 9 KB a second per player.
+- **Not checked online:** two devices, two real people, a real network, or how
+  moving and dodging feel with delay (the dodge is the most sensitive).
 - **Not checked:** game feel, how the sounds sound (they were only confirmed to
   play), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
@@ -86,6 +115,8 @@ steps are in [docs/assets.md](docs/assets.md).
 ## Layout
 
 - `server/game`: rules, physics, bots; tuning values in `config.go`
+- `server/room`: online rooms and lobby; `server/cmd/server`: the WebSocket and
+  web server
 - `client`: Godot project
 - `docs`: [rules](docs/rules.md), [architecture](docs/architecture.md),
   [assets](docs/assets.md), [visual plan](docs/visual-plan.md),
@@ -93,7 +124,8 @@ steps are in [docs/assets.md](docs/assets.md).
 
 ## Not built yet
 
-- Online rooms, lobby and Go game server
+- Prediction of your own child online (your moves appear after the round trip
+  plus 100 ms)
 - Home server deployment (HTTPS, `wss://`)
 - Difficulty settings, volume control, gamepad and touch controls
 - Faces do not change expression

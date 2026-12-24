@@ -1,7 +1,17 @@
 # Online multiplayer and deployment plan
 
-Status: **proposal, nothing built yet**. Written 24 December 2026. The questions
-at the end change some of it; each has a recommended answer to start from.
+Status (25 December 2026): **milestones 1 to 5 are built and tried on one
+computer; deployment and playtesting are not.** The design below was written on
+24 December 2026 and is what was built, with the recommended answers to the
+questions at the end assumed.
+
+| # | State |
+|---|---|
+| 1 rooms, 2 server | Done, with Go tests over real connections |
+| 3 client and lobby | Done between two browser tabs. Two devices need HTTPS, so that check moves to milestone 6 |
+| 4 interpolation | Done; tried with about 120 ms round trip and 1% stalls. No prediction yet |
+| 5 rejoin and errors | Done |
+| 6 deployment, 7 playtest | Not started; needs your answers below |
 
 ## Goal
 
