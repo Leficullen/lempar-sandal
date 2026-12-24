@@ -3,7 +3,6 @@ extends Node3D
 ## No game rules live here.
 
 const TICK := 1.0 / 30.0
-const Props := preload("res://scripts/art/props.gd")
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
@@ -16,8 +15,7 @@ var field := Field.new()
 var camera := Camera3D.new()
 var actors := Node3D.new()
 var kids: Array[Kid] = []
-var sandal: Node3D
-var stack: Array[Node3D] = []
+var sandals: SandalView
 var marker: Node3D
 var you_ring: Node3D
 var aim_line: MeshInstance3D
@@ -139,21 +137,14 @@ func _spawn(s: Dictionary) -> void:
 	for child in actors.get_children():
 		child.queue_free()
 	kids.clear()
-	stack.clear()
 	for p in s.players:
 		var kid := Kid.new()
 		kid.setup(int(p.team), int(p.slot))
 		kid.position = Vector3(p.x, 0, p.z)
 		actors.add_child(kid)
 		kids.append(kid)
-	sandal = Node3D.new()
-	actors.add_child(sandal)
-	Props.sandal(sandal, Color("ffe680"), Color("f2b21d"), Color("c8372b"))
-	for strap in [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]:
-		var holder := Node3D.new()
-		actors.add_child(holder)
-		Props.sandal(holder, Color("f4efe2"), strap, strap)
-		stack.append(holder)
+	sandals = SandalView.new()
+	actors.add_child(sandals)
 
 	you_ring = Node3D.new()
 	actors.add_child(you_ring)
@@ -208,6 +199,7 @@ func _process(delta: float) -> void:
 		if state.sandal.holder != you:
 			charge = -1.0
 	var events := []
+	var sandal_was: String = state.sandal.state
 	if not hud.pause_panel.visible:  # solo play pauses the simulation
 		acc = minf(acc + delta, 0.25)
 		var ticks := int(acc / TICK)
@@ -224,12 +216,15 @@ func _process(delta: float) -> void:
 			pending.throw = false
 			pending["pass"] = false
 			pending.dodge = false
-	_draw(delta)
 	if state.round != shown_round:
 		shown_round = state.round
+		sandals.reset()
 		_announce_round()
 	for ev in events:
+		if ev.type == "pickup" and sandal_was == "pass":
+			kids[int(ev.player)].was_holding = true  # a catch, not a stoop to pick up
 		_on_event(ev.type, int(ev.player))
+	_draw(delta)
 	hud.update_match(state, state.players[you], delta)
 	hud.charge_bar.visible = charge >= 0.0
 	hud.charge_bar.value = maxf(charge, 0.0)
@@ -257,31 +252,9 @@ func _draw(delta: float) -> void:
 	marker.position = me.position + Vector3(0, 2.1, 0)
 	(marker.get_child(0) as Label3D).pixel_size = 0.008 * lerpf(0.4, 1.0, inverse_lerp(0.25, 1.0, zoom_level))
 
+	sandals.update(state, kids, delta)
+
 	var s: Dictionary = state.sandal
-	# Smaller in the hand, sized to the palm that holds it.
-	sandal.scale = Vector3.ONE * (0.62 if s.holder >= 0 else 1.6)
-	if s.holder >= 0:
-		var holder := kids[s.holder]
-		sandal.position = holder.hand_position()
-		sandal.rotation = Vector3(0, holder.rotation.y, 0.4)
-	else:
-		var to := Vector3(s.x, maxf(s.y, 0.06), s.z)
-		sandal.position = sandal.position.lerp(to, 1.0 - exp(-35.0 * delta))
-		if s.state != "loose":
-			sandal.rotation.y += delta * 18.0
-
-	for i in 3:
-		var a := i * TAU / 3.0
-		var node := stack[i]
-		var turn: Basis
-		if state.standing or i < state.placed:  # leaning together like a tent
-			node.position = Vector3(cos(a) * 0.22, 0.43, sin(a) * 0.22)
-			turn = Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 1.95)
-		else:
-			node.position = Vector3(cos(a + 0.6) * 0.9, 0.08, sin(a + 0.6) * 0.9)
-			turn = Basis(Vector3.UP, a * 2.0)
-		node.basis = turn.scaled_local(Vector3.ONE * 1.9)
-
 	aim_line.visible = s.holder == you and state.players[you].alive
 	if aim_line.visible:
 		var angle := _aim_angle()
@@ -290,10 +263,15 @@ func _draw(delta: float) -> void:
 		aim_line.position = me.position + Vector3(cos(angle), 0, sin(angle)) * (0.5 + length / 2.0) + Vector3(0, 0.05, 0)
 		aim_line.rotation.y = -angle
 
-	var want := Vector3((me.position.x + sandal.position.x) * 0.2, 0, (me.position.z + sandal.position.z) * 0.15)
+	var at := sandals.flying.position
+	var want := Vector3((me.position.x + at.x) * 0.2, 0, (me.position.z + at.z) * 0.15)
 	want = (me.position + Vector3(0, 0.9, 0)).lerp(want, inverse_lerp(0.25, 1.0, zoom_level))
 	focus = focus.lerp(want, 1.0 - exp(-3.0 * delta))
 	_aim_camera(focus, cfg.fieldHalfW)
+	# A short jolt when something is hit.
+	var jolt := sandals.shake * sandals.shake * 0.22
+	var now := Time.get_ticks_msec()
+	camera.position += Vector3(sin(now * 0.087), cos(now * 0.111), 0) * jolt
 
 
 func _announce_round() -> void:
@@ -303,6 +281,7 @@ func _announce_round() -> void:
 
 func _on_event(type: String, player: int) -> void:
 	var mine := player == you
+	sandals.on_event(type, kids[player] if player >= 0 else null, state)
 	match type:
 		"throw", "pass":
 			kids[player].throw_anim()
@@ -311,7 +290,7 @@ func _on_event(type: String, player: int) -> void:
 			hud.flash("BRAK! Tumpukan roboh!")
 			_shout("BRAK!", Vector3.ZERO)
 		"hit":
-			_shout("PLAK!", kids[player].position)
+			_shout("PLAK!", kids[player].position, 120)
 			hud.flash("Kamu kena!" if mine else "Kena!", 1.2)
 		"place":
 			_shout("SUSUN %d/3" % state.placed, Vector3.ZERO)
@@ -327,8 +306,8 @@ func _on_event(type: String, player: int) -> void:
 			hud.show_result(state)
 
 
-func _shout(value: String, at: Vector3) -> void:
-	var label := Shapes.text(actors, value, at + Vector3(0, 2.3, 0), Color("fff7d6"), 80)
+func _shout(value: String, at: Vector3, size := 80) -> void:
+	var label := Shapes.text(actors, value, at + Vector3(0, 2.3, 0), Color("fff7d6"), size)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	var tween := label.create_tween()

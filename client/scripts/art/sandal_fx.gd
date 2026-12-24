@@ -8,9 +8,12 @@ const MeshKit := preload("res://scripts/art/meshkit.gd")
 const RELEASE_TIME := 0.09  # the sandal leaves the hand with the arm, not before
 const SCATTER_TIME := 0.62
 const RISE_TIME := 0.34
+const TRAIL_TIME := 0.12
 const STACK_SIZE := 1.9
 
 var _puffs: Array[Dictionary] = []
+var _trail: Array[Dictionary] = []
+var _ribbon := ImmediateMesh.new()
 var _dot: SphereMesh
 var _disc: CylinderMesh
 
@@ -27,6 +30,14 @@ func _init() -> void:
 	_disc.height = 0.002
 	_disc.radial_segments = 20
 	_disc.rings = 1
+	var ribbon := MeshInstance3D.new()
+	ribbon.mesh = _ribbon
+	ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := _flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ribbon.material_override = mat
+	add_child(ribbon)
 
 
 func _flat(color: Color) -> StandardMaterial3D:
@@ -75,6 +86,29 @@ func dust(at: Vector3, count: int, strength: float) -> void:
 			"size": randf_range(0.14, 0.3) * sqrt(strength)})
 
 
+## Call every frame with the sandal's position; `fast` adds to the trail behind it.
+func trail(at: Vector3, fast: bool, delta: float) -> void:
+	for point in _trail:
+		point.age += delta
+	while _trail and _trail[0].age > TRAIL_TIME:
+		_trail.pop_front()
+	if fast:
+		_trail.append({"at": at, "age": 0.0})
+	_ribbon.clear_surfaces()
+	if _trail.size() < 2:
+		return
+	_ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in _trail.size():
+		var along: Vector3 = _trail[mini(i + 1, _trail.size() - 1)].at - _trail[maxi(i - 1, 0)].at
+		var side := along.cross(Vector3.UP).normalized()
+		var strength := 1.0 - clampf(_trail[i].age / TRAIL_TIME, 0.0, 1.0)
+		_ribbon.surface_set_color(Color(1.0, 0.95, 0.75, 0.55 * strength))
+		_ribbon.surface_add_vertex(_trail[i].at - side * 0.11 * strength)
+		_ribbon.surface_set_color(Color(1.0, 0.95, 0.75, 0.55 * strength))
+		_ribbon.surface_add_vertex(_trail[i].at + side * 0.11 * strength)
+	_ribbon.surface_end()
+
+
 func tick(delta: float) -> void:
 	for puff in _puffs.duplicate():
 		puff.age += delta
@@ -115,13 +149,21 @@ func scatter_pose(i: int, age: float) -> Transform3D:
 	return Transform3D(turn.scaled_local(Vector3.ONE * STACK_SIZE), at)
 
 
-## Sandal `i` hopping back into the stack, `age` seconds after it is placed.
-func rise_pose(i: int, age: float) -> Transform3D:
+## Sandal `i` part of the way from the ground to its place; `k` from 0 to 1.
+func lift_pose(i: int, k: float) -> Transform3D:
 	var from := stack_pose(i, false)
 	var to := stack_pose(i, true)
+	var at := from.origin.lerp(to.origin, smoothstep(0.0, 1.0, k))
+	at.y += sin(PI * k) * 0.55
+	var turn := from.basis.orthonormalized().slerp(to.basis.orthonormalized(), smoothstep(0.1, 0.9, k))
+	return Transform3D(turn.scaled_local(Vector3.ONE * STACK_SIZE), at)
+
+
+## Sandal `i` hopping into the stack, `age` seconds after it is placed. It
+## starts from wherever the builder had lifted it to.
+func rise_pose(i: int, age: float, from_k := 0.0) -> Transform3D:
 	var t := clampf(age / RISE_TIME, 0.0, 1.0)
-	var at := from.origin.lerp(to.origin, smoothstep(0.0, 1.0, t))
-	at.y += sin(PI * t) * 0.55
-	var turn := from.basis.orthonormalized().slerp(to.basis.orthonormalized(), smoothstep(0.1, 0.9, t))
+	var out := lift_pose(i, lerpf(from_k, 1.0, t))
 	var squash := 1.0 + sin(PI * clampf((age - RISE_TIME) / 0.16, 0.0, 1.0)) * 0.18
-	return Transform3D(turn.scaled_local(Vector3.ONE * STACK_SIZE * squash), at)
+	out.basis = out.basis.scaled_local(Vector3.ONE * squash)
+	return out
