@@ -5,7 +5,7 @@ const Signs := preload("res://scripts/art/signs.gd")
 const Pictures := preload("res://scripts/art/help_pictures.gd")
 const TABS := ["TUJUAN", "MENYERANG", "MENJAGA", "KONTROL"]
 const TEXT := [
-	"[center]Dua tim bergantian. [color=#ff9a86][b]Penyerang[/b][/color] merobohkan tumpukan sandal lalu menyusunnya lagi.\n[color=#9cc4ff][b]Penjaga[/b][/color] berusaha mengenai mereka sebelum susunan jadi.\nSusunan jadi = 1 poin. Satu pertandingan 6 babak; kalau seri, ada babak tambahan.[/center]",
+	"[center]Dua tim bergantian. [color=#ff9a86][b]Penyerang[/b][/color] merobohkan tumpukan sandal lalu menyusunnya lagi.\n[color=#9cc4ff][b]Penjaga[/b][/color] berusaha mengenai mereka sebelum susunan jadi.\nSusunan jadi = 1 poin. 6 babak; kalau seri, ada babak tambahan, lalu yang menyusun lebih cepat menang.[/center]",
 	"[center]Tiap penyerang punya [b]3 lemparan[/b], masing-masing [b]10 detik[/b]. Habis? Giliran teman berikutnya.\nSemua gagal = tanpa poin. Setelah roboh ada [b]90 detik[/b]; yang sudah terpasang tetap terpasang.\nBergerak, menghindar, atau kena = sandal yang sedang dipasang batal.[/center]",
 	"[center]Penjaga yang [b]memegang sandal tidak bisa berjalan[/b], jadi oper ke teman yang lebih dekat.\nHanya [b]lemparan[/b] yang masih kencang yang bikin keluar, sampai babak berikutnya.\nOperan dan sandal tergeletak aman. Semua penyerang kena atau waktu habis = penjaga menang.[/center]",
 	"[center]Menghindar bisa dipakai lagi setelah [b]2,5 detik[/b]; lihat lingkaran di kakimu.\nMain sendiri: Esc menghentikan permainan. Main bareng: permainan tetap jalan.[/center]",
