@@ -177,11 +177,12 @@ class Burst extends Control:
 		var points := PackedVector2Array()
 		for i in spikes * 2:
 			var a := TAU * i / (spikes * 2)
-			var r := 1.0 if i % 2 == 0 else 0.7 + 0.08 * sin(i * 2.7)
+			var r := 1.0 if i % 2 == 0 else 0.78 + 0.06 * sin(i * 2.7)
 			points.append(size / 2.0 + Vector2(cos(a), sin(a)) * size / 2.0 * r)
 		draw_colored_polygon(points, fill)
 		points.append(points[0])
-		draw_polyline(points, INK, 6.0, true)
+		# Thin, and thinner on the small shouts, so that it frames the word.
+		draw_polyline(points, INK, clampf(size.y * 0.04, 1.5, 2.5), true)
 
 
 static func shout(parent: Node, value: String, at: Vector2, size: int, fill := YELLOW, color := RED, turn := -0.12) -> Control:
