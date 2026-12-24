@@ -38,6 +38,11 @@ var _silent := 0.0  # seconds since the last answer to a ping
 var _view := Interpolation.new()
 
 
+func _ready() -> void:
+	# Read what has arrived before the match is drawn, not a frame after.
+	process_priority = -1
+
+
 ## `request` is {"t": "create", "size": n} or {"t": "join", "code": c}.
 func open(address: String, nickname: String, request: Dictionary) -> void:
 	url = address
