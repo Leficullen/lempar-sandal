@@ -41,6 +41,8 @@ change `Version` there and `VERSION` in `online_session.gd` together.
   movement code (`game/predict.go`), and slides any correction away.
 - The server still decides everything else, hits included. On a slow connection
   you can dodge on your screen and be hit anyway.
+- Your throw and pass swing the arm at once; the sandal flies when the server
+  says so.
 - A badge in a room shows ping, how unevenly snapshots arrive and the frame
   rate, and names the cause when one is bad. The pong carries how late the
   server's own steps have run.
