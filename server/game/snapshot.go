@@ -19,6 +19,8 @@ type Snapshot struct {
 	Players    []*Player `json:"players"`
 	Sandal     Sandal    `json:"sandal"`
 	Events     []Event   `json:"events"`
+	// Lesson is set only in the practice lesson.
+	Lesson *LessonState `json:"lesson,omitempty"`
 }
 
 // Snapshot captures the current state together with the given events.
