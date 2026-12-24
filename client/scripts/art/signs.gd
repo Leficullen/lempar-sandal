@@ -5,6 +5,15 @@ extends RefCounted
 const Ui := preload("res://scripts/art/ui_style.gd")
 const INK := Ui.INK
 const CREAM := Color("fff3d6")
+# Paint and wood.
+const RED := Color("c4412f")
+const BLUE := Color("2f66b5")
+const GREEN := Color("3d9a52")
+const GOLD := Color("d99a2b")
+const TAN := Color("b0804e")
+const SLATE := Color("2f4439")
+const PALE := Color("eef3e6")  # chalk
+const CORK := Color("c99b66")
 
 # Each letter is a list of strokes on a grid 4 wide and 6 tall.
 const BOWL := [[0, 6], [0, 0], [2.8, 0], [4, 1], [4, 2.4], [2.8, 3.3], [0, 3.3]]
@@ -253,18 +262,117 @@ class Press extends Button:
 		tween.parallel().tween_property(self, "rotation", tilt, 0.18)
 
 
-## A named sign that is a button.
-static func sign_button(parent: Node, rect: Rect2, value: String, cap: float, wood: Color, turn := 0.0, point := 0.0, seed_value := 1) -> Press:
-	var out := Press.new(rect, turn)
+## A named sign that is a button. Its name can be changed later.
+class Sign extends Press:
+	var wood := Color("a8713f")
+	var cap := 24.0
+	var point := 0.0
+	var seed_value := 1
+	var value := ""
+	var _face: Baked
+
+	func _init(rect: Rect2, tilt := 0.0) -> void:
+		super(rect, tilt)
+		draw.connect(_grey)
+
+	## Paints the sign with a name, smaller if it would not fit between the nails.
+	func write(text: String) -> void:
+		if text == value:
+			return
+		value = text
+		if _face:
+			_face.queue_free()
+		var art := Control.new()
+		var board := Plank.new()
+		board.size = size
+		board.wood = wood
+		board.point = point
+		board.seed_value = seed_value
+		art.add_child(board)
+		var letters := Lettering.new(text, cap, CREAM)
+		var room := size.x - 52.0 - cap * 0.2
+		if letters.text_width() > room:
+			var smaller := Lettering.new(text, cap * room / letters.text_width(), CREAM)
+			letters.free()
+			letters = smaller
+		letters.position = (size - letters.size) / 2.0
+		art.add_child(letters)
+		_face = Baked.new(art, Rect2(Vector2.ZERO, size).grow_individual(8, 8, point + 12, 16))
+		add_child(_face)
+		_grey()
+
+	## Greyed out when there is nothing it can do.
+	func _grey() -> void:
+		if _face:
+			_face.modulate = Color(0.6, 0.6, 0.6) if disabled else Color.WHITE
+
+
+static func sign_button(parent: Node, rect: Rect2, value: String, cap: float, wood: Color, turn := 0.0, point := 0.0, seed_value := 1) -> Sign:
+	var out := Sign.new(rect, turn)
+	out.cap = cap
+	out.wood = wood
+	out.point = point
+	out.seed_value = seed_value
+	out.write(value)
 	parent.add_child(out)
-	var art := Control.new()
-	plank(art, Rect2(Vector2.ZERO, rect.size), wood, 0.0, point, seed_value)
-	letters(art, value, rect.size / 2.0, cap)
-	bake(out, art, Rect2(Vector2.ZERO, rect.size).grow_individual(8, 8, point + 12, 16))
-	out.draw.connect(func():  # greyed out when there is nothing it can do
-		for child in out.get_children():
-			child.modulate = Color(0.6, 0.6, 0.6) if out.disabled else Color.WHITE)
 	return out
+
+
+## Lettering painted once, centred on a point.
+static func title(parent: Node, value: String, centre: Vector2, cap: float, color := CREAM) -> Baked:
+	var art := Control.new()
+	var painted := letters(art, value, centre, cap, color)
+	var out := bake(parent, art, Rect2(painted.position, painted.size).grow(8))
+	out.pivot_offset = out.size / 2.0
+	return out
+
+
+## Ropes from above the window down to each place along `xs`.
+static func hang(parent: Node, xs: Array, to_y: float) -> void:
+	for x in xs:
+		for rope in [[INK, 13.0], [Color("e8c992"), 7.0]]:
+			var line := Line2D.new()
+			line.points = PackedVector2Array([Vector2(x + 8, -400), Vector2(x, to_y)])
+			line.default_color = rope[0]
+			line.width = rope[1]
+			line.antialiased = true
+			parent.add_child(line)
+
+
+## A wide board made of planks, hung on two ropes unless `roped` is false.
+static func board(parent: Node, rect: Rect2, roped := true, seed_value := 40) -> void:
+	if roped:
+		hang(parent, [rect.position.x + 60, rect.end.x - 60], rect.position.y + 10)
+	var count := maxi(1, roundi(rect.size.y / 112.0))
+	var height := rect.size.y / count
+	for i in count:
+		var slide := 7.0 if i % 2 else -5.0
+		plank(parent, Rect2(rect.position + Vector2(slide, height * i), Vector2(rect.size.x, height - 2)),
+			Color("8a5a33") if i % 2 == 0 else Color("96633a"), 0.004 if i % 2 else -0.003, 0.0, seed_value + i)
+
+
+## A flat card: a chalk slate or a strip of paper, with `words` on it.
+static func card(parent: Node, rect: Rect2, fill: Color, words := "", size := 17, color := PALE) -> Panel:
+	var out := Ui.panel(parent, rect, fill, 10, 3)
+	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if words != "":
+		var label := Ui.label(out, words, size, color)
+		label.size = rect.size
+	return out
+
+
+## A screen laid out on a 1280 by 720 page, kept in the middle of any window,
+## over a dimmed view.
+class Screen extends ColorRect:
+	var page := Control.new()
+
+	func _init(shade: float) -> void:
+		color = Color(0.12, 0.06, 0.03, shade)
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		page.size = Vector2(1280, 720)
+		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(page)
+		resized.connect(func(): page.position = ((size - page.size) / 2.0).round())
 
 
 ## A round tin lid: the team size tags and the sound switch.
@@ -283,12 +391,34 @@ class Lid extends Control:
 		draw_circle(centre, radius, INK, false, 4.0, true)
 
 
-static func lid(parent: Node, radius: float) -> Lid:
+static func lid(parent: Node, radius: float, fill := CORK) -> Lid:
 	var out := Lid.new()
 	out.radius = radius
+	out.fill = fill
 	out.size = Vector2.ONE * radius * 2.0
 	parent.add_child(out)
 	return out
+
+
+## A lid with words on it that can be picked, such as a team size.
+class Tag extends Press:
+	var lid := Lid.new()
+
+	func _init(centre: Vector2, radius: float, words: String, font_size: int) -> void:
+		var whole := Vector2.ONE * (radius + 2.0) * 2.0
+		super(Rect2(centre - whole / 2.0, whole))
+		toggle_mode = true
+		lid.radius = radius
+		lid.size = Vector2.ONE * radius * 2.0
+		lid.position = (whole - lid.size) / 2.0
+		add_child(lid)
+		var label := Ui.label(self, words, font_size)
+		label.size = whole
+		toggled.connect(light)
+
+	func light(on: bool) -> void:
+		lid.fill = Ui.YELLOW if on else CORK
+		lid.queue_redraw()
 
 
 ## The sound switch's picture: waves when on, a cross when off.

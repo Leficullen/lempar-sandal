@@ -20,7 +20,6 @@ var status: Label
 var _post := Control.new()  # everything on the signpost, centred by height
 var _title := Control.new()
 var _hanging: Array[Control] = []  # what drops into place when the menu opens
-var _lids: Array[Signs.Lid] = []
 var _speaker := Signs.Speaker.new()
 var _time := 0.0
 
@@ -100,33 +99,25 @@ func _build_sizes() -> void:
 	var group := ButtonGroup.new()
 	for i in 3:
 		var n: int = [3, 5, 7][i]
-		var tag := Signs.Press.new(Rect2(137 + 116 * i, 310, 66, 66))
-		tag.toggle_mode = true
+		var tag := Signs.Tag.new(Vector2(170 + 116 * i, 343), 31.0, "%d vs %d" % [n, n], 16)
 		tag.button_group = group
 		tag.button_pressed = n == 3
+		tag.light(n == 3)
 		_post.add_child(tag)
-		var lid := Signs.lid(tag, 31.0)
-		lid.position = (tag.size - lid.size) / 2.0
-		_lids.append(lid)
-		var text := Ui.label(tag, "%d vs %d" % [n, n], 16)
-		text.size = tag.size
 		tag.toggled.connect(func(on: bool):
-			lid.fill = Ui.YELLOW if on else Color("c99b66")
-			lid.queue_redraw()
 			if on:
 				size_picked.emit(n))
-		lid.fill = Ui.YELLOW if n == 3 else Color("c99b66")
 		_hanging.append(tag)
 
 
 func _build_signs() -> void:
-	play_button = Signs.sign_button(_post, Rect2(70, 388, 412, 82), "MAIN SENDIRI", 34, Color("c4412f"), -0.022, 40.0, 21)
+	play_button = Signs.sign_button(_post, Rect2(70, 388, 412, 82), "MAIN SENDIRI", 34, Signs.RED, -0.022, 40.0, 21)
 	play_button.pressed.connect(func(): play_pressed.emit())
-	online_button = Signs.sign_button(_post, Rect2(92, 484, 388, 76), "MAIN BARENG", 30, Color("2f66b5"), 0.018, 36.0, 22)
+	online_button = Signs.sign_button(_post, Rect2(92, 484, 388, 76), "MAIN BARENG", 30, Signs.BLUE, 0.018, 36.0, 22)
 	online_button.pressed.connect(func(): online_pressed.emit())
-	var lesson := Signs.sign_button(_post, Rect2(62, 576, 204, 62), "LATIHAN", 21, Color("d99a2b"), 0.02, 0.0, 23)
+	var lesson := Signs.sign_button(_post, Rect2(62, 576, 204, 62), "LATIHAN", 21, Signs.GOLD, 0.02, 0.0, 23)
 	lesson.pressed.connect(func(): lesson_pressed.emit())
-	var help := Signs.sign_button(_post, Rect2(284, 572, 248, 62), "CARA BERMAIN", 17, Color("b0804e"), -0.025, 0.0, 24)
+	var help := Signs.sign_button(_post, Rect2(284, 572, 248, 62), "CARA BERMAIN", 17, Signs.TAN, -0.025, 0.0, 24)
 	help.pressed.connect(func(): help_pressed.emit())
 	_hanging.append_array([play_button, online_button, lesson, help])
 

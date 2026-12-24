@@ -16,6 +16,7 @@ const OnlineScreens := preload("res://scripts/online_screens.gd")
 const LessonScreens := preload("res://scripts/lesson_screens.gd")
 const NetBadge := preload("res://scripts/net_badge.gd")
 const MenuScreen := preload("res://scripts/menu_screen.gd")
+const PauseScreen := preload("res://scripts/pause_screen.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -55,7 +56,7 @@ var menu: MenuScreen
 var help_panel: Control
 var match_ui: Control
 var result: Control
-var pause_panel: Control
+var pause_panel: PauseScreen
 var play_button: Button
 var build_bar: ProgressBar
 var charge_bar: ProgressBar
@@ -90,11 +91,8 @@ var _again_button: Button
 var _lobby_button: Button
 var _leave_button: Button
 var _waiting: Label
-var _pause_title: Label
-var _pause_leave: Button
 var _tags: Control
 var _net: NetBadge
-var _sound_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -116,8 +114,7 @@ func show_menu() -> void:
 
 ## In a room there is no pausing, and leaving means leaving the room.
 func set_online(value: bool) -> void:
-	_pause_title.text = "Menu" if value else "Jeda"
-	_pause_leave.text = "Keluar dari Ruang" if value else "Menu Utama"
+	pause_panel.set_online(value)
 	if not value:
 		_net.hide()
 		set_tags([])
@@ -183,8 +180,7 @@ func set_status(message: String) -> void:
 
 func show_sound(on: bool) -> void:
 	menu.show_sound(on)
-	for button in _sound_buttons:
-		button.text = "Suara: %s" % ("Nyala" if on else "Mati")
+	pause_panel.show_sound(on)
 
 
 ## A comic burst at a point on the screen.
@@ -502,21 +498,11 @@ func _build_result() -> void:
 
 
 func _build_pause() -> void:
-	pause_panel = Ui.full(self, 0.5)
-	var box := Ui.card(pause_panel)
-	_pause_title = Ui.label(box, "Jeda", 40)
-	Ui.button(box, "Lanjut", Ui.RED, Ui.PAPER, 26, Vector2(320, 58)).pressed.connect(func(): pause_panel.hide())
-	Ui.button(box, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(320, 46)).pressed.connect(func(): help_panel.show())
-	_sound_button(box, Vector2(320, 46))
-	_pause_leave = Ui.button(box, "Menu Utama", Ui.PAPER, Ui.INK, 21, Vector2(320, 46))
-	_pause_leave.pressed.connect(func(): menu_pressed.emit())
-
-
-func _sound_button(parent: Node, min_size: Vector2) -> Button:
-	var button := Ui.button(parent, "Suara: Nyala", Ui.PAPER, Ui.INK, 19, min_size)
-	button.pressed.connect(func(): sound_toggled.emit())
-	_sound_buttons.append(button)
-	return button
+	pause_panel = PauseScreen.new()
+	add_child(pause_panel)
+	pause_panel.help_pressed.connect(func(): help_panel.show())
+	pause_panel.sound_pressed.connect(func(): sound_toggled.emit())
+	pause_panel.leave_pressed.connect(func(): menu_pressed.emit())
 
 
 func _build_help() -> void:
