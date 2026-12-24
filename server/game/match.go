@@ -189,7 +189,7 @@ func (m *Match) Step(inputs map[int]Input) []Event {
 		return m.events
 	}
 	m.stepSandal()
-	m.stepPickup(cmds)
+	m.stepPickup()
 	m.stepRebuild(cmds)
 	m.stepRoundEnd()
 	return m.events
@@ -449,14 +449,16 @@ func (m *Match) hold(id int) {
 	m.emit("pickup", id)
 }
 
-func (m *Match) stepPickup(cmds []Input) {
+// stepPickup hands a loose sandal to the nearest defender within reach. There is
+// no button for it: walking up to it is enough.
+func (m *Match) stepPickup() {
 	s := &m.Sandal
-	if s.State != SandalLoose || s.Y > 1.2 {
+	if s.State != SandalLoose || s.Y > 1.2 || s.Y < 0 {
 		return
 	}
 	best, bestD := -1, m.Cfg.PickupReach
 	for _, p := range m.Players {
-		if p.Team == m.AttackTeam || !cmds[p.ID].Interact {
+		if p.Team == m.AttackTeam {
 			continue
 		}
 		if d := math.Hypot(s.X-p.X, s.Z-p.Z); d < bestD {

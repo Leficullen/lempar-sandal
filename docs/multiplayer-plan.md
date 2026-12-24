@@ -11,7 +11,7 @@ current.
 | 3 client and lobby | Done between two browser tabs. Two devices need HTTPS, so that check moves to milestone 6 |
 | 4 interpolation | Done; tried with about 120 ms round trip and 1% stalls. No prediction yet |
 | 5 rejoin and errors | Done |
-| 6 deployment | Image built and run on a Mac; [steps](deployment.md) for Coolify not tried. Chosen: Cloudflare Tunnel, Coolify, anyone with a room code, 5 rooms, nicknames only |
+| 6 deployment | Deployed behind nginx and a Cloudflare Tunnel; see [steps](deployment.md). Capacity not measured there |
 | 7 playtest | Not started |
 
 ## Goal
@@ -39,7 +39,7 @@ browser ──HTTPS──> reverse proxy or tunnel ──> one Go program
 
 - **One program, no database, no accounts.** A player types a nickname. Rooms
   live in memory and vanish on restart.
-- **One goroutine per room** owns its `Match` and steps it 30 times a second.
+- **One goroutine per room** owns its `Match` and steps it 60 times a second.
   Connections pass inputs to it through a channel, so the rules need no locks.
 - **The server decides everything.** The browser sends movement, aim and button
   presses; it never reports positions or hits.

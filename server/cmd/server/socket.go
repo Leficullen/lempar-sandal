@@ -17,9 +17,9 @@ import (
 
 const (
 	maxMessage      = 1024 // bytes; the largest real message is an input of under 200
-	queue           = 256  // messages waiting to be written before a player is dropped
-	messageRate     = 90   // per second; a browser sends about 30
-	messageBurst    = 300  // what a stalled connection may deliver at once
+	queue           = 512  // messages waiting to be written before a player is dropped
+	messageRate     = 180  // per second; a browser sends about 60
+	messageBurst    = 600  // what a stalled connection may deliver at once
 	perAddress      = 20   // connections; a full 7 vs 7 behind one router is 14
 	roomsPerAddress = 2    // so that one visitor cannot take every room
 	pingEvery       = 10 * time.Second

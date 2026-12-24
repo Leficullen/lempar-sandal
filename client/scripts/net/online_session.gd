@@ -11,8 +11,8 @@ signal refused_action(message: String)  # in the room, but not allowed
 
 const Snapshots := preload("res://scripts/net/snapshots.gd")
 const Interpolation := preload("res://scripts/net/interpolation.gd")
-const VERSION := 1  # must match room.Version on the server
-const TICK := 1.0 / 30.0
+const VERSION := 2  # must match room.Version on the server
+const TICK := Snapshots.TICK
 const RETRY_EVERY := 2.0
 const GIVE_UP := 60.0
 const CONNECT_LIMIT := 8.0
@@ -23,6 +23,7 @@ var token := ""
 var id := -1
 var room := {}
 var ping_ms := -1
+var server_late_ms := 0
 
 var _peer: WebSocketPeer
 var _name := ""
@@ -33,6 +34,7 @@ var _wait := 0.0
 var _trying := 0.0
 var _send_wait := 0.0
 var _ping_wait := 0.0
+var _silent := 0.0  # seconds since the last answer to a ping
 var _view := Interpolation.new()
 
 
@@ -63,13 +65,24 @@ func is_host() -> bool:
 	return not room.is_empty() and int(room.host) == id
 
 
+## The ping now, or -1 when answers have stopped coming.
+func ping_now() -> int:
+	return ping_ms if _silent < 3.0 else -1
+
+
+## How unevenly snapshots arrive, in ms.
+func jitter_ms() -> int:
+	return roundi(_view.late * Snapshots.TICK * 1000.0)
+
+
 ## The same shape as the local session: {state, events, sent}.
 func advance(input: Dictionary, delta: float, paused: bool) -> Dictionary:
 	var out := {}
 	_send_wait -= delta
 	var urgent: bool = input.throw or input["pass"] or input.dodge
 	if _send_wait <= 0.0 or urgent:
-		_send_wait = TICK
+		# Carried over, so that a 60 fps screen sends every frame, not every other.
+		_send_wait = maxf(_send_wait + TICK, 0.0)
 		var message := input.duplicate()
 		if paused:  # the menu is open: stand still, the match goes on
 			message.merge({"mx": 0.0, "mz": 0.0, "interact": false}, true)
@@ -124,9 +137,10 @@ func _process(delta: float) -> void:
 				_greeted = true
 				send({"t": "hello", "v": VERSION, "name": _name})
 				send(_request)
+			_silent += delta
 			_ping_wait -= delta
 			if _ping_wait <= 0.0:
-				_ping_wait = 2.0
+				_ping_wait = 1.0
 				send({"t": "ping", "ts": Time.get_ticks_msec()})
 		WebSocketPeer.STATE_CLOSED:
 			_drop()
@@ -181,3 +195,5 @@ func _receive(message: Dictionary) -> void:
 				refused_action.emit(message.message)
 		"pong":
 			ping_ms = Time.get_ticks_msec() - int(message.ts)
+			server_late_ms = int(message.get("late", 0))
+			_silent = 0.0

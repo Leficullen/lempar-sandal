@@ -1,8 +1,8 @@
 # Lempar Sandal
 
 A browser game based on the Indonesian childhood game, built with Godot 4.8 and
-Go. **Status: early playable slice. Solo against bots, and online rooms that have
-only been tried on one computer. Not deployed.**
+Go. **Status: early playable slice. Solo against bots, and online rooms.
+Deployed; not yet playtested with people.**
 
 ## Requirements
 
@@ -38,6 +38,14 @@ Other devices need HTTPS: Godot's web build only runs on a secure address or on
 The server's flags (`go run ./cmd/server -help`) set the address, the limits,
 extra allowed origins and, behind a proxy, the header with the player's address.
 
+## Learning to play
+
+**Latihan** on the menu is a playable lesson: walk, throw, rebuild, dodge, pick
+up, pass and hit, one at a time, each with its keys drawn. Nothing can be lost,
+and any step can be skipped. A first visitor is offered it once, except when
+they arrive by an invite link. The steps live in `server/game/lesson.go`; their
+words in `client/scripts/lesson_screens.gd`.
+
 ## Controls
 
 | Input | Action |
@@ -46,12 +54,15 @@ extra allowed origins and, behind a proxy, the header with the player's address.
 | Mouse | Aim |
 | Hold left click, release | Throw |
 | Right click / Q | Pass to a teammate |
-| Hold E | Pick up the sandal (defender) or rebuild (attacker) |
+| Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
 | Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
 | Esc | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |
 | M | Sound on or off (remembered) |
 | F3 | Show frame rate and draw calls |
+
+In a room, the badge at the top right shows ping, how much it wavers (±) and the
+frame rate, and says whether the network, the device or the server is the trouble.
 
 ## Tests
 
@@ -131,7 +142,7 @@ steps are in [docs/assets.md](docs/assets.md).
 
 - Prediction of your own child online (your moves appear after the round trip
   plus 100 ms)
-- The deployment itself: the image works on a Mac, but Coolify and Cloudflare
-  are untried
-- Difficulty settings, volume control, gamepad and touch controls
+- On the deployed server: capacity, and a match between two real devices
+- Difficulty settings, volume control, gamepad and touch controls (the lesson's
+  key pictures will need touch versions)
 - Faces do not change expression

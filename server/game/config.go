@@ -2,7 +2,7 @@
 package game
 
 // TickRate is the number of simulation steps per second.
-const TickRate = 30
+const TickRate = 60
 
 // Config holds prototype tuning values. Distances are metres, times seconds.
 type Config struct {
@@ -70,7 +70,7 @@ func DefaultConfig(teamSize int) Config {
 		DodgeSpeed: 10, DodgeTime: 0.22, DodgeCooldown: 2.5,
 		PlaceTime: place, BuildReach: 1.4, PickupReach: 1.1, StaleTime: 15,
 		ThrowMinSpeed: 8, ThrowMaxSpeed: 16, PassSpeed: 11, MinHitSpeed: 4,
-		HitRadius: 0.5, StackRadius: 0.55,
+		HitRadius: 0.44, StackRadius: 0.55,
 		Obstacles: []Obstacle{
 			{X: 3.5, Z: -4.5, R: 0.8, Kind: "pohon"},
 			{X: -2.5, Z: 5, R: 0.7, Kind: "bangku"},

@@ -81,11 +81,15 @@ func (h *Hub) Count() int {
 func (h *Hub) run(r *Runner, room *Room) {
 	ticker := time.NewTicker(h.Step)
 	defer ticker.Stop()
+	last := time.Now()
 	for !room.Expired() {
 		select {
 		case f := <-r.cmds:
 			f(room)
 		case <-ticker.C:
+			now := time.Now()
+			room.Lagged(now.Sub(last) - h.Step)
+			last = now
 			room.Tick()
 		}
 	}

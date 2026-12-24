@@ -1,5 +1,7 @@
 package game
 
+import "math"
+
 // Snapshot is the render state sent to a client.
 type Snapshot struct {
 	Tick       int       `json:"tick"`
@@ -19,6 +21,8 @@ type Snapshot struct {
 	Players    []*Player `json:"players"`
 	Sandal     Sandal    `json:"sandal"`
 	Events     []Event   `json:"events"`
+	// Lesson is set only in the practice lesson.
+	Lesson *LessonState `json:"lesson,omitempty"`
 }
 
 // Snapshot captures the current state together with the given events.
@@ -34,3 +38,21 @@ func (m *Match) Snapshot(events []Event) Snapshot {
 		Events: events,
 	}
 }
+
+// Compact returns a copy with its numbers rounded to the millimetre, for
+// sending: full precision is noise that compression cannot shrink. The match
+// itself is not touched.
+func (s Snapshot) Compact() Snapshot {
+	players := make([]*Player, len(s.Players))
+	for i, p := range s.Players {
+		q := *p
+		q.X, q.Z, q.Yaw, q.DodgeCool = round3(q.X), round3(q.Z), round3(q.Yaw), round3(q.DodgeCool)
+		players[i] = &q
+	}
+	s.Players = players
+	s.Sandal.X, s.Sandal.Y, s.Sandal.Z = round3(s.Sandal.X), round3(s.Sandal.Y), round3(s.Sandal.Z)
+	s.Timer, s.Progress = round3(s.Timer), round3(s.Progress)
+	return s
+}
+
+func round3(v float64) float64 { return math.Round(v*1000) / 1000 }

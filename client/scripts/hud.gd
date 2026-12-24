@@ -9,9 +9,12 @@ signal sound_toggled
 signal clicked  # any button, for the tap sound
 signal online_pressed
 signal lobby_pressed
+signal lesson_pressed
 
 const Ui := preload("res://scripts/art/ui_style.gd")
 const OnlineScreens := preload("res://scripts/online_screens.gd")
+const LessonScreens := preload("res://scripts/lesson_screens.gd")
+const NetBadge := preload("res://scripts/net_badge.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -30,7 +33,8 @@ berjalan.
 WASD / panah: jalan        Mouse: arah
 Tahan klik kiri lalu lepas: lempar
 Klik kanan / Q: oper ke teman
-Tahan E: ambil sandal (penjaga) atau susun sandal (penyerang)
+Penjaga: dekati sandal lempar untuk mengambilnya
+Tahan E: susun sandal (penyerang)
 Spasi: menghindar          Esc: menu
 Roda mouse: perbesar / perkecil          M: suara nyala / mati"""
 ## Shouts: size, burst colour, text colour, tilt. Kept small, so that they
@@ -43,6 +47,7 @@ const SHOUTS := {
 	"susun": [17, Ui.PAPER, Ui.RED, -0.06],
 	"jadi": [21, Ui.GREEN, Ui.PAPER, -0.06],
 	"meleset": [16, Ui.PAPER_DARK, Ui.INK, 0.05],
+	"awas": [20, Ui.RED, Ui.PAPER, -0.06],
 }
 
 var menu: Control
@@ -57,6 +62,7 @@ var charge_bar: ProgressBar
 var team_size := 3
 var online := OnlineScreens.new()
 var online_button: Button
+var lesson := LessonScreens.new()
 
 var _score: Array[Label] = []
 var _timer: Label
@@ -87,7 +93,7 @@ var _waiting: Label
 var _pause_title: Label
 var _pause_leave: Button
 var _tags: Control
-var _ping: Label
+var _net: NetBadge
 var _sound_buttons: Array[Button] = []
 
 
@@ -95,6 +101,7 @@ func _ready() -> void:
 	_build_match()
 	_build_menu()
 	_build_result()
+	add_child(lesson)  # under the pause menu, over everything before it
 	_build_pause()
 	add_child(online)
 	_build_help()
@@ -112,7 +119,7 @@ func set_online(value: bool) -> void:
 	_pause_title.text = "Menu" if value else "Jeda"
 	_pause_leave.text = "Keluar dari Ruang" if value else "Menu Utama"
 	if not value:
-		set_ping(-1)
+		_net.hide()
 		set_tags([])
 
 
@@ -121,9 +128,10 @@ func show_lobby(room: Dictionary, me: int, link: String) -> void:
 	online.show_lobby(room, me, link)
 
 
-func set_ping(ms: int) -> void:
-	_ping.visible = ms >= 0
-	_ping.text = "ping %d ms" % ms
+## The connection, shown only in a room.
+func set_net(ping: int, jitter: int, server_late: int) -> void:
+	_net.show()
+	_net.update(ping, jitter, server_late, int(Engine.get_frames_per_second()))
 
 
 ## Names over other people's children: [screen position, name] pairs.
@@ -254,11 +262,37 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 		elif holding:
 			hint = "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
 		else:
-			hint = "Dekati sandal lempar dan tahan E untuk mengambil."
+			hint = "Dekati sandal lempar untuk mengambilnya."
 	if _hint_text.text != hint:
 		_hint_text.text = hint
 		_hint.size = Vector2.ZERO
 	_hint.visible = hint != ""
+
+
+## The lesson has its own instructions, so the match's score, clock and hints
+## stay away. `value` false brings them back.
+func set_lesson(value: bool) -> void:
+	for part in [_score[0].get_parent(), _score[1].get_parent(), _timer_chip, _round.get_parent(),
+			_stack_title.get_parent(), _side_title.get_parent(), _hint]:
+		part.visible = not value
+	_dodge_card.visible = false
+	build_bar.visible = false
+
+
+## The lesson's counterpart of update_match.
+func update_lesson(state: Dictionary, you: Dictionary, delta: float) -> void:
+	_banner_time -= delta
+	_banner.visible = _banner_time > 0.0
+	var step: String = state.lesson.step
+	lesson.update(state.lesson)
+	_stack_title.get_parent().visible = step == "build"
+	_stack_title.text = "SUSUNAN  %d/3" % state.placed
+	for i in 3:
+		var built: bool = state.standing or i < state.placed
+		_set_icon(_stack_icons[i], Ui.PAPER if built else Ui.PAPER_DARK, STACK_COLORS[i] if built else FADED)
+	build_bar.visible = state.progress > 0.0
+	build_bar.value = state.progress
+	_update_dodge(step == "dodge" and you.alive, false, float(you.get("dodgeCool", 0.0)))
 
 
 ## Seconds the dodge needs to recharge, from the match config.
@@ -300,6 +334,7 @@ func _show_only(which: Control) -> void:
 	for c in [menu, match_ui, result, pause_panel, help_panel]:
 		c.visible = c == which
 	online.close()
+	lesson.close()
 	if which != match_ui:
 		for burst in _shouts.get_children():
 			burst.queue_free()
@@ -424,9 +459,10 @@ func _build_match() -> void:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tags = Ui.full(match_ui)
 	_shouts = Ui.full(match_ui)
-	_ping = Ui.label(match_ui, "", 14, Ui.PAPER, 6)
-	_pin(_ping, Vector2(0, 1), Rect2(12, -54, 110, 22))
-	_ping.hide()
+	_net = NetBadge.new()
+	match_ui.add_child(_net)
+	_pin(_net, Vector2(1, 0), Rect2(-204, 132, 186, 34))  # under the right card
+	_net.hide()
 
 
 func _build_menu() -> void:
@@ -455,7 +491,11 @@ func _build_menu() -> void:
 	play_button.pressed.connect(func(): play_pressed.emit(team_size))
 	online_button = Ui.button(box, "Main Bareng (Buat / Gabung Ruang)", Ui.BLUE, Ui.PAPER, 19, Vector2(380, 50))
 	online_button.pressed.connect(func(): online_pressed.emit())
-	Ui.button(box, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(380, 46)).pressed.connect(func(): help_panel.show())
+	var learn := HBoxContainer.new()
+	learn.add_theme_constant_override("separation", 10)
+	box.add_child(learn)
+	Ui.button(learn, "Latihan", Ui.YELLOW, Ui.INK, 21, Vector2(185, 46)).pressed.connect(func(): lesson_pressed.emit())
+	Ui.button(learn, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(185, 46)).pressed.connect(func(): help_panel.show())
 	status_label = Ui.label(box, "", 15, Ui.RED)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.custom_minimum_size = Vector2(440, 0)

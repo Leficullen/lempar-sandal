@@ -2,7 +2,6 @@ extends Node3D
 ## Client flow: reads input, asks the Go simulation to advance, draws the result.
 ## No game rules live here.
 
-const TICK := 1.0 / 30.0
 const YOU_RING := preload("res://shaders/you_ring.gdshader")
 const MoveFx := preload("res://scripts/art/move_fx.gd")
 const Snapshots := preload("res://scripts/net/snapshots.gd")
@@ -40,6 +39,9 @@ var _ring_fill: ShaderMaterial
 var move_fx: MoveFx
 var aim: AimGuide
 var cfg := {}
+var lesson_step := ""  # "" outside the practice lesson
+var _praised := false
+var _goal: MeshInstance3D  # the green ring the lesson points with
 var state := {}
 var you := 0
 var playing := false
@@ -66,6 +68,12 @@ func _ready() -> void:
 		else:
 			start_match(cfg.teamSize))
 	hud.menu_pressed.connect(_to_menu)
+	hud.lesson_pressed.connect(start_lesson)
+	hud.lesson.start_pressed.connect(start_lesson)
+	hud.lesson.offer_declined.connect(func(): _remember("lempar.lesson", "later"))
+	hud.lesson.skip_pressed.connect(func(): session.skip_step())
+	hud.lesson.play_pressed.connect(func(): start_match(hud.team_size))
+	hud.lesson.menu_pressed.connect(_to_menu)
 	_connect_online_screens()
 	if OS.has_feature("web"):
 		js = JavaScriptBridge.get_interface("window")
@@ -80,6 +88,9 @@ func _ready() -> void:
 			_aim_camera(Vector3.ZERO, cfg.get("fieldHalfW", 13.0)))
 	hud.online_button.disabled = _server_url() == ""
 	_follow_invite()
+	# A first visitor is offered the lesson, unless a friend's link brought them.
+	if js and _wanted_code == "" and _recall("lempar.lesson") == "":
+		hud.lesson.offer()
 
 
 func _setup_input() -> void:
@@ -147,6 +158,16 @@ func start_match(team_size: int) -> void:
 	_begin(data.config, data.you, data.state)
 
 
+func start_lesson() -> void:
+	if js == null or not js.lsReady:
+		hud.set_status("Simulasi belum siap. %s" % (js.lsError if js else ""))
+		return
+	_remember("lempar.lesson", "seen")  # offered once is enough
+	session = LocalSession.new(js)
+	var data: Dictionary = session.start_lesson()
+	_begin(data.config, data.you, data.state)
+
+
 ## Shows a match that the current session has just started or rejoined.
 func _begin(config: Dictionary, player: int, first: Dictionary) -> void:
 	cfg = config
@@ -163,7 +184,10 @@ func _begin(config: Dictionary, player: int, first: Dictionary) -> void:
 	hud.set_online(online != null)
 	hud.result_buttons(online != null, online != null and online.is_host())
 	shown_round = state.round
-	_announce_round()
+	lesson_step = ""
+	hud.set_lesson(state.has("lesson"))
+	if not state.has("lesson"):
+		_announce_round()
 
 
 func _to_menu() -> void:
@@ -173,6 +197,7 @@ func _to_menu() -> void:
 		_set_address("")
 		_wanted_code = ""
 	playing = false
+	lesson_step = ""
 	hud.set_online(false)
 	hud.show_menu()
 
@@ -342,6 +367,17 @@ func _spawn(s: Dictionary) -> void:
 	you_ring.add_child(ring)
 	aim = AimGuide.new()
 	actors.add_child(aim)
+	_goal = MeshInstance3D.new()
+	var goal_plane := PlaneMesh.new()
+	goal_plane.size = Vector2(2.0, 2.0)
+	_goal.mesh = goal_plane
+	var green := ShaderMaterial.new()
+	green.shader = YOU_RING
+	green.set_shader_parameter("ready", Color("8dff5a"))
+	_goal.material_override = green
+	_goal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_goal.visible = false
+	actors.add_child(_goal)
 	move_fx = MoveFx.new()
 	move_fx.dodged.connect(func(id: int): sounds.play("pass", -2.0 if id == you else -10.0, 1.5))
 	actors.add_child(move_fx)
@@ -362,7 +398,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.help_panel.hide()
 		else:
 			hud.pause_panel.visible = not hud.pause_panel.visible
-	if hud.pause_panel.visible or hud.result.visible:
+	if hud.pause_panel.visible or hud.result.visible or hud.lesson.done_shown:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -418,6 +454,8 @@ func _process(delta: float) -> void:
 		sandals.reset()
 		move_fx.clear()
 		_announce_round()
+	if state.has("lesson"):
+		_follow_lesson()
 	for ev in events:
 		if ev.type == "pickup" and sandal_was == "pass":
 			kids[int(ev.player)].was_holding = true  # a catch, not a stoop to pick up
@@ -426,19 +464,40 @@ func _process(delta: float) -> void:
 	_draw(delta)
 	move_fx.update(kids, state.players, 0.0 if paused else delta)
 	_footsteps(delta)
-	hud.update_match(state, state.players[you], delta)
+	if state.has("lesson"):
+		hud.update_lesson(state, state.players[you], delta)
+	else:
+		hud.update_match(state, state.players[you], delta)
 	hud.charge_bar.visible = charge >= 0.0
 	hud.charge_bar.value = maxf(charge, 0.0)
 
 
+## Starts each step of the lesson cleanly, and celebrates its end.
+func _follow_lesson() -> void:
+	var lesson: Dictionary = state.lesson
+	if lesson.step != lesson_step:
+		lesson_step = lesson.step
+		charge = -1.0
+		sandals.reset()
+		move_fx.clear()
+		hud.flash("", 0.0)
+		for i in kids.size():  # the step has moved them: no sliding across
+			kids[i].position = Vector3(state.players[i].x, 0, state.players[i].z)
+		if lesson_step == "done":
+			sounds.play("win")
+	if lesson.solved and not _praised:
+		sounds.play("place", 0.0, 1.3)
+	_praised = lesson.solved
+
+
 func _draw(delta: float) -> void:
-	var smooth := 1.0 - exp(-22.0 * delta)
+	var smooth := 1.0 - exp(-30.0 * delta)
 	var benched := [0, 0]
 	for i in kids.size():
 		var p: Dictionary = state.players[i]
 		var kid := kids[i]
 		var target := Vector3(p.x, 0, p.z)
-		if not p.alive and kid.down_t >= 1.4:  # sit along the near edge
+		if not p.alive and kid.down_t >= 1.4 and not state.has("lesson"):  # sit along the near edge
 			target = Vector3(-cfg.fieldHalfW + 2.0 + benched[p.team] * 1.0 + p.team * 9.0, 0, cfg.fieldHalfH + 0.9)
 			benched[p.team] += 1
 			kid.position = target
@@ -455,6 +514,16 @@ func _draw(delta: float) -> void:
 	_ring_fill.set_shader_parameter("fill", 1.0 - cool / cfg.dodgeCooldown)
 
 	sandals.update(state, kids, delta)
+	var lesson: Dictionary = state.get("lesson", {})
+	var cast: Array = lesson.get("cast", [])
+	for i in kids.size():
+		kids[i].visible = lesson.is_empty() or float(i) in cast
+	sandals.flying.visible = state.sandal.y > -1.0  # a lesson step may have no use for it
+	var target = lesson.get("target")
+	_goal.visible = target != null
+	if target != null:
+		_goal.position = Vector3(target.x, 0.05, target.z)
+		_goal.scale = Vector3.ONE * (1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.006))
 
 	var s: Dictionary = state.sandal
 	aim.visible = s.holder == you and state.players[you].alive
@@ -485,7 +554,7 @@ func _name_friends() -> void:
 		if i >= 0 and i != you and i < kids.size() and int(state.players[i].team) == int(state.players[you].team):
 			tags.append([camera.unproject_position(kids[i].position + Vector3(0, 1.9, 0)), member.name])
 	hud.set_tags(tags)
-	hud.set_ping(online.ping_ms)
+	hud.set_net(online.ping_now(), online.jitter_ms(), online.server_late_ms)
 
 
 ## Only your own child's steps: a whole team's would be a din.
@@ -510,9 +579,10 @@ func _result_sound(winner: int) -> void:
 
 
 func _announce_round() -> void:
-	var role := "menyerang" if state.attackTeam == state.players[you].team else "menjaga"
+	var role := "PENYERANG: robohkan dan susun!" if state.attackTeam == state.players[you].team \
+		else "PENJAGA: kenai lawan!"
 	var title := "Babak %d" % (state.round + 1) if state.round < state.rounds else "Babak tambahan"
-	hud.flash("%s - Kamu %s!" % [title, role], 2.5)
+	hud.flash("%s - Kamu %s" % [title, role], 3.0)
 
 
 func _on_event(type: String, player: int) -> void:
@@ -539,6 +609,8 @@ func _on_event(type: String, player: int) -> void:
 		"place":
 			sounds.play("place", 0.0, 1.0 + 0.12 * state.placed)
 			_shout("SUSUN %d/3" % state.placed, "jadi" if state.placed >= 3 else "susun", Vector3.ZERO)
+		"aim":
+			_shout("AWAS!", "awas", kid.position)
 		"miss":
 			sounds.play("miss", -4.0)
 			_shout("MELESET!", "meleset", kid.position)

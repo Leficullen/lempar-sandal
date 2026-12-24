@@ -9,6 +9,7 @@ import (
 	mrand "math/rand/v2"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/Leficullen/lempar-sandal/server/game"
@@ -49,6 +50,17 @@ type Room struct {
 	host    int
 	match   *game.Match
 	empty   int // ticks with nobody connected
+
+	late, lateBefore, lateSteps int // worst late step, this second and last
+}
+
+// Lagged notes how late a step ran. Pings report the worst of the last second or
+// two, so that players can tell a slow server from a slow connection.
+func (r *Room) Lagged(by time.Duration) {
+	r.late = max(r.late, int(by.Milliseconds()))
+	if r.lateSteps++; r.lateSteps >= game.TickRate {
+		r.lateBefore, r.late, r.lateSteps = r.late, 0, 0
+	}
 }
 
 // New makes an empty room. A size other than 5 or 7 means 3 a side.
@@ -144,7 +156,7 @@ func (r *Room) Handle(id int, msg ClientMessage) {
 			r.empty = emptyLimit
 		}
 	case "ping":
-		send(m, pongMessage{"pong", msg.TS})
+		send(m, pongMessage{"pong", msg.TS, max(r.late, r.lateBefore)})
 	}
 	if e, ok := err.(Error); ok {
 		send(m, errorMessage{"error", e.Code, e.Message})
@@ -168,7 +180,7 @@ func (r *Room) Disconnect(id int, conn Conn) {
 	r.broadcastRoom()
 }
 
-// Tick advances the room by 1/30 s. The match waits while nobody is connected.
+// Tick advances the room by one step. The match waits while nobody is connected.
 func (r *Room) Tick() {
 	if !slices.ContainsFunc(r.members, func(m *member) bool { return m.Online }) {
 		r.empty++
@@ -292,7 +304,7 @@ func (r *Room) backToLobby(m *member) error {
 // sendSnapshot skips the silent. A hidden browser tab stops running the game
 // but still receives, until its buffer overflows and messages are lost.
 func (r *Room) sendSnapshot(s game.Snapshot) {
-	b := encode(snapshotMessage{"snapshot", s})
+	b := encode(snapshotMessage{"snapshot", s.Compact()})
 	for _, m := range r.members {
 		if m.conn != nil && m.quiet <= awayAfter {
 			m.conn.Send(b)
@@ -310,11 +322,11 @@ func (r *Room) catchUp(m *member) {
 	if r.match.Phase == game.PhaseMatchEnd {
 		events = []game.Event{{Type: "matchEnd", Player: -1}}
 	}
-	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events)})
+	send(m, snapshotMessage{"snapshot", r.match.Snapshot(events).Compact()})
 }
 
 func (r *Room) sendStart(m *member) {
-	send(m, startMessage{"start", r.match.Cfg, m.Player, r.match.Snapshot(nil)})
+	send(m, startMessage{"start", r.match.Cfg, m.Player, r.match.Snapshot(nil).Compact()})
 }
 
 func (r *Room) remove(m *member) {
