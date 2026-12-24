@@ -138,6 +138,11 @@ func (r *Room) Handle(id int, msg ClientMessage) {
 		err = r.backToLobby(m)
 	case "leave":
 		r.remove(m)
+		// Leaving on purpose frees the room at once; a dropped connection or
+		// a reload gets two minutes to come back.
+		if len(r.members) == 0 {
+			r.empty = emptyLimit
+		}
 	case "ping":
 		send(m, pongMessage{"pong", msg.TS})
 	}

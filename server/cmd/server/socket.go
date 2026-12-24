@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -15,13 +16,14 @@ import (
 )
 
 const (
-	maxMessage   = 1024 // bytes; the largest real message is an input of under 200
-	queue        = 256  // messages waiting to be written before a player is dropped
-	messageRate  = 90   // per second; a browser sends about 30
-	messageBurst = 300  // what a stalled connection may deliver at once
-	perAddress   = 20   // connections; a full 7 vs 7 behind one router is 14
-	pingEvery    = 10 * time.Second
-	patience     = 10 * time.Second
+	maxMessage      = 1024 // bytes; the largest real message is an input of under 200
+	queue           = 256  // messages waiting to be written before a player is dropped
+	messageRate     = 90   // per second; a browser sends about 30
+	messageBurst    = 300  // what a stalled connection may deliver at once
+	perAddress      = 20   // connections; a full 7 vs 7 behind one router is 14
+	roomsPerAddress = 2    // so that one visitor cannot take every room
+	pingEvery       = 10 * time.Second
+	patience        = 10 * time.Second
 )
 
 // sockets serves the WebSocket endpoint.
@@ -30,12 +32,19 @@ type sockets struct {
 	origins []string // extra hosts allowed to connect, besides the page's own
 	ipFrom  string   // header holding the player's address behind a proxy
 
+	perAddress, roomsPerAddress int
+
 	mu    sync.Mutex
-	count map[string]int
+	count map[string]int // open connections by address
+	rooms map[string]int // open rooms by the address that created them
 }
 
 func newSockets(hub *room.Hub, origins []string, ipFrom string) *sockets {
-	return &sockets{hub: hub, origins: origins, ipFrom: ipFrom, count: map[string]int{}}
+	return &sockets{
+		hub: hub, origins: origins, ipFrom: ipFrom,
+		perAddress: perAddress, roomsPerAddress: roomsPerAddress,
+		count: map[string]int{}, rooms: map[string]int{},
+	}
 }
 
 // client is one connection as a room sees it.
@@ -86,7 +95,7 @@ func (s *sockets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(ctx, conn, room.ErrVersion)
 		return
 	}
-	runner, id, err := s.enterRoom(ctx, conn, c, hello.Name)
+	runner, id, err := s.enterRoom(ctx, conn, c, hello.Name, address)
 	if err != nil {
 		if e, ok := err.(room.Error); ok {
 			refuse(ctx, conn, e)
@@ -115,7 +124,7 @@ func (s *sockets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // enterRoom reads the create or join request that follows hello.
-func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client, name string) (*room.Runner, int, error) {
+func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client, name, address string) (*room.Runner, int, error) {
 	msg, ok := read(ctx, conn, patience)
 	if !ok {
 		return nil, 0, context.Canceled
@@ -124,7 +133,7 @@ func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client
 	var err error
 	switch msg.T {
 	case "create":
-		runner, err = s.hub.Create(msg.Size)
+		runner, err = s.create(msg.Size, address)
 	case "join":
 		runner, err = s.hub.Find(strings.ToUpper(strings.TrimSpace(msg.Code)))
 	default:
@@ -138,6 +147,32 @@ func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client
 		return nil, 0, room.ErrNoRoom
 	}
 	return runner, id, err
+}
+
+// create opens a room and counts it against the address until it closes.
+func (s *sockets) create(size int, address string) (*room.Runner, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// A full server says so to everyone, whoever filled it.
+	if s.hub.Count() < s.hub.Max && s.rooms[address] >= s.roomsPerAddress {
+		return nil, room.ErrMyRooms
+	}
+	runner, err := s.hub.Create(size)
+	if err != nil {
+		return nil, err
+	}
+	s.rooms[address]++
+	// The address also shows whether the proxy header is set up.
+	log.Printf("room opened by %s, %d open", address, s.hub.Count())
+	go func() {
+		<-runner.Done()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.rooms[address]--; s.rooms[address] <= 0 {
+			delete(s.rooms, address)
+		}
+	}()
+	return runner, nil
 }
 
 // read waits for one message; limit 0 waits as long as the connection lives.
@@ -210,7 +245,7 @@ func (s *sockets) address(r *http.Request) string {
 func (s *sockets) enter(address string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.count[address] >= perAddress {
+	if s.count[address] >= s.perAddress {
 		return false
 	}
 	s.count[address]++

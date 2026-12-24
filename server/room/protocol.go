@@ -89,5 +89,6 @@ var (
 	ErrNotHost  = Error{"notHost", "Hanya tuan rumah yang bisa melakukan itu."}
 	ErrNoRoom   = Error{"noRoom", "Ruang tidak ditemukan."}
 	ErrBusy     = Error{"busy", "Server sedang penuh, coba lagi nanti."}
+	ErrMyRooms  = Error{"myRooms", "Kamu sudah membuat terlalu banyak ruang. Tunggu sebentar."}
 	ErrVersion  = Error{"version", "Versi game sudah berubah. Muat ulang halaman."}
 )

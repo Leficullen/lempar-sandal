@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -19,11 +20,7 @@ func routes(dir string, hub *room.Hub, ws *sockets) http.Handler {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "ok, %d rooms\n", hub.Count())
 	})
-	files := http.FileServer(http.Dir(dir))
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
-		files.ServeHTTP(w, r)
-	})
+	mux.Handle("/", files(dir))
 	return mux
 }
 
@@ -33,6 +30,9 @@ func main() {
 	rooms := flag.Int("max-rooms", 10, "rooms open at once")
 	origins := flag.String("origins", "", "comma separated hosts whose pages may connect, besides this server's own")
 	ipFrom := flag.String("client-ip-header", "", "header with the player's address, only behind a proxy that sets it")
+	connections := flag.Int("per-address", perAddress, "connections open at once from one address")
+	created := flag.Int("rooms-per-address", roomsPerAddress, "rooms open at once that one address created")
+	fromEnvironment()
 	flag.Parse()
 
 	var allowed []string
@@ -40,11 +40,26 @@ func main() {
 		allowed = strings.Split(*origins, ",")
 	}
 	hub := room.NewHub(*rooms)
+	ws := newSockets(hub, allowed, *ipFrom)
+	ws.perAddress, ws.roomsPerAddress = *connections, *created
 	server := &http.Server{
 		Addr:              *addr,
-		Handler:           routes(*dir, hub, newSockets(hub, allowed, *ipFrom)),
+		Handler:           routes(*dir, hub, ws),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("serving %s on http://%s", *dir, *addr)
 	log.Fatal(server.ListenAndServe())
+}
+
+// fromEnvironment lets each flag come from the environment too, such as
+// -max-rooms from LEMPAR_MAX_ROOMS. The command line wins.
+func fromEnvironment() {
+	flag.VisitAll(func(f *flag.Flag) {
+		name := "LEMPAR_" + strings.ToUpper(strings.ReplaceAll(f.Name, "-", "_"))
+		if value := os.Getenv(name); value != "" {
+			if err := f.Value.Set(value); err != nil {
+				log.Fatalf("%s: %v", name, err)
+			}
+		}
+	})
 }

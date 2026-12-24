@@ -28,6 +28,9 @@ type Runner struct {
 	done chan struct{}
 }
 
+// Done is closed once the room has closed.
+func (r *Runner) Done() <-chan struct{} { return r.done }
+
 // Do runs f on the room's goroutine and waits for it. It reports false, without
 // running f, when the room has closed.
 func (r *Runner) Do(f func(*Room)) bool {

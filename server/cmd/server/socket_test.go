@@ -178,3 +178,28 @@ func TestAddressLimit(t *testing.T) {
 		t.Fatalf("address: %q", got)
 	}
 }
+
+func TestOneAddressCannotTakeEveryRoom(t *testing.T) {
+	hub := room.NewHub(5)
+	server := httptest.NewServer(routes(t.TempDir(), hub, newSockets(hub, nil, "")))
+	t.Cleanup(server.Close)
+	create := map[string]any{"t": "create", "size": 3}
+	first := dial(t, server)
+	first.hello(create)
+	dial(t, server).hello(create)
+	third := dial(t, server)
+	third.send(map[string]any{"t": "hello", "v": room.Version, "name": "A"})
+	third.send(create)
+	if m := third.until("error", nil); m.Code != room.ErrMyRooms.Code {
+		t.Fatalf("a third room: %+v", m)
+	}
+	// Leaving on purpose closes the room and gives the place back.
+	first.send(map[string]any{"t": "leave"})
+	for start := time.Now(); hub.Count() > 1; time.Sleep(time.Millisecond) {
+		if time.Since(start) > 5*time.Second {
+			t.Fatal("the room stayed open after its last player left")
+		}
+	}
+	time.Sleep(50 * time.Millisecond) // the place is freed just after
+	dial(t, server).hello(create)
+}
