@@ -3,6 +3,8 @@ extends Node3D
 ## Draws the throwing sandal and the stack: what they do between the positions
 ## the simulation reports. Nothing here decides a hit or a point.
 
+signal landed
+
 const Props := preload("res://scripts/art/props.gd")
 const Fx := preload("res://scripts/art/sandal_fx.gd")
 
@@ -148,6 +150,7 @@ func _pose_loose(sandal_state: String, delta: float) -> void:
 	if _was_high:
 		_was_high = false
 		_fx.dust(flying.position, 9, 1.1)
+		landed.emit()
 	_skid_dust -= delta
 	if speed > 2.0 and _skid_dust <= 0.0:
 		_skid_dust = 0.07

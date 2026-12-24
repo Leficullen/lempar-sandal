@@ -5,6 +5,8 @@ extends CanvasLayer
 signal play_pressed(team_size: int)
 signal menu_pressed
 signal rematch_pressed
+signal sound_toggled
+signal clicked  # any button, for the tap sound
 
 const Ui := preload("res://scripts/art/ui_style.gd")
 const TEAMS := ["MERAH", "BIRU"]
@@ -27,7 +29,7 @@ Tahan klik kiri lalu lepas: lempar
 Klik kanan / Q: oper ke teman
 Tahan E: ambil sandal (penjaga) atau susun sandal (penyerang)
 Spasi: menghindar          Esc: menu
-Roda mouse: perbesar / perkecil"""
+Roda mouse: perbesar / perkecil          M: suara nyala / mati"""
 ## Shouts: size, burst colour, text colour, tilt.
 const SHOUTS := {
 	"brak": [52, Ui.YELLOW, Ui.RED, -0.12],
@@ -68,6 +70,7 @@ var _marker: Control
 var _shouts: Control
 var _result_title: Label
 var _result_score: Array[Label] = []
+var _sound_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -76,6 +79,8 @@ func _ready() -> void:
 	_build_result()
 	_build_pause()
 	_build_help()
+	for button in find_children("*", "Button", true, false):
+		button.pressed.connect(func(): clicked.emit())
 	show_menu()
 
 
@@ -101,6 +106,11 @@ func flash(message: String, seconds := 1.8) -> void:
 	_banner_text.text = message
 	_banner_time = seconds
 	_banner.size = Vector2.ZERO  # shrink to the new text
+
+
+func show_sound(on: bool) -> void:
+	for button in _sound_buttons:
+		button.text = "Suara: %s" % ("Nyala" if on else "Mati")
 
 
 ## A comic burst at a point on the screen.
@@ -361,6 +371,9 @@ func _build_menu() -> void:
 	status_label = Ui.label(box, "", 15, Ui.RED)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.custom_minimum_size = Vector2(440, 0)
+	var sound := _sound_button(menu, Vector2(160, 44))
+	_pin(sound, Vector2(1, 0), Rect2(-176, 16, 160, 44))
+	sound.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _build_result() -> void:
@@ -386,7 +399,15 @@ func _build_pause() -> void:
 	Ui.label(box, "Jeda", 40)
 	Ui.button(box, "Lanjut", Ui.RED, Ui.PAPER, 26, Vector2(320, 58)).pressed.connect(func(): pause_panel.hide())
 	Ui.button(box, "Cara Bermain", Ui.PAPER, Ui.INK, 21, Vector2(320, 46)).pressed.connect(func(): help_panel.show())
+	_sound_button(box, Vector2(320, 46))
 	Ui.button(box, "Menu Utama", Ui.PAPER, Ui.INK, 21, Vector2(320, 46)).pressed.connect(func(): menu_pressed.emit())
+
+
+func _sound_button(parent: Node, min_size: Vector2) -> Button:
+	var button := Ui.button(parent, "Suara: Nyala", Ui.PAPER, Ui.INK, 19, min_size)
+	button.pressed.connect(func(): sound_toggled.emit())
+	_sound_buttons.append(button)
+	return button
 
 
 func _build_help() -> void:

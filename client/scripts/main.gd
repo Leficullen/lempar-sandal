@@ -11,7 +11,7 @@ const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -7.0, "buil
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
-	"pass": [KEY_Q], "interact": [KEY_E], "dodge": [KEY_SPACE], "pause": [KEY_ESCAPE],
+	"pass": [KEY_Q], "interact": [KEY_E], "dodge": [KEY_SPACE], "pause": [KEY_ESCAPE], "mute": [KEY_M],
 }
 
 var js  # browser window object
@@ -22,6 +22,8 @@ var env := Environment.new()
 var actors := Node3D.new()
 var kids: Array[Kid] = []
 var sandals: SandalView
+var sounds := Sounds.new()
+var _step_wait := 0.0
 var you_ring: Node3D
 var aim: AimGuide
 var cfg := {}
@@ -41,6 +43,10 @@ func _ready() -> void:
 	_setup_scene()
 	add_child(hud)
 	add_child(PerfOverlay.new())
+	add_child(sounds)
+	hud.show_sound(not sounds.muted)
+	hud.sound_toggled.connect(_toggle_sound)
+	hud.clicked.connect(func(): sounds.play("click"))
 	hud.play_pressed.connect(start_match)
 	hud.rematch_pressed.connect(func(): start_match(cfg.teamSize))
 	hud.menu_pressed.connect(func():
@@ -156,6 +162,7 @@ func _spawn(s: Dictionary) -> void:
 		actors.add_child(kid)
 		kids.append(kid)
 	sandals = SandalView.new()
+	sandals.landed.connect(func(): sounds.play("land", -4.0))
 	actors.add_child(sandals)
 
 	you_ring = Node3D.new()
@@ -176,7 +183,14 @@ func _spawn(s: Dictionary) -> void:
 	actors.add_child(aim)
 
 
+func _toggle_sound() -> void:
+	sounds.set_muted(not sounds.muted)
+	hud.show_sound(not sounds.muted)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("mute"):
+		_toggle_sound()
 	if not playing:
 		return
 	if event.is_action_pressed("pause"):
@@ -247,6 +261,7 @@ func _process(delta: float) -> void:
 			_shout("TANGKAP!", "tangkap", kids[int(ev.player)].position)
 		_on_event(ev.type, int(ev.player))
 	_draw(delta)
+	_footsteps(delta)
 	hud.update_match(state, state.players[you], delta)
 	hud.charge_bar.visible = charge >= 0.0
 	hud.charge_bar.value = maxf(charge, 0.0)
@@ -292,6 +307,27 @@ func _draw(delta: float) -> void:
 	hud.place_marker(camera.unproject_position(me.position + Vector3(0, 1.85, 0)))
 
 
+## Only your own child's steps: a whole team's would be a din.
+func _footsteps(delta: float) -> void:
+	var me: Dictionary = state.players[you]
+	if hud.pause_panel.visible or not (me.alive and me.moving):
+		_step_wait = 0.0
+		return
+	_step_wait -= delta
+	if _step_wait <= 0.0:
+		sounds.footstep()
+		_step_wait = 0.16 if me.dodging else 0.27
+
+
+## A tune and a cheer when your team takes it, a falling one when it does not.
+func _result_sound(winner: int) -> void:
+	if winner == int(state.players[you].team):
+		sounds.play("win")
+		sounds.play("cheer")
+	else:
+		sounds.play("lose")
+
+
 func _announce_round() -> void:
 	var role := "menyerang" if state.attackTeam == state.players[you].team else "menjaga"
 	var title := "Babak %d" % (state.round + 1) if state.round < state.rounds else "Babak tambahan"
@@ -304,25 +340,35 @@ func _on_event(type: String, player: int) -> void:
 	sandals.on_event(type, kid, state)
 	match type:
 		"throw", "pass":
+			sounds.play(type)
 			kid.throw_anim()
 			_shout("SYUUT!", "syuut", kid.position)
+		"pickup":
+			sounds.play("catch", -3.0)
 		"knockdown":
+			sounds.play("knockdown")
 			hud.flash("BRAK! Tumpukan roboh!")
 			_shout("BRAK!", "brak", Vector3.ZERO)
 		"hit":
+			sounds.play("hit")
 			_shout("PLAK!", "plak", kid.position)
 			hud.flash("Kamu kena!" if mine else "Kena!", 1.2)
 		"place":
+			sounds.play("place", 0.0, 1.0 + 0.12 * state.placed)
 			_shout("SUSUN %d/3" % state.placed, "jadi" if state.placed >= 3 else "susun", Vector3.ZERO)
 		"miss":
+			sounds.play("miss", -4.0)
 			_shout("MELESET!", "meleset", kid.position)
 		"roundEnd":
+			if state.phase != "matchEnd":  # the last round has the result's own sound
+				_result_sound(state.roundWon)
 			var team: String = Hud.TEAMS[state.roundWon]
 			if state.roundWon == state.attackTeam:
 				hud.flash("Susunan jadi! Poin untuk %s" % team, 3.5)
 			else:
 				hud.flash("Penjaga (%s) menang babak ini" % team, 3.5)
 		"matchEnd":
+			_result_sound(state.winner)
 			hud.show_result(state)
 
 
