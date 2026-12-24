@@ -1,21 +1,21 @@
 # Deploying to the home server
 
-Chosen setup: an ASUS Zenbook with Ubuntu, Docker and Coolify, published at
+The game runs on an ASUS Zenbook with Ubuntu, Docker and Coolify, at
 `https://lempar-sandal.leficullen.xyz` through a Cloudflare Tunnel.
 
 ```
-browser ──HTTPS / wss──> Cloudflare ──tunnel──> Coolify proxy :80 ──> game :8060
+browser ──HTTPS / wss──> Cloudflare ──tunnel──> nginx :80 ──> 127.0.0.1:8060 (game)
 ```
+
+On this server nginx owns port 80 and Coolify's own proxy does not run, so the
+app is published like the other apps: a port on `127.0.0.1` and an nginx site.
 
 A tunnel connects outwards from the server, so it works with or without
 carrier-grade NAT and no port has to be opened.
 
-**Tried:** on 25 December 2026 the image was built for `linux/amd64` on an Apple
-M5 and run there under emulation: it reported healthy, served the compressed
-files, and solo play and an online room worked in a browser.
-
-**Not tried:** Coolify, Cloudflare and the Zenbook itself. Those steps follow the
-Coolify documentation as read the same day.
+**State, 25 December 2026:** deployed. `/healthz` and the game's files answer
+over the public address. Not measured there: capacity, and whether Cloudflare
+keeps WebSocket compression (the load test shows it).
 
 ## 1. Look at the server
 
@@ -37,35 +37,56 @@ needed.
 | Setting | Value |
 |---|---|
 | Source | Public repository, `https://github.com/Leficullen/lempar-sandal` |
-| Branch | `feat/vertical-slice`, or `main` once it is merged |
+| Branch | `main` |
 | Build pack | Dockerfile |
 | Base Directory | `/` |
 | Dockerfile Location | `/Dockerfile` |
 | Ports Exposes | `8060` |
-| Domain | `https://lempar-sandal.leficullen.xyz` |
-| Redirect HTTP to HTTPS | **Disabled**, or the page loops with `TOO_MANY_REDIRECTS` |
+| Ports Mappings (under Edit Networking) | `127.0.0.1:8060:8060` |
 | Healthcheck (dashboard) | Off; the image has its own |
 
 No environment variables or secrets are needed. The first build downloads about
-1.7 GB (Godot, its export templates and the base images), which took about ten
-minutes on the connection it was tried on. Docker keeps that cached until
-something clears the build cache. The finished image is small.
+1.7 GB (Godot, its export templates and the base images) and took about 13
+minutes on the server. Docker keeps that cached until something clears the build
+cache. The log shows nothing during the large download;
+`pgrep -af 'curl.*godot-builds'` on the server shows that it is still running.
 
-## 3. Point the tunnel at Coolify
+## 3. Publish it through nginx
 
-In the Cloudflare dashboard, on the tunnel's routes, add a **published
-application**: subdomain `lempar-sandal`, domain `leficullen.xyz`, service
-`http://localhost:80`. That is Coolify's proxy, not port 8060. Nothing is needed
-if the tunnel already sends `*.leficullen.xyz` there. If your other services are
-published some other way, copy how one of them is set up.
+`/etc/nginx/sites-available/lempar-sandal`:
 
-- No tunnel yet: create one in Cloudflare, then add Coolify's **Cloudflared**
-  service and give it the tunnel token. The token stays in Coolify, never in the
-  repository.
-- If a DNS record for `lempar-sandal` already exists, Cloudflare will not replace
-  it. Remove it first, or point it at the tunnel yourself.
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name lempar-sandal.leficullen.xyz;
 
-See Coolify's [tunnel guide](https://coolify.io/docs/integrations/networking/cloudflare/tunnels/all-resource).
+    location / {
+        proxy_pass http://127.0.0.1:8060;
+        proxy_set_header Host $host;
+    }
+
+    # Online rooms use a WebSocket. The server refuses it without the real Host.
+    location /ws {
+        proxy_pass http://127.0.0.1:8060;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+```
+
+```sh
+sudo ln -s /etc/nginx/sites-available/lempar-sandal /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+In the Cloudflare tunnel, a published application sends
+`lempar-sandal.leficullen.xyz` to `http://localhost:80`, as for the other apps.
+
+A `404` from nginx means the site is not enabled. A `502` means nothing listens
+on port 8060: check the port mapping and redeploy.
 
 ## 4. Check it
 
@@ -88,7 +109,7 @@ Each server flag can be set as an environment variable in Coolify.
 | `LEMPAR_CLIENT_IP_HEADER` | `CF-Connecting-IP` | Where the player's address is |
 
 The header is only trustworthy while every visitor comes through Cloudflare, so
-do not also publish the container's port on the server.
+keep the port mapping on `127.0.0.1`.
 
 ## Capacity
 

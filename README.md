@@ -1,8 +1,8 @@
 # Lempar Sandal
 
 A browser game based on the Indonesian childhood game, built with Godot 4.8 and
-Go. **Status: early playable slice. Solo against bots, and online rooms that have
-only been tried on one computer. Not deployed.**
+Go. **Status: early playable slice. Solo against bots, and online rooms.
+Deployed; not yet playtested with people.**
 
 ## Requirements
 
@@ -131,7 +131,6 @@ steps are in [docs/assets.md](docs/assets.md).
 
 - Prediction of your own child online (your moves appear after the round trip
   plus 100 ms)
-- The deployment itself: the image works on a Mac, but Coolify and Cloudflare
-  are untried
+- On the deployed server: capacity, and a match between two real devices
 - Difficulty settings, volume control, gamepad and touch controls
 - Faces do not change expression
