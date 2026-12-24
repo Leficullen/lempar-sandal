@@ -108,7 +108,9 @@ class Lettering extends Control:
 		return all
 
 	func _stroke(points: PackedVector2Array, width: float, color: Color) -> void:
-		draw_polyline(points, color, width, true)
+		# One segment at a time: a joined line sprouts spikes at sharp turns.
+		for i in points.size() - 1:
+			draw_line(points[i], points[i + 1], color, width, true)
 		for p in points:
 			draw_circle(p, width / 2.0, color, true, -1.0, true)
 
