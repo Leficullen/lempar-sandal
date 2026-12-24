@@ -1,7 +1,10 @@
 # Visual refinement plan
 
-Status: **proposed**, 24 December 2026. Nothing below is built yet. It covers
-everything except the children, which are done for now.
+Status: **awaiting feedback on drafts**, 24 December 2026. It covers everything
+except the children, which are done for now. Draft art for phases 1 to 6 is in
+`client/scripts/art/` and the `ground` and `prop` shaders, shown to the owner as
+numbered previews. **The game does not use any of it yet**; each phase now means
+revising the drafts from feedback, wiring them in and testing in the browser.
 
 ## Where we are
 
@@ -50,14 +53,14 @@ Size: S is small, M is medium.
 
 - A real flip-flop (*sandal jepit*): shaped sole in two foam layers, V strap,
   toe post, worn edges. Yellow for throwing, three colours for the stack.
-- `scripts/make_props.py` builds `client/models/sandal.glb`, replacing
-  `Shapes.sandal`.
+- `scripts/art/props.gd` builds the meshes in code at start-up (no model files
+  to download), replacing `Shapes.sandal`.
 - **Done when** it reads as a sandal at default zoom, sits properly in the hand
   and the stack looks stable.
 
 ### 2. Sandal movement and impact (M)
 
-Move sandal and stack drawing out of `main.gd` into `sandal_view.gd`.
+Move sandal and stack drawing out of `main.gd`, using `scripts/art/sandal_fx.gd`.
 
 | Moment | What changes |
 |---|---|
