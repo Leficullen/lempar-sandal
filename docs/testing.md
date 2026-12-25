@@ -68,6 +68,15 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   ground. Not tried with touch controls or online. In a simulation of the hit
   rules (sideways throws from 3 to 7 m, no dodging) hits went from 21% with the
   cursor on the body to about 62%.
+- School yard and uniforms. In Godot renders: both maps at 3, 5 and 7 a side,
+  the kampung's ground unchanged pixel for pixel, and all 29 movements on girls
+  in skirts, three moments of each, with no leg seen through a skirt. In the same
+  browser: choosing the map, the choice kept after a reload, a 3 vs 3 solo match,
+  the winners' scene (match fast-forwarded), *Ringan*, a 740 x 360 touch screen,
+  and a room with two tabs where the guest followed the host's choice and both
+  started in the yard. With 14 children the uniforms took 486 draw calls against
+  426, and the empty yard 129 to 147 against the kampung's 123 to 131. Not tried:
+  a real phone, a slow machine, or a 5 or 7 a side match at school in the browser.
 - **Not checked:** a real phone or a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.

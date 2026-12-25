@@ -73,6 +73,14 @@ affects the match. Only your own child shows a wind-up, because other players'
 charge is not sent. `art/screen_fx.gd` washes the screen with colour on big
 moments, and `main.gd` asks the browser to vibrate.
 
+A match says which map it is played on (`map` in its config: `kampung` or
+`sekolah`), and only the client treats them differently: the sizes, obstacles and
+rules are the simulation's and the same on both. In a room the host picks it with
+a `map` message. `school_field.gd` extends `field.gd`, and the children are
+dressed in the uniform pieces that `scripts/uniform.py` adds to the model. The
+small pieces are one mesh coloured from a five-colour strip, to keep draw calls
+close to the kampung's.
+
 The sandals, plants, buildings and props are meshes built in code at start-up
 (`client/scripts/art`), so they add nothing to the download. `field.gd` lays
 them out from the match's field size and obstacles, merging what it can into few
