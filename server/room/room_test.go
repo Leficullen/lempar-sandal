@@ -153,6 +153,10 @@ func TestOnlyTheHostChoosesTheMap(t *testing.T) {
 	if r.place != game.School {
 		t.Fatal("the map changed during a match")
 	}
+	r.SetMap(game.Lounge)
+	if r.place != game.Lounge {
+		t.Fatalf("the lounge became %q", r.place)
+	}
 	r.SetMap("nowhere")
 	if r.place != game.Kampung {
 		t.Fatalf("an unknown map became %q", r.place)

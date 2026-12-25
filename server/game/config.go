@@ -9,19 +9,20 @@ const TickRate = 60
 const (
 	Kampung = "kampung"
 	School  = "sekolah"
+	Lounge  = "stulo" // Stulo Pacil, a student lounge
 )
 
 // MapName returns the known map of this name, or the kampung.
 func MapName(name string) string {
-	if name == School {
-		return School
+	if name == School || name == Lounge {
+		return name
 	}
 	return Kampung
 }
 
 // Config holds prototype tuning values. Distances are metres, times seconds.
 type Config struct {
-	Map      string `json:"map"` // where it is played: Kampung or School
+	Map      string `json:"map"` // where it is played: Kampung, School or Lounge
 	TeamSize int    `json:"teamSize"`
 	Seed     uint64 `json:"seed"`
 	Rounds   int    `json:"rounds"`

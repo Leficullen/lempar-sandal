@@ -49,7 +49,7 @@ type member struct {
 type Room struct {
 	Code    string
 	size    int
-	place   string    // the map: game.Kampung or game.School
+	place   string    // the map: see game.MapName
 	members []*member // in the order they joined
 	nextID  int
 	host    int
