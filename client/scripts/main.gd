@@ -8,6 +8,7 @@ const Snapshots := preload("res://scripts/net/snapshots.gd")
 const LocalSession := preload("res://scripts/net/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
 const Ui := preload("res://scripts/art/ui_style.gd")
+const Quality := preload("res://scripts/quality.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
@@ -79,13 +80,16 @@ var _thrower := -1  # who last threw it
 var _bench := {}  # id -> where a knocked-out child goes to sit
 var _quake := 0.0  # 0 to 1, a bigger jolt for what happens to you
 var _buzzing_until := 0
+var quality := Quality.new()
+var sun: DirectionalLight3D
+var perf := PerfOverlay.new()
 
 
 func _ready() -> void:
 	_setup_input()
 	_setup_scene()
 	add_child(hud)
-	add_child(PerfOverlay.new())
+	add_child(perf)
 	add_child(sounds)
 	_show_sound()
 	hud.sound_toggled.connect(_toggle_sound)
@@ -130,6 +134,14 @@ func _ready() -> void:
 		if cheer.visible:
 			cheer.frame(get_viewport().get_visible_rect().size, env))
 	_fit_device()
+	quality.scene = self
+	quality.sun = sun
+	quality.changed.connect(func():
+		hud.pause_panel.show_graphics(quality.NAMES[quality.choice])
+		perf.note = "grafis %s %d, 3D %d%%" % [quality.NAMES[quality.choice].to_lower(), 3 - quality.level,
+			roundi(get_viewport().scaling_3d_scale * 100.0)])
+	hud.graphics_pressed.connect(quality.cycle)
+	add_child(quality)
 	hud.online_button.disabled = _server_url() == ""
 	_follow_invite()
 	# A first visitor is offered the lesson, unless a friend's link brought them.
@@ -137,20 +149,14 @@ func _ready() -> void:
 		hud.lesson.offer()
 
 
-## Phones and tablets get thumb controls and a somewhat lighter picture. `?touch=1` in
+## Phones and tablets get thumb controls. `?touch=1` in
 ## the address tries the controls on a computer.
 func _fit_device() -> void:
 	if js == null:
 		_coarse = OS.has_feature("mobile")
 	else:
 		_coarse = bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches", true))
-	if _coarse:
-		var view := get_viewport()
-		# Smoothed less than on a computer, but never off: without it the thin
-		# outlines break into dots.
-		view.msaa_3d = Viewport.MSAA_2X
-		# Many phones have three dots or more to a point; drawing them all is slow.
-		view.scaling_3d_scale = clampf(2.0 / DisplayServer.screen_get_scale(), 0.5, 1.0)
+	quality.phone = _coarse
 	if _coarse or (js != null and str(js.location.search).contains("touch=1")):
 		_set_touch(true)
 
@@ -208,7 +214,7 @@ func _setup_scene() -> void:
 	e.fog_light_color = Color("f2b27a")
 	world.environment = e
 	add_child(world)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, -52, 0)  # low, late in the afternoon
 	sun.light_color = Color("ffd19a")
 	sun.light_energy = 0.76
@@ -236,6 +242,8 @@ func _show_stage(on: bool) -> void:
 		stage.frame(get_viewport().get_visible_rect().size, env)
 	else:
 		camera.make_current()
+	if quality.is_inside_tree():
+		quality.dress()
 
 
 ## While the result is up, the winners take the field.
@@ -247,6 +255,8 @@ func _show_cheer(on: bool) -> void:
 		cheer.frame(get_viewport().get_visible_rect().size, env)
 	elif playing:
 		camera.make_current()
+	if on:
+		quality.dress()
 
 
 func _aim_camera(target: Vector3, half_w: float) -> void:
@@ -289,6 +299,7 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 	state = first
 	field.build(cfg)
 	_spawn(state)
+	quality.dress()
 	playing = true
 	charge = -1.0
 	_swung_at = -SWUNG_FOR
@@ -699,6 +710,7 @@ func _aim_angle() -> float:
 
 
 func _process(delta: float) -> void:
+	quality.watching = playing and not (_in_intro or hud.pause_panel.visible or hud.result.visible)
 	if stage.visible == playing:
 		_show_stage(not playing)
 	if (playing and hud.result.visible) != cheer.visible:

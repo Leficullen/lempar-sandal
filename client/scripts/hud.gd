@@ -7,6 +7,7 @@ signal menu_pressed
 signal rematch_pressed
 signal sound_toggled
 signal level_pressed(which: String)  # "music" or "effects"
+signal graphics_pressed
 signal clicked  # any button, for the tap sound
 signal online_pressed
 signal lobby_pressed
@@ -583,6 +584,7 @@ func _build_pause() -> void:
 	pause_panel.help_pressed.connect(func(): help_panel.show())
 	pause_panel.music_pressed.connect(func(): level_pressed.emit("music"))
 	pause_panel.effects_pressed.connect(func(): level_pressed.emit("effects"))
+	pause_panel.graphics_pressed.connect(func(): graphics_pressed.emit())
 	pause_panel.leave_pressed.connect(func(): menu_pressed.emit())
 
 

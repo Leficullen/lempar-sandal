@@ -3,6 +3,7 @@ extends CanvasLayer
 ## F3, or `?fps=1` in the address, shows real speed numbers, and writes them to
 ## the console once a second.
 
+var note := ""  # said after the numbers
 var _label := Label.new()
 var _time := 0.0
 var _frames := 0
@@ -44,6 +45,8 @@ func _process(delta: float) -> void:
 		roundi(_frames / _time), _worst * 1000.0,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0]
+	if note:
+		_label.text += "   " + note
 	if visible:
 		print(_label.text)
 	_time = 0.0

@@ -83,7 +83,13 @@ files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
 
 A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
 sun uses two shadow layers, and the ground, lettering and ears cast no shadow.
-Phones draw the 3D at no more than two dots to a point with 2× MSAA; computers
-draw every dot with 4×.
+`quality.gd` holds three levels of the 3D picture; menus and words stay sharp in
+all of them. The best draws every dot of the screen, except that phones stop at two
+to a point and nobody draws more than 2560×1440 of them (stretched to fit), with
+4× MSAA on computer screens with large dots and 2× elsewhere. The next draws three
+quarters of that each way with 2× MSAA and a 2048 shadow map. The lightest draws
+three fifths, with no MSAA, one 1024 shadow layer, and no outlines (they break into
+dots unsmoothed) or grass. *Otomatis* goes down a level after two 3 s stretches of
+a match below 45 frames a second, and does not go back up during that visit.
 Skinned animation was far slower under macOS's native OpenGL than under ANGLE, so
 measure performance in a browser or with `--rendering-driver opengl3_angle`.
