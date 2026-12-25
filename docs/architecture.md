@@ -83,5 +83,7 @@ files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
 
 A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
 sun uses two shadow layers, and the ground, lettering and ears cast no shadow.
+Phones draw the 3D at no more than two dots to a point with 2× MSAA; computers
+draw every dot with 4×.
 Skinned animation was far slower under macOS's native OpenGL than under ANGLE, so
 measure performance in a browser or with `--rendering-driver opengl3_angle`.
