@@ -20,6 +20,10 @@ The app icon, loading picture and link preview (`client/icon.png`,
 `client/splash.png`, `client/web/icon-*.png` and `og.jpg`) are drawn from that
 same code by `scripts/make_brand.gd`; its first lines say how to run it.
 
+The README's pictures are in `docs/readme`: `scripts/make_readme_art.gd` draws
+the banner, the screenshots and moving clip are taken from a recorded match, and
+the SVG drawings were made for the README.
+
 ## Third-party sounds
 
 The recordings are kept in `scripts/sound_sources`; only edited and mixed
