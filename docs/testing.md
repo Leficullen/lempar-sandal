@@ -81,6 +81,17 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   and back and in all 29 movements, with no arm seen through a sleeve. The draw
   calls stayed at 486 for 14 children, as the sleeves are part of the shirt's
   mesh.
+- Stulo Pacil. In Godot renders of one start-of-round view, 3 vs 3, with six
+  players: 450 draw calls against the kampung's 384 and the school yard's 410,
+  and 459,000 triangles against 316,000 and 306,000; 7 vs 7 field size the same
+  way, 422 and 506,000. Without the onlookers (*Ringan*) 420 and 336,000. In the
+  same browser: choosing the map, the choice kept after a reload, a 3 vs 3 solo
+  match with a knock-out, the winners' scene (match fast-forwarded), the room
+  lobby, a guest getting the host's map, and at 740 x 360 touch the menu and a
+  match on *Ringan*. The browser pane stopped drawing during the two-tab 7 vs 7
+  match, so an online match on this map was not seen. Not tried: a real phone, a
+  slow machine, or how long the onlookers take to pose in a browser (under 0.2 s
+  natively).
 - **Not checked:** a real phone or a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.

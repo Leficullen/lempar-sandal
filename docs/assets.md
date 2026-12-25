@@ -70,6 +70,22 @@ is not shipped with the game.
   either way and getting up, sitting, cheering, clapping, dismay and the things
   children do while standing about.
 
+- The campus clothes of the Stulo Pacil map (`scripts/jacket.py`) are ours,
+  built by the script, and their patches and back prints
+  (`jaket_white.png`, `jaket_blue.png`) are painted by
+  `scripts/make_jacket_art.gd`. They are drawn after photos of real faculty
+  jackets, simplified, with no wearer's name or student number. The lounge and
+  its furniture are built in code.
+
+## Universitas Indonesia's banner
+
+`client/models/stulo_banner.png` is the banner of Fakultas Ilmu Komputer as it
+hangs in the lounge: its black lettering and emblem were lifted from a photo
+taken by the project's owner and put on a flat yellow. The emblem and the names
+belong to Universitas Indonesia; they are **not** covered by this project's
+terms and no permission to use them is recorded here. Ask the university before
+publishing, or replace the file with a banner of your own.
+
 The visual reference supplied for the project was used for style direction
 only. None of its models, textures or lettering are used.
 
@@ -86,4 +102,10 @@ Only needed to change the model; the built files are in the repository.
 
 ```sh
 blender -b --addons bl_ext.blender_org.mpfb -P scripts/make_character.py
+```
+
+The jackets' patches are painted separately, only if they change:
+
+```sh
+godot --path client -s "$PWD/scripts/make_jacket_art.gd"
 ```
