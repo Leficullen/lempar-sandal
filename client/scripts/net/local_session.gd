@@ -14,8 +14,8 @@ func _init(window) -> void:
 
 
 ## Returns {config, you, state}.
-func start(team_size: int) -> Dictionary:
-	return _opened(js.lsNew(team_size, randi() % 1000000))
+func start(team_size: int, map := "kampung") -> Dictionary:
+	return _opened(js.lsNew(team_size, randi() % 1000000, map))
 
 
 ## The practice lesson; its state comes with a `lesson` entry.

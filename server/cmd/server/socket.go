@@ -134,6 +134,9 @@ func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client
 	switch msg.T {
 	case "create":
 		runner, err = s.create(msg.Size, address)
+		if err == nil {
+			runner.Do(func(r *room.Room) { r.SetMap(msg.Map) })
+		}
 	case "join":
 		runner, err = s.hub.Find(strings.ToUpper(strings.TrimSpace(msg.Code)))
 	default:

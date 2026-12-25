@@ -4,8 +4,25 @@ package game
 // TickRate is the number of simulation steps per second.
 const TickRate = 60
 
+// The places a match can be played. They share the field's size and obstacles,
+// so only the client tells them apart.
+const (
+	Kampung = "kampung"
+	School  = "sekolah"
+	Lounge  = "stulo" // Stulo Pacil, a student lounge
+)
+
+// MapName returns the known map of this name, or the kampung.
+func MapName(name string) string {
+	if name == School || name == Lounge {
+		return name
+	}
+	return Kampung
+}
+
 // Config holds prototype tuning values. Distances are metres, times seconds.
 type Config struct {
+	Map      string `json:"map"` // where it is played: Kampung, School or Lounge
 	TeamSize int    `json:"teamSize"`
 	Seed     uint64 `json:"seed"`
 	Rounds   int    `json:"rounds"`
@@ -63,7 +80,7 @@ func DefaultConfig(teamSize int) Config {
 		teamSize = 3
 	}
 	return Config{
-		TeamSize: teamSize, Seed: 1, Rounds: 6,
+		Map: Kampung, TeamSize: teamSize, Seed: 1, Rounds: 6,
 		FieldHalfW: w, FieldHalfH: h, LineX: -10,
 		ThrowTimeLimit: 10, ChaseTime: 90, RoundEndPause: 4, Attempts: 3,
 		AttackerSpeed: 4.6, DefenderSpeed: 4.3,

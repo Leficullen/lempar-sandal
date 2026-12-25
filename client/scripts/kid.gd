@@ -21,7 +21,7 @@ const OUTLINE := preload("res://shaders/outline.gdshader")
 const HeadLook := preload("res://scripts/art/head_look.gd")
 const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
 	"ready", "knees", "toss"]
-const OUTLINED := ["skin", "face", "hair", "peci", "shirt", "shorts"]
+const OUTLINED := ["skin", "face", "hair", "peci", "shirt", "shorts", "skirt", "jilbab", "campus"]
 const RUN_SPEED := 4.6  # metres a second, as an attacker runs
 ## Movements played once: how long each lasts, and how much of it still plays
 ## when the child is already running again.
@@ -49,15 +49,36 @@ const GET_UP := 1.35
 const WALK_OFF := 2.85
 
 const SHIRTS := [Color("d8432f"), Color("2f6fd1")]
+# At school both teams wear a white shirt: MERAH as primary school (SD) pupils,
+# BIRU as junior high (SMP), told apart by cap, tie and shorts or skirt.
+const SHIRT_WHITE := Color("f6f4ee")
+const UNIFORMS := [Color("c92f27"), Color("24346e")]
+## The strip the small uniform pieces take their colours from, after the team's
+## own: belt and shoes, collar and pocket, badge, socks (scripts/uniform.py).
+const UNIFORM_SWATCHES := [Color("141214"), Color("e6ebf2"), Color("f2cc4d"), Color("f5f5f0")]
+# On campus (the Stulo Pacil map) MERAH wears the faculty's white jacket and
+# BIRU its blue one. These are the colours of the strip they and the trousers
+# and sneakers take theirs from, in the order of scripts/jacket.py: jacket,
+# lining, trim, trousers, sneakers.
+const CAMPUS := [
+	[Color("efe9da"), Color("17224f"), Color("ded6c4"), Color("3d5a80"), Color("f4f2ec")],
+	[Color("1a2552"), Color("e9e2d0"), Color("101936"), Color("b39a74"), Color("f4f2ec")],
+]
+const JACKET_ART := [preload("res://models/jaket_white.png"), preload("res://models/jaket_blue.png")]
+## What the lounge's onlookers wear: anything but the two teams' colours.
+const GUEST_TOPS := [Color("6f8f6a"), Color("c99a3c"), Color("8c3f46"), Color("5b6270"), Color("d8d0bd"),
+	Color("4f7d86"), Color("2f2f36"), Color("a9684a")]
+const GUEST_TROUSERS := [Color("33343c"), Color("4a5f7d"), Color("8a7456"), Color("26272c")]
+const VEILS := [Color("d9c3a5"), Color("3a3038"), Color("9fa9b5"), Color("e9e4d8"), Color("7c5560")]
 # One look for each place in a team; the second team starts further down the
 # list so that the two teams do not mirror each other.
 const LOOKS := [
 	{"hair": "crop", "face": "boy", "skin": 1.00, "shorts": Color("fff5de"), "size": 1.00},
-	{"hair": "pony", "face": "girl", "skin": 1.07, "shorts": Color("3c5488"), "size": 0.98},
+	{"hair": "pony", "face": "girl", "skin": 1.07, "shorts": Color("3c5488"), "size": 0.98, "jilbab": true},
 	{"hair": "spike", "face": "boy", "skin": 0.88, "shorts": Color("8a6a46"), "size": 1.04},
 	{"hair": "bob", "face": "girl", "skin": 1.02, "shorts": Color("a8434a"), "size": 0.96},
 	{"hair": "peci", "face": "boy", "skin": 0.94, "shorts": Color("4a4a52"), "size": 1.02},
-	{"hair": "twin", "face": "girl", "skin": 0.92, "shorts": Color("e8d9b0"), "size": 0.95},
+	{"hair": "twin", "face": "girl", "skin": 0.92, "shorts": Color("e8d9b0"), "size": 0.95, "jilbab": true},
 	{"hair": "side", "face": "boy", "skin": 1.10, "shorts": Color("4f7a5c"), "size": 1.01},
 ]
 
@@ -96,10 +117,20 @@ var _ko_pace := 0.0
 var _ko_landed := false
 
 static var _star: ArrayMesh
+static var _strips := {}  # colours -> the strip of them
 
 
-func setup(team: int, slot: int) -> void:
+## `place` is the map, which decides the clothes: "kampung", "sekolah" or
+## "stulo". A `guest`, numbered from 0, is one of the lounge's onlookers rather
+## than a player.
+func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
 	var look: Dictionary = LOOKS[(slot + team * 3) % LOOKS.size()]
+	var jilbab: bool = place != "kampung" and look.get("jilbab", false)
+	var hair: String = look.hair
+	if jilbab:
+		hair = "jilbab"
+	elif place == "sekolah" and hair in ["spike", "peci"]:
+		hair = "crop"  # fits under a cap
 	var model: Node3D = MODEL.instantiate()
 	model.rotation.y = PI / 2  # the file faces +Z, a Kid faces +X
 	add_child(model)
@@ -110,15 +141,14 @@ func setup(team: int, slot: int) -> void:
 	for anim_name in LOOPING:
 		player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if mesh.name.begins_with("Hair_"):
-			if mesh.name != "Hair_" + look.hair:
-				mesh.free()  # the other styles
-				continue
-		if mesh.name in ["Print", "Ears"]:  # too small for a shadow worth drawing
+		if not _wears(mesh.name, hair, look.face, place, jilbab, guest >= 0):
+			mesh.free()
+			continue
+		if mesh.name in ["Print", "Ears", "Art"] or mesh.name.begins_with("Trim_"):  # too small for a shadow worth drawing
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
 			var source := mesh.mesh.surface_get_material(i) as BaseMaterial3D
-			mesh.set_surface_override_material(i, _cartoon(source, team, look))
+			mesh.set_surface_override_material(i, _cartoon(source, team, look, place, guest, mesh.name))
 	_size = Vector3.ONE * 1.12 * look.size
 	scale = _size
 	skeleton.add_child(head_look)
@@ -126,23 +156,83 @@ func setup(team: int, slot: int) -> void:
 	_make_stars()
 
 
+## Whether the model's mesh of this name is part of what the child has on.
+func _wears(mesh: String, hair: String, face: String, place: String, jilbab: bool, guest: bool) -> bool:
+	if mesh.begins_with("Hair_"):
+		return mesh == "Hair_" + hair  # the other styles go
+	var school := place == "sekolah"
+	var campus := place == "stulo"
+	var shirt := school or (campus and guest)  # tucked in
+	match mesh:
+		"Shirt", "Print", "Shorts":
+			return place == "kampung" or (school and mesh == "Shorts")
+		"ShirtTucked":
+			return shirt and not jilbab
+		"ShirtLong":  # long sleeves go with the jilbab
+			return shirt and jilbab
+		"Trim_boy":
+			return school and face == "boy"
+		"Trim_girl", "Skirt":
+			return school and face == "girl"
+		"Cap":
+			return school and not jilbab
+		"Jacket", "Art":
+			return campus and not guest
+		"Slacks":
+			return campus
+	return true
+
+
+static func _strip(colours: Array) -> ImageTexture:
+	var key := str(colours)
+	if not _strips.has(key):
+		var image := Image.create(colours.size(), 1, false, Image.FORMAT_RGBA8)
+		for i in colours.size():
+			image.set_pixel(i, 0, colours[i])
+		_strips[key] = ImageTexture.create_from_image(image)
+	return _strips[key]
+
+
 ## The cartoon version of an imported material, coloured for this child.
-func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary) -> ShaderMaterial:
+func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary, place: String, guest: int,
+		mesh: String) -> ShaderMaterial:
 	var part := source.resource_name
 	var cut := 0.0
 	if source.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 		cut = source.alpha_scissor_threshold
 	var tint := source.albedo_color
+	var texture: Texture2D = source.albedo_texture
 	match part:
 		"shirt":
-			tint = SHIRTS[team]
+			if guest >= 0:
+				tint = GUEST_TOPS[guest % GUEST_TOPS.size()]
+			else:
+				tint = SHIRTS[team] if place == "kampung" else SHIRT_WHITE
 		"shorts":
-			tint = look.shorts
+			tint = UNIFORMS[team] if place == "sekolah" else look.shorts
+		"skirt":
+			tint = UNIFORMS[team]
+		"uniform":
+			tint = Color.WHITE
+			texture = _strip([UNIFORMS[team]] + UNIFORM_SWATCHES)
+		"campus":
+			tint = Color.WHITE
+			var colours: Array = CAMPUS[team].duplicate()
+			if guest >= 0:
+				colours[3] = GUEST_TROUSERS[guest % GUEST_TROUSERS.size()]
+			texture = _strip(colours)
+		"art":
+			tint = Color.WHITE
+			texture = JACKET_ART[team]
+			cut = 0.5
+		"jilbab":
+			if place == "stulo":
+				tint = VEILS[(guest if guest >= 0 else team * 3) % VEILS.size()]
 		"skin", "skin_dark", "face":
 			tint = Color(tint.r * look.skin, tint.g * look.skin, tint.b * look.skin)
 	var toon := ShaderMaterial.new()
 	toon.shader = TOON
-	toon.set_shader_parameter("albedo_tex", source.albedo_texture)
+	toon.set_shader_parameter("albedo_tex", texture)
 	toon.set_shader_parameter("tint", tint)
 	toon.set_shader_parameter("alpha_cut", cut)
 	if part in ["skin", "skin_dark", "face"]:
@@ -153,10 +243,10 @@ func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary) -> ShaderMate
 	if part == "face":
 		toon.set_shader_parameter("overlay", FACES[look.face])
 		toon.set_shader_parameter("cast_shadows", 0.25)  # keep the face readable
-	if part in OUTLINED:
+	if part in OUTLINED or mesh == "Cap":
 		var line := ShaderMaterial.new()
 		line.shader = OUTLINE
-		line.set_shader_parameter("albedo_tex", source.albedo_texture)
+		line.set_shader_parameter("albedo_tex", texture)
 		line.set_shader_parameter("alpha_cut", cut)
 		toon.next_pass = line
 	return toon

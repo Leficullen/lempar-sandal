@@ -65,6 +65,12 @@ defenders win the round by hitting every attacker, or by running out the
 
 - 🩴 **Real sandal jepit physics**: a low arc, a skid across the dirt, a very satisfying clatter.
 - 🏘️ **A kampung to play in**: warung, bunting, a mango tree, benches and oil drums to hide behind.
+- 🏫 **Or the school yard**: classrooms, a flagpole and the kantin, with Merah in
+  primary school (SD) uniform and Biru in junior high (SMP). Same rules and same
+  obstacles. Pick it at the bottom of the menu.
+- 💻 **Or Stulo Pacil**: the student lounge at Fasilkom UI, with Merah in the
+  faculty's white jacket, Biru in the blue one, and students looking on from the
+  tiered seats.
 - 🎶 **Original music** in the spirit of angklung, suling and kendang, which picks up when time runs short.
 - 📣 **Comic shouts**: *SYUUT! BRAK! PLAK! MELESET!*
 - 🤖 **Bots** that fill empty places and take over when a friend drops.
@@ -126,7 +132,7 @@ frame rate on any device.
 ## Main bareng 👫
 
 Choose **Main Bareng**, create a room, and share the 5-letter code or the invite
-link. The host picks the team size and starts; bots fill the empty places. To try
+link. The host picks the team size and the place, and starts; bots fill the empty places. To try
 it alone, open the link in a second tab.
 
 In a room, the badge at the top right shows ping, how much it wavers (±) and the

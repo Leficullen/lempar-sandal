@@ -49,6 +49,7 @@ type member struct {
 type Room struct {
 	Code    string
 	size    int
+	place   string    // the map: see game.MapName
 	members []*member // in the order they joined
 	nextID  int
 	host    int
@@ -70,8 +71,11 @@ func (r *Room) Lagged(by time.Duration) {
 
 // New makes an empty room. A size other than 5 or 7 means 3 a side.
 func New(code string, size int) *Room {
-	return &Room{Code: code, size: game.DefaultConfig(size).TeamSize, host: -1}
+	return &Room{Code: code, size: game.DefaultConfig(size).TeamSize, place: game.Kampung, host: -1}
 }
+
+// SetMap chooses where the room plays; an unknown name means the kampung.
+func (r *Room) SetMap(name string) { r.place = game.MapName(name) }
 
 // Phase reports whether the room is in the lobby, in a match or showing results.
 func (r *Room) Phase() string {
@@ -150,6 +154,8 @@ func (r *Room) Handle(id int, msg ClientMessage) {
 		err = r.setTeam(m, msg.Team)
 	case "size":
 		err = r.setSize(m, msg.Size)
+	case "map":
+		err = r.setMap(m, msg.Map)
 	case "start":
 		err = r.start(m)
 	case "lobby":
@@ -276,6 +282,18 @@ func (r *Room) setSize(m *member, size int) error {
 	return nil
 }
 
+func (r *Room) setMap(m *member, name string) error {
+	if r.match != nil {
+		return nil
+	}
+	if m.ID != r.host {
+		return ErrNotHost
+	}
+	r.SetMap(name)
+	r.broadcastRoom()
+	return nil
+}
+
 func (r *Room) start(host *member) error {
 	if r.Phase() == PhaseMatch {
 		return nil
@@ -286,6 +304,7 @@ func (r *Room) start(host *member) error {
 	r.dropOffline()
 	cfg := game.DefaultConfig(r.size)
 	cfg.Seed = uint64(mrand.Uint32())
+	cfg.Map = r.place
 	var humans []int
 	next := [2]int{0, r.size}
 	for _, m := range r.members {
@@ -428,7 +447,7 @@ func (r *Room) broadcastRoom() {
 	for i, m := range r.members {
 		list[i] = m.Member
 	}
-	r.broadcast(roomMessage{"room", r.Code, r.size, r.host, r.Phase(), list})
+	r.broadcast(roomMessage{"room", r.Code, r.size, r.place, r.host, r.Phase(), list})
 }
 
 func (r *Room) broadcast(msg any) {

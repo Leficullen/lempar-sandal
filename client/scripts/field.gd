@@ -35,6 +35,11 @@ func build(cfg: Dictionary) -> void:
 
 ## The whole ground, chalk lines included, is one quad drawn by a shader.
 func _ground(w: float, h: float, line_x: float, ring: float) -> void:
+	_ground_material(w, h, line_x, ring)
+
+
+## Lays the ground and returns its material, for a field to colour.
+func _ground_material(w: float, h: float, line_x: float, ring: float) -> ShaderMaterial:
 	var plane := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(110, 90)
@@ -48,6 +53,7 @@ func _ground(w: float, h: float, line_x: float, ring: float) -> void:
 	# Ground is level, so its shadow would only stripe itself.
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(plane)
+	return mat
 
 
 ## Builds one group of props. `make` gets a kit for solid parts and one for
@@ -114,10 +120,11 @@ func _obstacle(o: Dictionary) -> void:
 	_place(make, Vector3(o.x, 0, o.z))
 
 
-func _sign(value: String, at: Vector3) -> void:
+func _sign(value: String, at: Vector3, turn := 0.0) -> void:
 	var label := Label3D.new()
 	label.text = value
 	label.position = at
+	label.rotation.y = turn
 	label.font_size = 64
 	label.outline_size = 10
 	label.pixel_size = 0.0045
