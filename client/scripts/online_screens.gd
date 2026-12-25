@@ -35,7 +35,7 @@ var _code_shown := ""
 var _letters: Array[Signs.Baked] = []
 var _link: Label
 var _sizes: Array[Signs.Tag] = []
-var _maps := MapPicker.new(Vector2(158, 52), 17.0)
+var _maps := MapPicker.new(Vector2(118, 52), 15.0)
 var _rows: Array[Control] = []  # each team's names
 var _switch: Signs.Sign
 var _start: Signs.Sign
@@ -241,7 +241,7 @@ func _build_lobby() -> void:
 		tag.pressed.connect(func(): size_pressed.emit(n))
 		page.add_child(tag)
 		_sizes.append(tag)
-	_maps.position = Vector2(855, 134)
+	_maps.position = Vector2(810, 134)
 	page.add_child(_maps)
 	_maps.picked.connect(func(map: String): map_pressed.emit(map))
 	for team in 2:

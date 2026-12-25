@@ -14,6 +14,8 @@ signal map_picked(map: String)
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Signs := preload("res://scripts/art/signs.gd")
 const MapPicker := preload("res://scripts/art/map_picker.gd")
+const MOTTOS := {"kampung": "main di lapangan kampung, seperti dulu.",
+	"sekolah": "main di halaman sekolah, seperti dulu.", "stulo": "main di Stulo Pacil, sehabis kelas."}
 const DESIGN_HEIGHT := 720.0
 
 var play_button: Signs.Press
@@ -25,7 +27,7 @@ var _title := Control.new()
 var _hanging: Array[Control] = []  # what drops into place when the menu opens
 var _speaker := Signs.Speaker.new()
 var _graphics: Signs.Sign
-var _maps := MapPicker.new(Vector2(184, 58), 19.0)
+var _maps := MapPicker.new(Vector2(136, 58), 17.0)
 var _time := 0.0
 var _motto: Label
 
@@ -194,7 +196,7 @@ func _build_maps() -> void:
 
 func show_map(map: String) -> void:
 	_maps.choose(map)
-	_motto.text = "main di %s, seperti dulu." % ("halaman sekolah" if map == "sekolah" else "lapangan kampung")
+	_motto.text = MOTTOS.get(map, MOTTOS.kampung)
 
 
 func show_graphics(choice: String) -> void:
