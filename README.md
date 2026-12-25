@@ -191,4 +191,3 @@ animations; the slaps and clatter come from
 kids are a [public domain recording](https://commons.wikimedia.org/wiki/File:Douzen_kids_on_playground.ogg).
 Every source and licence is listed in [docs/assets.md](docs/assets.md).
 
-<p align="center"><br><i>Udah sore, dipanggil Ibu. Besok main lagi ya! 👋</i></p>
