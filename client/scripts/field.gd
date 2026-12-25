@@ -138,7 +138,7 @@ func _plants(w: float, h: float, rng: RandomNumberGenerator) -> void:
 			Rect2(w + 1.0, -h - 1.3, 6.0, h * 2 + 6.3), Rect2(-w - 1.0, h + 1.3, w * 2 + 2.0, 3.7)]:
 		var s := MeshKit.new()
 		var l := MeshKit.new()
-		for n in int(area.get_area() * 0.3):
+		for n in int(area.get_area() * 0.24):
 			var at := Vector3(rng.randf_range(area.position.x, area.end.x), 0, rng.randf_range(area.position.y, area.end.y))
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5))
 			s.xform = Transform3D(basis, at)
@@ -169,7 +169,7 @@ func _grove(w: float, h: float, rng: RandomNumberGenerator) -> void:
 	for kind in 2:
 		var s := MeshKit.new()
 		var l := MeshKit.new()
-		Props.bamboo(s, l, 21 + kind, 10, 3, 5)
+		Props.bamboo(s, l, 21 + kind, 8, 3, 4)  # far off: few sides
 		for kit in [s, l]:
 			var many := MultiMesh.new()
 			many.transform_format = MultiMesh.TRANSFORM_3D
