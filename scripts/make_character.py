@@ -8,7 +8,7 @@ Needs (see docs/assets.md):
   * assets-src/UAL1_Standard.glb, Quaternius' Universal Animation Library (CC0)
 
 Writes client/models/anak.glb, one body and skeleton with every hair style and
-the school uniform pieces (scripts/uniform.py), and
+the school uniform (scripts/uniform.py) and campus (scripts/jacket.py) pieces, and
 the painted faces client/models/face_boy.png and face_girl.png. The game picks
 a hair style, face and colours for each child. The character faces -Y in
 Blender, which is +Z in Godot.
@@ -30,7 +30,8 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
-import uniform  # noqa: E402  (the school clothes, beside this file)
+import jacket  # noqa: E402  (the campus clothes, beside this file)
+import uniform  # noqa: E402  (the school clothes)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS = os.path.join(ROOT, "client", "models")
@@ -1381,6 +1382,7 @@ def main():
     body, rig, suit = make_child()
     meshes = dress(body, rig, suit, folder) + make_heads(rig, folder)
     meshes = uniform.add(types.SimpleNamespace(**globals()), body, rig, meshes)
+    meshes = jacket.add(types.SimpleNamespace(**globals()), body, rig, meshes)
     lengths = animate(rig)
     for track in rig.animation_data.nla_tracks:
         track.mute = False

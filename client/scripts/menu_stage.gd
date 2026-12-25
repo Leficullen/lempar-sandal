@@ -25,7 +25,7 @@ var _kids: Array[Kid] = []
 var _stack: Array[Node3D] = []
 var _thrown := Node3D.new()
 var _time := 0.0
-var _school := false
+var _place := "kampung"
 
 
 func _ready() -> void:
@@ -49,7 +49,7 @@ func _cast() -> void:
 	for who in [THROWER, BUILDER, FETCHER, WATCHER]:
 		var kid := Kid.new()
 		add_child(kid)
-		kid.setup(who[0], who[1], _school)
+		kid.setup(who[0], who[1], _place)
 		kid.position = who[2]
 		kid.head_look.target = _thrown
 		_kids.append(kid)
@@ -59,11 +59,11 @@ func _cast() -> void:
 	_face(_kids[3], STACK + Vector3(-1.0, 0, 1.0))
 
 
-## Puts them in school uniform, or back in their own clothes.
-func dress(school: bool) -> void:
-	if school == _school:
+## Puts them in the clothes of the map: see Kid.setup.
+func dress(place: String) -> void:
+	if place == _place:
 		return
-	_school = school
+	_place = place
 	_cast()
 
 

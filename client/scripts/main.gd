@@ -21,6 +21,9 @@ const TICKING := 10  # and when each of the last ones is heard
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
 ## The field behind the menu, laid out like a match.
+## What draws each map, by the name the server knows it by.
+const FIELDS := {"kampung": preload("res://scripts/field.gd"), "sekolah": preload("res://scripts/school_field.gd"),
+	"stulo": preload("res://scripts/stulo_field.gd")}
 const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "buildReach": 1.4, "obstacles": [
 	{"x": 3.5, "z": -4.5, "r": 0.8, "kind": "pohon"}, {"x": -2.5, "z": 5.0, "r": 0.7, "kind": "bangku"},
 	{"x": 7.0, "z": 3.5, "r": 0.5, "kind": "drum"}, {"x": -3.5, "z": -5.5, "r": 0.45, "kind": "pisang"},
@@ -127,8 +130,8 @@ func _ready() -> void:
 	else:
 		hud.play_button.disabled = true
 		hud.set_status("Main sendiri hanya tersedia di versi web (lihat README).")
-	if _recall("lempar.map") == "sekolah":
-		hud.set_map("sekolah")
+	if _recall("lempar.map") in FIELDS:
+		hud.set_map(_recall("lempar.map"))
 	hud.map_picked.connect(func(where: String):
 		_remember("lempar.map", where)
 		_dress_menu())
@@ -259,23 +262,26 @@ func _dress_menu() -> void:
 	var config := MENU_FIELD.duplicate()
 	config.map = online.room.get("map", hud.map) if online else hud.map
 	_build_field(config)
-	stage.dress(config.map == "sekolah")
+	stage.dress(_place_of(config))
 	if quality.is_inside_tree():
 		quality.dress()
 
 
 ## Builds the field the config asks for, changing which kind it is if need be.
 func _build_field(config: Dictionary) -> void:
-	if _at_school(config) != (field is SchoolField):
+	var kind: GDScript = FIELDS[_place_of(config)]
+	if field.get_script() != kind:
 		remove_child(field)
 		field.queue_free()
-		field = SchoolField.new() if _at_school(config) else Field.new()
+		field = kind.new()
 		add_child(field)
 	field.build(config)
 
 
-func _at_school(config: Dictionary) -> bool:
-	return config.get("map", "kampung") == "sekolah"
+## The map a config asks for; one this version does not know is the kampung.
+func _place_of(config: Dictionary) -> String:
+	var place: String = config.get("map", "kampung")
+	return place if FIELDS.has(place) else "kampung"
 
 
 ## While the result is up, the winners take the field.
@@ -283,7 +289,7 @@ func _show_cheer(on: bool) -> void:
 	cheer.set_shown(on)
 	actors.visible = not on and playing
 	if on:
-		cheer.celebrate(int(state.winner), _at_school(cfg))
+		cheer.celebrate(int(state.winner), _place_of(cfg))
 		cheer.frame(get_viewport().get_visible_rect().size, env)
 	elif playing:
 		camera.make_current()
@@ -518,7 +524,7 @@ func _spawn(s: Dictionary) -> void:
 	hud.screen_fx.clear()
 	for p in s.players:
 		var kid := Kid.new()
-		kid.setup(int(p.team), int(p.slot), _at_school(cfg))
+		kid.setup(int(p.team), int(p.slot), _place_of(cfg))
 		kid.position = Vector3(p.x, 0, p.z)
 		actors.add_child(kid)
 		kids.append(kid)
