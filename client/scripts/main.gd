@@ -137,7 +137,7 @@ func _ready() -> void:
 		hud.lesson.offer()
 
 
-## Phones and tablets get thumb controls and a lighter picture. `?touch=1` in
+## Phones and tablets get thumb controls and a somewhat lighter picture. `?touch=1` in
 ## the address tries the controls on a computer.
 func _fit_device() -> void:
 	if js == null:
@@ -146,10 +146,11 @@ func _fit_device() -> void:
 		_coarse = bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches", true))
 	if _coarse:
 		var view := get_viewport()
-		view.msaa_3d = Viewport.MSAA_DISABLED
-		# A phone's screen has about three times the dots; drawing them all is slow.
-		view.scaling_3d_scale = clampf(1.6 / DisplayServer.screen_get_scale(), 0.5, 1.0)
-		RenderingServer.directional_shadow_atlas_set_size(2048, true)
+		# Smoothed less than on a computer, but never off: without it the thin
+		# outlines break into dots.
+		view.msaa_3d = Viewport.MSAA_2X
+		# Many phones have three dots or more to a point; drawing them all is slow.
+		view.scaling_3d_scale = clampf(2.0 / DisplayServer.screen_get_scale(), 0.5, 1.0)
 	if _coarse or (js != null and str(js.location.search).contains("touch=1")):
 		_set_touch(true)
 

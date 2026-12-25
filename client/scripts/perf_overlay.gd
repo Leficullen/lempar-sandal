@@ -1,6 +1,7 @@
 class_name PerfOverlay
 extends CanvasLayer
-## F3 shows real speed numbers, and writes them to the console once a second.
+## F3, or `?fps=1` in the address, shows real speed numbers, and writes them to
+## the console once a second.
 
 var _label := Label.new()
 var _time := 0.0
@@ -20,6 +21,12 @@ func _ready() -> void:
 	_label.offset_top = -30
 	_label.text = "..."
 	add_child(_label)
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("location.search", true)).contains("fps=1"):
+		visible = true  # a phone has no F3
+		_label.add_theme_font_size_override("font_size", 26)  # readable on a small screen
+		_label.anchor_top = 0.0  # under the corner card, clear of the thumb controls and hints
+		_label.anchor_bottom = 0.0
+		_label.offset_top = 132
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

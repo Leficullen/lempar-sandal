@@ -108,7 +108,8 @@ Phones vibrate when you are hit, when the stack falls and on other big moments.
 This needs a browser with the Vibration API, such as Chrome on Android. iPhone
 and iPad browsers do not have it.
 
-Adding `?touch=1` to the address shows these on a computer.
+Adding `?touch=1` to the address shows these on a computer, and `?fps=1` shows the
+frame rate on any device.
 
 </details>
 
