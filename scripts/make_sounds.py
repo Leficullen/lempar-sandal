@@ -1,206 +1,212 @@
 #!/usr/bin/env python3
-"""Synthesizes every sound in the game into client/sounds. Standard library only.
+"""Builds the effects and the village background into client/sounds.
 
     python3 scripts/make_sounds.py
+    python3 scripts/make_music.py
+
+Standard library plus ffmpeg, which reads the recordings in
+scripts/sound_sources (sources and licences: docs/assets.md). Everything not
+recorded is synthesized here.
 """
 import math
 import random
 import struct
+import subprocess
 import wave
 from pathlib import Path
 
-RATE = 22050
-OUT = Path(__file__).resolve().parent.parent / "client" / "sounds"
+RATE = 32000
+HERE = Path(__file__).resolve().parent
+SOURCES = HERE / "sound_sources"
+OUT = HERE.parent / "client" / "sounds"
+
+
+def load(path):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    return [v / 32768 for v in struct.unpack("<%dh" % (len(raw) // 2), raw)]
+
+
+def sample(name, n):
+    return load(SOURCES / "impact" / ("%s_%03d.ogg" % (name, n)))
+
+
+def biquad(x, kind, freq, q=0.707):
+    """A second-order filter. `freq` may be a function of time in seconds."""
+    out = []
+    x1 = x2 = y1 = y2 = 0.0
+    for i, v in enumerate(x):
+        f = freq(i / RATE) if callable(freq) else freq
+        w = 2 * math.pi * min(f, RATE * 0.45) / RATE
+        alpha, c = math.sin(w) / (2 * q), math.cos(w)
+        if kind == "low":
+            b0 = b2 = (1 - c) / 2
+            b1 = 1 - c
+        elif kind == "high":
+            b0 = b2 = (1 + c) / 2
+            b1 = -(1 + c)
+        else:  # band
+            b0, b1, b2 = alpha, 0.0, -alpha
+        y = (b0 * v + b1 * x1 + b2 * x2 + 2 * c * y1 - (1 - alpha) * y2) / (1 + alpha)
+        x2, x1, y2, y1 = x1, v, y1, y
+        out.append(y)
+    return out
+
+
+def noise(seconds):
+    return [random.uniform(-1, 1) for _ in range(int(seconds * RATE))]
 
 
 def silence(seconds):
     return [0.0] * int(seconds * RATE)
 
 
-def noise(seconds):
-    return [random.uniform(-1.0, 1.0) for _ in range(int(seconds * RATE))]
-
-
-def biquad(signal, kind, freq, q=0.707):
-    """A second-order filter. `freq` may be a function of time in seconds."""
-    out = []
-    x1 = x2 = y1 = y2 = 0.0
-    for i, x in enumerate(signal):
-        f = freq(i / RATE) if callable(freq) else freq
-        w = 2.0 * math.pi * min(f, RATE * 0.45) / RATE
-        alpha = math.sin(w) / (2.0 * q)
-        cos = math.cos(w)
-        if kind == "low":
-            b0 = b2 = (1.0 - cos) / 2.0
-            b1 = 1.0 - cos
-        elif kind == "high":
-            b0 = b2 = (1.0 + cos) / 2.0
-            b1 = -(1.0 + cos)
-        else:  # band
-            b0, b1, b2 = alpha, 0.0, -alpha
-        a0, a1, a2 = 1.0 + alpha, -2.0 * cos, 1.0 - alpha
-        y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0
-        x2, x1, y2, y1 = x1, x, y1, y
-        out.append(y)
-    return out
-
-
-def shaped(signal, attack, decay):
-    """Rises over `attack` seconds, then dies away with time constant `decay`."""
-    out = []
-    for i, x in enumerate(signal):
-        t = i / RATE
-        rise = min(1.0, t / attack) if attack > 0 else 1.0
-        out.append(x * rise * math.exp(-max(0.0, t - attack) / decay))
-    return out
-
-
-def swell(signal):
-    """Fades in and out over the whole length."""
-    n = len(signal)
-    return [x * math.sin(math.pi * i / n) ** 2 for i, x in enumerate(signal)]
-
-
-def tone(seconds, freq, harmonics=(1.0,)):
-    """`freq` may be a function of time. Each harmonic is (multiple of freq)."""
-    out = []
-    phase = 0.0
-    for i in range(int(seconds * RATE)):
-        f = freq(i / RATE) if callable(freq) else freq
-        phase += 2.0 * math.pi * f / RATE
-        out.append(sum(a * math.sin(phase * (k + 1)) for k, a in enumerate(harmonics)))
-    return out
-
-
-def add(target, signal, at=0.0, gain=1.0):
+def add(target, x, at=0.0, gain=1.0):
     start = int(at * RATE)
-    if start + len(signal) > len(target):
-        target.extend([0.0] * (start + len(signal) - len(target)))
-    for i, x in enumerate(signal):
-        target[start + i] += x * gain
+    if start + len(x) > len(target):
+        target.extend([0.0] * (start + len(x) - len(target)))
+    for i, v in enumerate(x):
+        target[start + i] += v * gain
     return target
 
 
-def save(name, signal, peak):
-    top = max(abs(x) for x in signal) or 1.0
-    fade = int(0.004 * RATE)  # no click at either end
-    n = len(signal)
-    data = bytearray()
-    for i, x in enumerate(signal):
-        edge = min(1.0, i / fade, (n - 1 - i) / fade)
-        data += struct.pack("<h", int(x / top * peak * edge * 32767))
+def speed(x, rate):
+    """Plays faster and higher, or slower and lower."""
+    return [x[int(i)] + (x[min(int(i) + 1, len(x) - 1)] - x[int(i)]) * (i % 1)
+            for i in (k * rate for k in range(int(len(x) / rate)))]
+
+
+def fade(x, rise, fall):
+    n, a, b = len(x), max(1, int(rise * RATE)), max(1, int(fall * RATE))
+    return [v * min(1.0, i / a, (n - 1 - i) / b) for i, v in enumerate(x)]
+
+
+def decayed(x, decay):
+    return [v * math.exp(-i / (decay * RATE)) * min(1.0, i / 40) for i, v in enumerate(x)]
+
+
+def top(x, peak=0.89):
+    m = max(map(abs, x)) or 1.0
+    return [v / m * peak for v in x]
+
+
+def save(name, x, edges=True):
+    if edges:
+        x = fade(x, 0.002, 0.006)  # no click at either end
     with wave.open(str(OUT / (name + ".wav")), "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
         f.setframerate(RATE)
-        f.writeframes(bytes(data))
+        f.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32767)) for v in x))
 
 
-def whoosh(seconds, low, high):
-    sweep = lambda t: low + (high - low) * math.sin(math.pi * t / seconds)
-    return swell(biquad(noise(seconds), "band", sweep, 2.2))
+# --- the sandals and the feet ---------------------------------------------------
+
+def slap(n):
+    """A rubber sandal on skin: a punch for the body, a plank for the crack."""
+    out = silence(0.3)
+    add(out, speed(sample("impact_punch_medium", n), 1.15), 0.0, 0.8)
+    add(out, biquad(speed(sample("impact_plank_medium", n), 1.5), "high", 900), 0.0, 0.75)
+    add(out, decayed(biquad(noise(0.08), "band", 2800, 0.8), 0.012), 0.002, 1.4)
+    return top(out)
 
 
-def slap():
-    out = shaped(biquad(noise(0.22), "band", 2100.0, 0.9), 0.001, 0.028)
-    add(out, shaped(tone(0.22, lambda t: 190.0 * math.exp(-t * 6.0)), 0.001, 0.05), gain=0.45)
-    add(out, shaped(biquad(noise(0.1), "high", 3500.0), 0.001, 0.012), gain=0.5)
-    return out
+def clatter(n):
+    """Three sandals flying apart and flopping onto the earth."""
+    out = silence(0.9)
+    add(out, sample("impact_soft_heavy", n), 0.0, 0.45)
+    at = 0.0
+    for i, gain in enumerate([1.0, 0.85, 0.8, 0.55, 0.6, 0.42, 0.3, 0.2, 0.14]):
+        name = ("impact_wood_light", "impact_plank_medium", "impact_soft_medium")[(i + n) % 3]
+        add(out, biquad(speed(sample(name, (i + n) % 5), random.uniform(0.85, 1.3)), "low", 4200), at, gain)
+        at += random.uniform(0.025, 0.05) if i in (0, 1) else random.uniform(0.06, 0.12)
+    # Round off the spikes so that the later flops can be heard.
+    return top([math.tanh(v * 2.2) for v in top(out, 1.0)])
 
 
-def knock(pitch, decay):
-    """One sandal flopping onto packed earth."""
-    out = shaped(biquad(noise(0.12), "band", pitch * 3.2, 1.4), 0.001, decay * 0.6)
-    add(out, shaped(tone(0.12, pitch, (1.0, 0.35)), 0.001, decay), gain=0.35)
-    return out
+def step(n):
+    """Bare feet on packed earth."""
+    out = silence(0.14)
+    add(out, biquad(sample("footstep_concrete", n), "low", 1500), 0.0, 0.9)
+    add(out, biquad(biquad(sample("footstep_grass", n), "low", 3800), "high", 500), 0.006, 0.45)
+    return top(out, 0.7)
 
 
-def clatter():
-    out = silence(0.75)
-    for at, pitch, gain in [(0.0, 260, 1.0), (0.035, 340, 0.8), (0.07, 215, 0.75), (0.2, 300, 0.5),
-                            (0.31, 240, 0.55), (0.42, 355, 0.4), (0.5, 270, 0.22), (0.57, 320, 0.15)]:
-        add(out, knock(pitch, 0.03), at, gain)
-    add(out, shaped(biquad(noise(0.3), "low", 900.0), 0.005, 0.07), gain=0.5)
-    return out
+def land(n):
+    out = silence(0.2)
+    add(out, biquad(sample("impact_soft_medium", n), "low", 2500), 0.0, 1.0)
+    add(out, biquad(sample("footstep_grass", n), "high", 700), 0.02, 0.35)
+    return top(out, 0.75)
 
 
-def place():
-    out = shaped(tone(0.2, lambda t: 420.0 + 900.0 * min(t, 0.08), (1.0, 0.3)), 0.002, 0.05)
-    add(out, knock(300, 0.02), gain=0.8)
-    return out
+def catch():
+    out = silence(0.16)
+    add(out, biquad(sample("impact_generic_light", 1), "low", 3000), 0.0, 0.9)
+    add(out, sample("impact_soft_medium", 2), 0.01, 0.6)
+    return top(out, 0.75)
 
 
-def step(seed):
-    random.seed(seed)
-    return shaped(biquad(biquad(noise(0.09), "low", 700.0 + seed * 90), "high", 120.0), 0.006, 0.018)
+def build(n):
+    """A sandal nudged into place against the others."""
+    out = silence(0.16)
+    add(out, biquad(sample("impact_soft_medium", n), "low", 2000), 0.0, 0.7)
+    add(out, biquad(sample("impact_wood_light", n), "low", 2600), 0.05, 0.45)
+    return top(out, 0.6)
 
 
-def bell(freq, seconds=0.5):
-    """A struck bamboo or gamelan bar."""
-    out = shaped(tone(seconds, freq), 0.002, seconds * 0.28)
-    add(out, shaped(tone(seconds, freq * 2.76), 0.002, seconds * 0.09), gain=0.35)
-    add(out, shaped(tone(seconds, freq * 5.4), 0.001, seconds * 0.03), gain=0.15)
-    return out
+def whoosh(seconds, low, high, flutter, peak=0.8):
+    """A flip-flop cutting the air, turning over as it goes."""
+    sweep = lambda t: low + (high - low) * math.sin(math.pi * min(1, t / seconds)) ** 2
+    air = biquad(noise(seconds), "band", sweep, 1.6)
+    body = biquad(noise(seconds), "band", lambda t: sweep(t) * 0.4, 1.2)
+    n = len(air)
+    return top([(a + 0.6 * b) * math.sin(math.pi * i / n) ** 1.6 * (1 - flutter * 0.5 * (1 + math.sin(2 * math.pi * 26 * i / RATE)))
+                for i, (a, b) in enumerate(zip(air, body))], peak)
 
 
-def jingle(notes, gap):
-    out = silence(0.1)
-    for i, freq in enumerate(notes):
-        add(out, bell(freq), i * gap)
-    return out
+def windup(seconds=1.0):
+    """The arm drawing back: air that climbs as the throw gets stronger."""
+    air = biquad(noise(seconds), "band", lambda t: 260 + 900 * t / seconds, 5.0)
+    n = len(air)
+    return top([v * (i / n) ** 0.7 for i, v in enumerate(air)], 0.45)
 
 
-def voice(seconds, start, peak, vowel):
-    """A child shouting: a rich tone through the two resonances of a vowel."""
-    wobble = random.uniform(5.0, 7.5)
-    def pitch(t):
-        rise = start + (peak - start) * min(1.0, t / 0.22)
-        fall = 1.0 - 0.14 * max(0.0, t - seconds * 0.55)
-        return rise * fall * (1.0 + 0.018 * math.sin(2 * math.pi * wobble * t))
-    raw = tone(seconds, pitch, tuple(1.0 / k for k in range(1, 9)))
-    raw = [x + random.uniform(-0.3, 0.3) for x in raw]  # breath
-    out = biquad(raw, "band", vowel[0], 4.0)
-    add(out, biquad(raw, "band", vowel[1], 6.0), gain=0.7)
-    n = len(out)
-    return [x * min(1.0, i / (0.07 * RATE), (n - i) / (0.35 * RATE)) for i, x in enumerate(out)]
+# --- voices and the village -----------------------------------------------------
+
+def shout(kids, start, seconds, fall):
+    part = kids[int(start * RATE):int((start + seconds) * RATE)]
+    return top(fade(biquad(part, "high", 180), 0.08, fall))
 
 
-def cheer():
-    random.seed(11)
-    out = silence(1.6)
-    for _ in range(12):
-        start = random.uniform(270.0, 370.0)
-        vowel = random.choice([(1000.0, 1750.0), (820.0, 2300.0), (700.0, 2600.0)])
-        add(out, voice(random.uniform(0.9, 1.3), start, start * random.uniform(1.2, 1.45), vowel),
-            random.uniform(0.0, 0.22), random.uniform(0.6, 1.0))
-    for i in range(14):  # claps
-        add(out, shaped(biquad(noise(0.05), "band", random.uniform(1100.0, 1900.0), 1.2), 0.001, 0.009),
-            0.15 + i * 0.09 + random.uniform(-0.03, 0.03), 0.3)
-    return out
-
-
-def chirp(base, notes):
+def chirp(base):
+    """A small bird: a whistle that bends and trills, never twice the same."""
     out = silence(0.02)
-    for i in range(notes):
-        length = random.uniform(0.05, 0.09)
-        bend = random.uniform(-0.35, 0.45)
-        add(out, swell(tone(length, lambda t: base * (1.0 + bend * t / length), (1.0, 0.15))), i * 0.11)
+    at = 0.0
+    bend = random.uniform(-0.3, 0.5)
+    for _ in range(random.randint(2, 6)):
+        length = random.uniform(0.035, 0.1)
+        phase, note = 0.0, []
+        trill, pitch = random.uniform(30, 70), base * random.uniform(0.85, 1.2)
+        for i in range(int(length * RATE)):
+            t = i / RATE
+            phase += 2 * math.pi * pitch * (1 + bend * t / length + 0.05 * math.sin(2 * math.pi * trill * t)) / RATE
+            note.append((math.sin(phase) + 0.12 * math.sin(2 * phase)) * math.sin(math.pi * t / length) ** 2)
+        add(out, note, at)
+        at += length + random.uniform(0.02, 0.07)
     return out
 
 
-def ambience(seconds=14.0, blend=1.5):
-    """Afternoon in the village: a light breeze, birds and a distant cricket. Loops."""
-    random.seed(3)
+def ambience(kids, seconds=24.0, blend=2.0):
+    """An afternoon in the kampung: children further off, a breeze, birds. Loops."""
     total = seconds + blend
-    wind = biquad(noise(total), "low", lambda t: 420.0 + 160.0 * math.sin(2 * math.pi * t / seconds), 0.6)
-    out = [x * (0.16 + 0.06 * math.sin(2 * math.pi * i / RATE / seconds * 2)) for i, x in enumerate(wind)]
-    for _ in range(9):
-        add(out, chirp(random.uniform(2300.0, 4200.0), random.randint(2, 5)),
-            random.uniform(0.3, seconds - 1.0), random.uniform(0.025, 0.09))
-    for start in [2.1, 6.4, 10.9]:  # cricket
-        for i in range(9):
-            add(out, swell(tone(0.035, 4700.0)), start + i * 0.055, 0.018)
-    out = out[:int(total * RATE)]
+    far = biquad(biquad(kids[int(3 * RATE):int((3 + total) * RATE)], "low", 2600), "high", 250)
+    out = top(far, 0.22)
+    wind = biquad(biquad(noise(total), "low", lambda t: 700 + 250 * math.sin(t * 0.7), 0.6), "high", 140)
+    add(out, wind, 0.0, 0.05)
+    at = 0.8
+    while at < seconds - 1.5:
+        add(out, chirp(random.uniform(2200, 4200)), at, random.uniform(0.03, 0.08))
+        at += random.uniform(1.3, 3.4)
     # Fold the tail into the start, so that the loop has no seam.
     n, m = int(seconds * RATE), int(blend * RATE)
     for i in range(m):
@@ -211,30 +217,29 @@ def ambience(seconds=14.0, blend=1.5):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    random.seed(1)
-    save("throw", whoosh(0.3, 500.0, 2400.0), 0.6)
-    save("pass", whoosh(0.24, 700.0, 1500.0), 0.4)
-    save("catch", knock(230, 0.025), 0.45)
-    save("land", shaped(biquad(noise(0.16), "low", 650.0), 0.003, 0.04), 0.5)
-    save("hit", slap(), 0.9)
-    save("knockdown", clatter(), 0.85)
-    save("place", place(), 0.65)
-    for i in range(3):
-        save("step%d" % (i + 1), step(i + 1), 0.35)
-    random.seed(2)
-    save("miss", shaped(tone(0.45, lambda t: 420.0 - 340.0 * t, (1.0, 0.25, 0.1)), 0.02, 0.16), 0.3)
-    save("win", jingle([523.25, 659.25, 783.99, 1046.5], 0.12), 0.6)
-    save("lose", jingle([523.25, 440.0, 349.23], 0.18), 0.5)
-    save("cheer", cheer(), 0.6)
-    save("click", shaped(tone(0.06, 880.0, (1.0, 0.2)), 0.001, 0.012), 0.35)
-    loop = ambience()
-    # No fade at the ends of a loop: write it as it is.
-    top = max(abs(x) for x in loop)
-    with wave.open(str(OUT / "ambience.wav"), "wb") as f:
-        f.setnchannels(1)
-        f.setsampwidth(2)
-        f.setframerate(RATE)
-        f.writeframes(b"".join(struct.pack("<h", int(x / top * 0.4 * 32767)) for x in loop))
+    random.seed(5)
+    for i, n in enumerate((0, 1, 3)):
+        save("hit%d" % (i + 1), slap(n))
+    for i, n in enumerate((0, 2)):
+        save("knockdown%d" % (i + 1), clatter(n))
+    for i, n in enumerate((0, 1, 2, 4)):
+        save("step%d" % (i + 1), step(n))
+    for i, n in enumerate((1, 3)):
+        save("land%d" % (i + 1), land(n))
+        save("build%d" % (i + 1), build(n))
+    save("catch", catch())
+    for i, shape in enumerate([(0.34, 450, 2600, 0.5), (0.3, 550, 3000, 0.5), (0.37, 400, 2300, 0.55)]):
+        save("throw%d" % (i + 1), whoosh(*shape))
+    save("pass1", whoosh(0.26, 600, 1700, 0.4, 0.55))
+    save("pass2", whoosh(0.24, 700, 1500, 0.4, 0.55))
+    save("dodge", whoosh(0.2, 300, 1400, 0.0, 0.6))
+    save("windup", windup())
+    kids = load(SOURCES / "kids_on_playground.ogg")
+    save("cheer1", shout(kids, 23.0, 3.0, 0.8))
+    save("cheer2", shout(kids, 19.5, 2.2, 0.7))
+    save("yell", shout(kids, 24.3, 0.9, 0.35))
+    random.seed(3)
+    save("ambience", ambience(kids), edges=False)
 
 
 if __name__ == "__main__":

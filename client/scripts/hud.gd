@@ -6,6 +6,7 @@ signal play_pressed(team_size: int)
 signal menu_pressed
 signal rematch_pressed
 signal sound_toggled
+signal level_pressed(which: String)  # "music" or "effects"
 signal clicked  # any button, for the tap sound
 signal online_pressed
 signal lobby_pressed
@@ -192,9 +193,9 @@ func set_status(message: String) -> void:
 	menu.set_status(message)
 
 
-func show_sound(on: bool) -> void:
+func show_sound(on: bool, music: String, effects: String) -> void:
 	menu.show_sound(on)
-	pause_panel.show_sound(on)
+	pause_panel.show_levels(music if on else "MATI", effects if on else "MATI")
 
 
 ## A comic burst at a point on the screen.
@@ -575,7 +576,8 @@ func _build_pause() -> void:
 	pause_panel = PauseScreen.new()
 	add_child(pause_panel)
 	pause_panel.help_pressed.connect(func(): help_panel.show())
-	pause_panel.sound_pressed.connect(func(): sound_toggled.emit())
+	pause_panel.music_pressed.connect(func(): level_pressed.emit("music"))
+	pause_panel.effects_pressed.connect(func(): level_pressed.emit("effects"))
 	pause_panel.leave_pressed.connect(func(): menu_pressed.emit())
 
 

@@ -8,6 +8,7 @@ Deployed; not yet playtested with people.**
 
 - Godot 4.8 (`brew install --cask godot`) with its web export templates
 - Go 1.24 or newer
+- ffmpeg, only to rebuild the sounds (see [assets](docs/assets.md))
 - A browser with WebGL 2; on a computer Chrome, Edge or Firefox are recommended
 - Keyboard and mouse, or a touch screen held sideways
 
@@ -58,8 +59,11 @@ words in `client/scripts/lesson_screens.gd`.
 | Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
 | Esc, or the button at the top right | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |
-| M | Sound on or off (remembered) |
+| M, or the speaker on the menu | All sound on or off (remembered) |
 | F3 | Show frame rate and draw calls |
+
+The pause screen sets music and effects separately: on, quiet or off. The music
+picks up in a round's last 20 seconds, and the last 10 tick.
 
 A new match opens with a short scene naming the teams and your role. A tap,
 Space or Enter skips it when playing solo; a room waits for it together.
@@ -134,8 +138,12 @@ running server with players; see [capacity](docs/deployment.md#capacity).
   solo and a room on one computer, with touch events made by script (including
   two fingers at once), a phone-sized screen upright and sideways, the lesson's
   first step and the help pages.
-- **Not checked:** a real phone or a phone simulator, game feel, how the sounds sound (they were only confirmed to
-  play), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
+- New sounds and music, in the same browser with a meter on the audio output:
+  which sounds start and how loud, left and right placement, the music changing
+  between menu, match, last seconds and result, and the pause screen's levels.
+  Ticking was tried with its start moved early in a throwaway build.
+- **Not checked:** a real phone or a phone simulator, game feel, how the sounds
+  sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
 
 The first load downloads about 40 MB before compression.
@@ -162,5 +170,5 @@ steps are in [docs/assets.md](docs/assets.md).
 ## Not built yet
 
 - On the deployed server: capacity, and a match between two real devices
-- Difficulty settings, volume control and gamepad controls
+- Difficulty settings and gamepad controls
 - Faces do not change expression
