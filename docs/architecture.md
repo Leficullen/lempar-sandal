@@ -70,7 +70,8 @@ with the head, reaching for a pass, falling and walking off when hit, and what
 to do while waiting. Who a pass is meant for and which way a hit came from are
 worked out from the sandal's flight; the server sends neither, and none of this
 affects the match. Only your own child shows a wind-up, because other players'
-charge is not sent.
+charge is not sent. `art/screen_fx.gd` washes the screen with colour on big
+moments, and `main.gd` asks the browser to vibrate.
 
 The sandals, plants, buildings and props are meshes built in code at start-up
 (`client/scripts/art`), so they add nothing to the download. `field.gd` lays

@@ -25,6 +25,7 @@ const BuildMeter := preload("res://scripts/build_meter.gd")
 const BuildPrompt := preload("res://scripts/build_prompt.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const Signs := preload("res://scripts/art/signs.gd")
+const ScreenFx := preload("res://scripts/art/screen_fx.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
@@ -51,6 +52,7 @@ var play_button: Button
 var charge_bar: ProgressBar
 var intro := IntroScreen.new()
 var controls := TouchControls.new()  # thumbs, on a touch screen
+var screen_fx := ScreenFx.new()  # red when you are knocked out, and other washes
 var touch := false
 var build_reach := 1.4  # from the match config
 var team_size := 3
@@ -94,6 +96,7 @@ func _ready() -> void:
 	_build_match()
 	_build_menu()
 	_build_result()
+	add_child(screen_fx)
 	add_child(lesson)  # under the pause menu, over everything before it
 	add_child(intro)
 	_build_pause()
@@ -178,6 +181,7 @@ func result_buttons(in_room: bool, host: bool) -> void:
 
 func show_result(state: Dictionary) -> void:
 	match_ui.hide()  # the board takes the whole screen
+	screen_fx.clear()
 	intro.stop()
 	result.announce(int(state.winner), state.score)
 
@@ -377,6 +381,7 @@ func _show_only(which: Control) -> void:
 	lesson.close()
 	intro.stop()
 	if which != match_ui:
+		screen_fx.clear()
 		for burst in _shouts.get_children():
 			burst.queue_free()
 	_update_menu()
