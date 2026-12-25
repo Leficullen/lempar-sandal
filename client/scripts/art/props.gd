@@ -89,6 +89,20 @@ static func _leaf_cluster(l: MeshKit, center: Vector3, radius: float, count: int
 		l.leaf(center + d * radius, along, d + Vector3.UP, length * rng.randf_range(0.8, 1.25), width, color, 0.2, 0.12)
 
 
+## A cheap tree for behind the wall: a few round crowns with some leaves.
+static func far_tree(s, l) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	s.tube([Vector3(0, 0, 0), Vector3(0.02, 1.1, 0), Vector3(-0.03, 2.0, 0)], [0.24, 0.17, 0.11], Color("7a5537"), 7)
+	var greens := [Color("3f7a2e"), Color("54933a"), Color("2f6128")]
+	var crowns := [[Vector3(0, 2.7, 0), 0.95], [Vector3(-0.7, 2.25, 0.2), 0.62], [Vector3(0.68, 2.35, -0.1), 0.66],
+		[Vector3(0.1, 2.2, 0.62), 0.55]]
+	for i in crowns.size():
+		var r: float = crowns[i][1]
+		s.blob(crowns[i][0], Vector3(r, r * 0.82, r), greens[i % 3], 0.26, 12, 8)
+		_leaf_cluster(l, crowns[i][0], r * 0.84, int(50 * r), rng, 0.3, 0.12, greens[(i + 1) % 3])
+
+
 ## Mango tree; its roots spread to the 0.8 m the game treats as solid.
 static func mango_tree(s: MeshKit, l: MeshKit) -> void:
 	var rng := RandomNumberGenerator.new()
