@@ -9,9 +9,11 @@ signal help_pressed
 signal sound_pressed
 signal graphics_pressed
 signal size_picked(team_size: int)
+signal map_picked(map: String)
 
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Signs := preload("res://scripts/art/signs.gd")
+const MapPicker := preload("res://scripts/art/map_picker.gd")
 const DESIGN_HEIGHT := 720.0
 
 var play_button: Signs.Press
@@ -23,7 +25,9 @@ var _title := Control.new()
 var _hanging: Array[Control] = []  # what drops into place when the menu opens
 var _speaker := Signs.Speaker.new()
 var _graphics: Signs.Sign
+var _maps := MapPicker.new(Vector2(184, 58), 19.0)
 var _time := 0.0
+var _motto: Label
 
 
 func _ready() -> void:
@@ -39,6 +43,7 @@ func _ready() -> void:
 	_build_status()
 	_build_sound()
 	_build_graphics()
+	_build_maps()
 	resized.connect(_place)
 	visibility_changed.connect(func():
 		if visible:
@@ -90,12 +95,13 @@ func _build_title() -> void:
 	Ui.sandal_icon(board, Vector2(532, 152), 118, Signs.CREAM, Ui.BLUE, 0.6)
 	# The motto, chalked on a slate.
 	Signs.plank(board, Rect2(96, 262, 380, 38), Color("2f4439"), -0.012, 0.0, 5, false)
-	var motto := Ui.label(board, "main di lapangan kampung, seperti dulu.", 17, Color("eef3e6"))
-	motto.position = Vector2(96, 264)
-	motto.size = Vector2(380, 34)
-	motto.pivot_offset = motto.size / 2.0
-	motto.rotation = -0.012
 	Signs.bake(ropes, board, Rect2(-20, 0, 640, 320))
+	# Written over the painted board, as it changes with the place to play.
+	_motto = Ui.label(ropes, "", 17, Color("eef3e6"))
+	_motto.position = Vector2(96, 264)
+	_motto.size = Vector2(380, 34)
+	_motto.pivot_offset = _motto.size / 2.0
+	_motto.rotation = -0.012
 
 
 func _build_sizes() -> void:
@@ -170,6 +176,25 @@ func _build_graphics() -> void:
 	_graphics = Signs.sign_button(corner, Rect2(0, 0, 252, 56), "GRAFIS: OTOMATIS", 17, Signs.GOLD, -0.012, 0.0, 25)
 	_graphics.pressed.connect(func(): graphics_pressed.emit())
 	_hanging.append(_graphics)
+
+
+## Where to play, on the ground at the bottom right, clear of the children.
+func _build_maps() -> void:
+	var corner := Control.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(corner)
+	corner.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	corner.offset_left = -_maps.size.x - 28.0
+	corner.offset_top = -_maps.size.y - 28.0
+	Signs.card(corner, Rect2(_maps.size.x / 2.0 - 90.0, -44.0, 180, 32), Signs.SLATE, "TEMPAT MAIN", 16)
+	corner.add_child(_maps)
+	_maps.picked.connect(func(map: String): map_picked.emit(map))
+	_hanging.append(corner)
+
+
+func show_map(map: String) -> void:
+	_maps.choose(map)
+	_motto.text = "main di %s, seperti dulu." % ("halaman sekolah" if map == "sekolah" else "lapangan kampung")
 
 
 func show_graphics(choice: String) -> void:

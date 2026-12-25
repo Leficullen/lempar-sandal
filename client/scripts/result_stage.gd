@@ -18,7 +18,7 @@ func _ready() -> void:
 
 
 ## Casts the scene for the winning team, or for a draw (below zero).
-func celebrate(winner: int) -> void:
+func celebrate(winner: int, school := false) -> void:
 	for kid in _kids:
 		kid.queue_free()
 	_kids.clear()
@@ -27,7 +27,7 @@ func celebrate(winner: int) -> void:
 		var team := i % 2 if winner < 0 else (1 - winner if lost else winner)
 		var kid := Kid.new()
 		add_child(kid)
-		kid.setup(team, i % 3)
+		kid.setup(team, i % 3, school)
 		kid.position = PLACES[i][0]
 		kid.rotation.y = PLACES[i][1]
 		var animation := "idle" if winner < 0 else ("sit" if lost else "cheer")

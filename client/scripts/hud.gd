@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Menus, help, in-match status, shouts and results. Indonesian UI text.
 
 signal play_pressed(team_size: int)
+signal map_picked(map: String)
 signal menu_pressed
 signal rematch_pressed
 signal sound_toggled
@@ -57,6 +58,7 @@ var screen_fx := ScreenFx.new()  # red when you are knocked out, and other washe
 var touch := false
 var build_reach := 1.4  # from the match config
 var team_size := 3
+var map := "kampung"  # where to play next: "kampung" or "sekolah"
 var online := OnlineScreens.new()
 var online_button: Button
 var lesson := LessonScreens.new()
@@ -194,6 +196,11 @@ func flash(message: String, seconds := 1.8) -> void:
 
 
 ## The graphics choice, on the menu and the pause screen.
+func set_map(where: String) -> void:
+	map = where
+	menu.show_map(where)
+
+
 func show_graphics(choice: String) -> void:
 	menu.show_graphics(choice)
 	pause_panel.show_graphics(choice)
@@ -573,6 +580,10 @@ func _build_menu() -> void:
 	menu.sound_pressed.connect(func(): sound_toggled.emit())
 	menu.graphics_pressed.connect(func(): graphics_pressed.emit())
 	menu.size_picked.connect(func(n: int): team_size = n)
+	menu.map_picked.connect(func(where: String):
+		set_map(where)
+		map_picked.emit(where))
+	set_map(map)
 	play_button = menu.play_button
 	online_button = menu.online_button
 

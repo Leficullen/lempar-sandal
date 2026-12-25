@@ -25,21 +25,13 @@ var _kids: Array[Kid] = []
 var _stack: Array[Node3D] = []
 var _thrown := Node3D.new()
 var _time := 0.0
+var _school := false
 
 
 func _ready() -> void:
 	camera.fov = 30
 	add_child(camera)
-	for who in [THROWER, BUILDER, FETCHER, WATCHER]:
-		var kid := Kid.new()
-		add_child(kid)
-		kid.setup(who[0], who[1])
-		kid.position = who[2]
-		_kids.append(kid)
-	_face(_kids[0], STACK)
-	_face(_kids[1], STACK)
-	_face(_kids[2], _kids[0].position + Vector3(0, 0, 2.0))
-	_face(_kids[3], STACK + Vector3(-1.0, 0, 1.0))
+	_cast()
 	for i in 3:
 		var one := Node3D.new()
 		add_child(one)
@@ -47,8 +39,32 @@ func _ready() -> void:
 		_stack.append(one)
 	add_child(_thrown)
 	Props.sandal(_thrown, Color("ffd23f"), STRAPS[0], STRAPS[0])
+
+
+## The four children, each at their place and watching the thrown sandal.
+func _cast() -> void:
 	for kid in _kids:
+		kid.queue_free()
+	_kids.clear()
+	for who in [THROWER, BUILDER, FETCHER, WATCHER]:
+		var kid := Kid.new()
+		add_child(kid)
+		kid.setup(who[0], who[1], _school)
+		kid.position = who[2]
 		kid.head_look.target = _thrown
+		_kids.append(kid)
+	_face(_kids[0], STACK)
+	_face(_kids[1], STACK)
+	_face(_kids[2], _kids[0].position + Vector3(0, 0, 2.0))
+	_face(_kids[3], STACK + Vector3(-1.0, 0, 1.0))
+
+
+## Puts them in school uniform, or back in their own clothes.
+func dress(school: bool) -> void:
+	if school == _school:
+		return
+	_school = school
+	_cast()
 
 
 ## Shows or hides the show, taking the view with it.

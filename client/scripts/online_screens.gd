@@ -5,6 +5,7 @@ signal create_pressed(nickname: String)
 signal join_pressed(nickname: String, code: String)
 signal team_pressed(team: int)
 signal size_pressed(size: int)
+signal map_pressed(map: String)
 signal start_pressed
 signal copy_pressed
 signal leave_pressed
@@ -12,6 +13,7 @@ signal entry_toggled  # the join screen opened or closed
 
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Signs := preload("res://scripts/art/signs.gd")
+const MapPicker := preload("res://scripts/art/map_picker.gd")
 const PALE_RED := Color("ffd9c2")  # a problem, chalked on a slate
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
@@ -33,6 +35,7 @@ var _code_shown := ""
 var _letters: Array[Signs.Baked] = []
 var _link: Label
 var _sizes: Array[Signs.Tag] = []
+var _maps := MapPicker.new(Vector2(158, 52), 17.0)
 var _rows: Array[Control] = []  # each team's names
 var _switch: Signs.Sign
 var _start: Signs.Sign
@@ -91,6 +94,8 @@ func show_lobby(room: Dictionary, me: int, link: String) -> void:
 		_sizes[i].set_pressed_no_signal(n == room.size)
 		_sizes[i].light(n == room.size)
 		_sizes[i].disabled = not host or waiting_for_result
+	_maps.choose(room.get("map", "kampung"))
+	_maps.lock(not host or waiting_for_result)
 	for team in 2:
 		for child in _rows[team].get_children():
 			child.queue_free()
@@ -231,11 +236,14 @@ func _build_lobby() -> void:
 	var group := ButtonGroup.new()
 	for i in 3:
 		var n: int = [3, 5, 7][i]
-		var tag := Signs.Tag.new(Vector2(908 + i * 112, 118), 38.0, "%d vs %d" % [n, n], 18)
+		var tag := Signs.Tag.new(Vector2(908 + i * 112, 86), 33.0, "%d vs %d" % [n, n], 17)
 		tag.button_group = group
 		tag.pressed.connect(func(): size_pressed.emit(n))
 		page.add_child(tag)
 		_sizes.append(tag)
+	_maps.position = Vector2(855, 134)
+	page.add_child(_maps)
+	_maps.picked.connect(func(map: String): map_pressed.emit(map))
 	for team in 2:
 		var left := 96.0 + team * 572.0
 		Signs.board(page, Rect2(left, 204, 516, 382), false, 70 + team * 10)

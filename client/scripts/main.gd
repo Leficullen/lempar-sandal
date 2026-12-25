@@ -127,6 +127,11 @@ func _ready() -> void:
 	else:
 		hud.play_button.disabled = true
 		hud.set_status("Main sendiri hanya tersedia di versi web (lihat README).")
+	if _recall("lempar.map") == "sekolah":
+		hud.set_map("sekolah")
+	hud.map_picked.connect(func(where: String):
+		_remember("lempar.map", where)
+		_dress_menu())
 	_show_stage(true)
 	# A match aims its camera every frame; the menu's only when the window changes.
 	get_viewport().size_changed.connect(func():
@@ -239,12 +244,38 @@ func _show_stage(on: bool) -> void:
 	stage.set_shown(on)
 	actors.visible = not on
 	if on:
-		field.build(MENU_FIELD)
+		_dress_menu()
 		stage.frame(get_viewport().get_visible_rect().size, env)
 	else:
 		camera.make_current()
+		if quality.is_inside_tree():
+			quality.dress()
+
+
+## The menu's scene, in the place about to be played: a room's, once in one.
+func _dress_menu() -> void:
+	if playing:
+		return
+	var config := MENU_FIELD.duplicate()
+	config.map = online.room.get("map", hud.map) if online else hud.map
+	_build_field(config)
+	stage.dress(config.map == "sekolah")
 	if quality.is_inside_tree():
 		quality.dress()
+
+
+## Builds the field the config asks for, changing which kind it is if need be.
+func _build_field(config: Dictionary) -> void:
+	if _at_school(config) != (field is SchoolField):
+		remove_child(field)
+		field.queue_free()
+		field = SchoolField.new() if _at_school(config) else Field.new()
+		add_child(field)
+	field.build(config)
+
+
+func _at_school(config: Dictionary) -> bool:
+	return config.get("map", "kampung") == "sekolah"
 
 
 ## While the result is up, the winners take the field.
@@ -252,7 +283,7 @@ func _show_cheer(on: bool) -> void:
 	cheer.set_shown(on)
 	actors.visible = not on and playing
 	if on:
-		cheer.celebrate(int(state.winner))
+		cheer.celebrate(int(state.winner), _at_school(cfg))
 		cheer.frame(get_viewport().get_visible_rect().size, env)
 	elif playing:
 		camera.make_current()
@@ -278,7 +309,7 @@ func start_match(team_size: int) -> void:
 		hud.set_status("Simulasi belum siap. %s" % (js.lsError if js else ""))
 		return
 	session = LocalSession.new(js)
-	var data: Dictionary = session.start(team_size)
+	var data: Dictionary = session.start(team_size, hud.map)
 	_begin(data.config, data.you, data.state, IntroScreen.LENGTH)
 
 
@@ -298,7 +329,7 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 	cfg = config
 	you = player
 	state = first
-	field.build(cfg)
+	_build_field(cfg)
 	_spawn(state)
 	quality.dress()
 	playing = true
@@ -335,6 +366,7 @@ func _to_menu() -> void:
 	lesson_step = ""
 	hud.set_online(false)
 	hud.show_menu()
+	_dress_menu()
 
 
 # --- rooms ----------------------------------------------------------------------
@@ -344,11 +376,12 @@ func _connect_online_screens() -> void:
 	hud.lobby_pressed.connect(func(): online.send({"t": "lobby"}))
 	var screens := hud.online
 	screens.create_pressed.connect(func(nickname: String):
-		_enter_room({"t": "create", "size": hud.team_size}, nickname))
+		_enter_room({"t": "create", "size": hud.team_size, "map": hud.map}, nickname))
 	screens.join_pressed.connect(func(nickname: String, code: String):
 		_enter_room({"t": "join", "code": code}, nickname))
 	screens.team_pressed.connect(func(team: int): online.send({"t": "team", "team": team}))
 	screens.size_pressed.connect(func(size: int): online.send({"t": "size", "size": size}))
+	screens.map_pressed.connect(func(where: String): online.send({"t": "map", "map": where}))
 	screens.start_pressed.connect(func(): online.send({"t": "start"}))
 	screens.leave_pressed.connect(_to_menu)
 	screens.copy_pressed.connect(func():
@@ -401,6 +434,7 @@ func _on_room(room: Dictionary) -> void:
 	if room.phase == "lobby" or (room.phase == "result" and not playing):
 		playing = false
 		hud.show_lobby(room, online.id, _invite_link())
+		_dress_menu()
 
 
 func _on_refused(message: String) -> void:
@@ -410,6 +444,7 @@ func _on_refused(message: String) -> void:
 	playing = false
 	hud.set_online(false)
 	hud.show_menu()
+	_dress_menu()
 	hud.online.show_entry(_recall("lempar.name"), _wanted_code)
 	hud.online.set_message(message)
 
@@ -483,7 +518,7 @@ func _spawn(s: Dictionary) -> void:
 	hud.screen_fx.clear()
 	for p in s.players:
 		var kid := Kid.new()
-		kid.setup(int(p.team), int(p.slot))
+		kid.setup(int(p.team), int(p.slot), _at_school(cfg))
 		kid.position = Vector3(p.x, 0, p.z)
 		actors.add_child(kid)
 		kids.append(kid)
