@@ -26,10 +26,11 @@ func toJSON(v any) string {
 	return string(b)
 }
 
-// lsNew(teamSize, seed) starts a match with the caller as player 0.
+// lsNew(teamSize, seed, map) starts a match with the caller as player 0.
 func newMatch(_ js.Value, args []js.Value) any {
 	cfg := game.DefaultConfig(args[0].Int())
 	cfg.Seed = uint64(args[1].Int())
+	cfg.Map = game.MapName(args[2].String())
 	human = 0
 	match, lesson = game.New(cfg, human), nil
 	return toJSON(map[string]any{"config": cfg, "you": human, "state": match.Snapshot(nil)})

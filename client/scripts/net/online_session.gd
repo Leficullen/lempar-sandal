@@ -13,7 +13,7 @@ signal refused_action(message: String)  # in the room, but not allowed
 
 const Snapshots := preload("res://scripts/net/snapshots.gd")
 const Interpolation := preload("res://scripts/net/interpolation.gd")
-const VERSION := 3  # must match room.Version on the server
+const VERSION := 4  # must match room.Version on the server
 const TICK := Snapshots.TICK
 const RETRY_EVERY := 2.0
 const GIVE_UP := 60.0

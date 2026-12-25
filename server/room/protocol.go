@@ -4,18 +4,19 @@ import "github.com/Leficullen/lempar-sandal/server/game"
 
 // Version of the wire protocol. A page built for another version is asked to
 // reload instead of being let in.
-const Version = 3
+const Version = 4
 
 // ClientMessage is anything a browser sends. T names the kind; each kind uses
 // only some of the fields.
 type ClientMessage struct {
-	T     string `json:"t"` // hello, create, join, team, size, start, lobby, input, leave, ping
+	T     string `json:"t"` // hello, create, join, team, size, map, start, lobby, input, leave, ping
 	V     int    `json:"v"`
 	Name  string `json:"name"`
 	Code  string `json:"code"`
 	Token string `json:"token"` // this tab's: takes its child back at once
 	Spare string `json:"spare"` // remembered by the browser: only if the child is waiting
 	Size  int    `json:"size"`
+	Map   string `json:"map"`
 	Team  int    `json:"team"`
 	TS    int64  `json:"ts"`
 	Seq   int    `json:"seq"` // input: the sender's own number for it
@@ -49,6 +50,7 @@ type roomMessage struct {
 	T       string   `json:"t"`
 	Code    string   `json:"code"`
 	Size    int      `json:"size"`
+	Map     string   `json:"map"`
 	Host    int      `json:"host"`
 	Phase   string   `json:"phase"`
 	Members []Member `json:"members"`

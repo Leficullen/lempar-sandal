@@ -131,6 +131,34 @@ func TestTwoFriendsPlayAWholeMatch(t *testing.T) {
 	}
 }
 
+func TestOnlyTheHostChoosesTheMap(t *testing.T) {
+	r := New("ABCDE", 3)
+	a, b := join(t, r, "A", ""), join(t, r, "B", "")
+	if a.room.Map != game.Kampung {
+		t.Fatalf("a new room plays in %q", a.room.Map)
+	}
+	r.Handle(b.id, ClientMessage{T: "map", Map: game.School})
+	if b.room.Map != game.Kampung || len(b.errors) != 1 || b.errors[0] != "notHost" {
+		t.Fatalf("a guest changed the map: %q %v", b.room.Map, b.errors)
+	}
+	r.Handle(a.id, ClientMessage{T: "map", Map: game.School})
+	if b.room.Map != game.School {
+		t.Fatalf("the others were not told: %q", b.room.Map)
+	}
+	r.Handle(a.id, ClientMessage{T: "start"})
+	if r.match.Cfg.Map != game.School {
+		t.Fatalf("the match is played in %q", r.match.Cfg.Map)
+	}
+	r.Handle(a.id, ClientMessage{T: "map", Map: game.Kampung})
+	if r.place != game.School {
+		t.Fatal("the map changed during a match")
+	}
+	r.SetMap("nowhere")
+	if r.place != game.Kampung {
+		t.Fatalf("an unknown map became %q", r.place)
+	}
+}
+
 // skipIntro lets a test play at once.
 func skipIntro(r *Room) { r.hold = 0 }
 
