@@ -62,6 +62,12 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   stepping down twice when frames were slowed by script. In one 3 vs 3 view
   *Ringan* made 272 draw calls against 405, with about a third fewer triangles.
   Not tried on a slow machine or in an online room.
+- Aim help: a headless script checked the cursor and assist functions, and in the
+  same browser, with the match state faked into a chase, the angle sent was checked
+  for a cursor on an enemy's head, a running enemy, a throw, a pass and open
+  ground. Not tried with touch controls or online. In a simulation of the hit
+  rules (sideways throws from 3 to 7 m, no dodging) hits went from 21% with the
+  cursor on the body to about 62%.
 - **Not checked:** a real phone or a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.

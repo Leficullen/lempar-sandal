@@ -9,6 +9,7 @@ const LocalSession := preload("res://scripts/net/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Quality := preload("res://scripts/quality.gd")
+const AimHelp := preload("res://scripts/aim_help.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
@@ -702,11 +703,27 @@ func _aim_angle() -> float:
 	if touch_mode:
 		return _touch_aim
 	var mouse := get_viewport().get_mouse_position()
+	var me: Dictionary = state.players[you]
+	if state.phase == "chase":
+		var child := AimHelp.under(camera, mouse, state.players, you)
+		if not child.is_empty():
+			return atan2(child.z - me.z, child.x - me.x)
 	var hit = Plane(Vector3.UP, 0.0).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if hit == null:
 		return 0.0
-	var me: Dictionary = state.players[you]
 	return atan2(hit.z - me.z, hit.x - me.x)
+
+
+## Where a throw goes: the aim, helped a little when it is at an enemy. A pass
+## keeps the plain aim.
+func _throw_angle() -> float:
+	var toward := _aim_angle()
+	var me: Dictionary = state.players[you]
+	if state.phase != "chase" or state.sandal.holder != you or me.team == state.attackTeam:
+		return toward
+	var power: float = pending.power if pending.throw else maxf(charge, 0.0)
+	var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, power)
+	return AimHelp.assist(toward, state.players, me, speed, cfg.attackerSpeed)
 
 
 func _process(delta: float) -> void:
@@ -742,7 +759,7 @@ func _process(delta: float) -> void:
 	if touch_mode and pending.dodge and move == Vector2.ZERO:  # dodge the way you face
 		move = Vector2.from_angle(state.players[you].yaw)
 	var out: Dictionary = session.advance({
-		"mx": move.x, "mz": move.y, "aim": _aim_angle(), "power": pending.power,
+		"mx": move.x, "mz": move.y, "aim": _aim_angle() if pending["pass"] else _throw_angle(), "power": pending.power,
 		"throw": pending.throw, "pass": pending["pass"], "dodge": pending.dodge,
 		"interact": Input.is_action_pressed("interact") or hud.controls.building,
 	}, delta, held_back)
@@ -942,7 +959,7 @@ func _draw(delta: float) -> void:
 	aim.visible = s.holder == you and state.players[you].alive and not _swung() and not _in_intro
 	if aim.visible:
 		var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, maxf(charge, 0.0))
-		aim.update(me.position, _aim_angle(), speed)
+		aim.update(me.position, _throw_angle(), speed)
 
 	var at := sandals.flying.position
 	var want := Vector3((me.position.x + at.x) * 0.2, 0, (me.position.z + at.z) * 0.15)

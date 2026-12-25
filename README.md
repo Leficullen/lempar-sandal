@@ -75,7 +75,7 @@ defenders win the round by hitting every attacker, or by running out the
 | Keyboard and mouse | Action |
 |---|---|
 | WASD / arrows | Move |
-| Mouse | Aim |
+| Mouse | Aim; point anywhere on a child to aim at them |
 | Hold left click, release | Throw |
 | Right click / Q | Pass to a teammate |
 | Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
@@ -84,6 +84,9 @@ defenders win the round by hitting every attacker, or by running out the
 | Mouse wheel | Zoom in on your child |
 | M, or the speaker on the menu | All sound on or off (remembered) |
 | F3 | Show frame rate, draw calls and the graphics level |
+
+While you hold the sandal in a chase, a throw aimed close to an enemy is turned
+toward them, partly ahead of where they are running. Bots get no such help.
 
 The pause screen sets music and effects separately: on, quiet or off. The graphics
 are set there or on the main menu, beside the speaker: *Otomatis* (the default)

@@ -81,6 +81,10 @@ sandals from the simulation's state and events and never decides a hit. The
 screens are built in code too (`hud.gd`, `art/ui_style.gd`). Sounds are WAV
 files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
 
+`aim_help.gd` helps your own aim before it is sent, so the server needs no change
+and bots get none of it: a cursor over a child means that child's feet, and an aim
+within 8° of an enemy turns half way ahead of where they are running.
+
 A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
 sun uses two shadow layers, and the ground, lettering and ears cast no shadow.
 `quality.gd` holds three levels of the 3D picture; menus and words stay sharp in
