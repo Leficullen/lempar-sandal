@@ -143,7 +143,7 @@ static func bamboo(s: MeshKit, l: MeshKit, seed_value: int, bunches := 15, rows 
 			var up: Vector3 = (at.call(t + 0.02) - p).normalized()
 			var r := lerpf(0.065, 0.03, t)
 			s.tube([p - up * 0.012, p + up * 0.012], [r * 1.22, r * 1.22], color.darkened(0.3), sides, [], false)
-			t += 0.11
+			t += 0.11 if sides > 4 else 0.22  # half the joints where none can be counted
 		for i in bunches:
 			var from: Vector3 = at.call(rng.randf_range(0.3, 1.0))
 			var a := rng.randf() * TAU

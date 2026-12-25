@@ -7,6 +7,7 @@ signal menu_pressed
 signal rematch_pressed
 signal sound_toggled
 signal level_pressed(which: String)  # "music" or "effects"
+signal graphics_pressed
 signal clicked  # any button, for the tap sound
 signal online_pressed
 signal lobby_pressed
@@ -190,6 +191,12 @@ func flash(message: String, seconds := 1.8) -> void:
 	_banner_text.text = message
 	_banner_time = seconds
 	_banner.size = Vector2.ZERO  # shrink to the new text
+
+
+## The graphics choice, on the menu and the pause screen.
+func show_graphics(choice: String) -> void:
+	menu.show_graphics(choice)
+	pause_panel.show_graphics(choice)
 
 
 ## A problem to tell the player about on the menu.
@@ -564,6 +571,7 @@ func _build_menu() -> void:
 	menu.lesson_pressed.connect(func(): lesson_pressed.emit())
 	menu.help_pressed.connect(func(): help_panel.show())
 	menu.sound_pressed.connect(func(): sound_toggled.emit())
+	menu.graphics_pressed.connect(func(): graphics_pressed.emit())
 	menu.size_picked.connect(func(n: int): team_size = n)
 	play_button = menu.play_button
 	online_button = menu.online_button
@@ -583,6 +591,7 @@ func _build_pause() -> void:
 	pause_panel.help_pressed.connect(func(): help_panel.show())
 	pause_panel.music_pressed.connect(func(): level_pressed.emit("music"))
 	pause_panel.effects_pressed.connect(func(): level_pressed.emit("effects"))
+	pause_panel.graphics_pressed.connect(func(): graphics_pressed.emit())
 	pause_panel.leave_pressed.connect(func(): menu_pressed.emit())
 
 

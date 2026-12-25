@@ -75,7 +75,7 @@ defenders win the round by hitting every attacker, or by running out the
 | Keyboard and mouse | Action |
 |---|---|
 | WASD / arrows | Move |
-| Mouse | Aim |
+| Mouse | Aim; point anywhere on a child to aim at them |
 | Hold left click, release | Throw |
 | Right click / Q | Pass to a teammate |
 | Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
@@ -83,9 +83,19 @@ defenders win the round by hitting every attacker, or by running out the
 | Esc, or the button at the top right | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |
 | M, or the speaker on the menu | All sound on or off (remembered) |
-| F3 | Show frame rate and draw calls |
+| F3 | Show frame rate, draw calls and the graphics level |
 
-The pause screen sets music and effects separately: on, quiet or off. A new match
+While you hold the sandal in a chase, a throw aimed close to an enemy is turned
+toward them, partly ahead of where they are running. Bots get no such help.
+
+The pause screen sets music and effects separately: on, quiet or off. The graphics
+are set there or on the main menu, beside the speaker: *Otomatis* (the default)
+starts with everything and steps down while a match runs slowly, *Bagus* keeps
+everything, and *Ringan* is for slower devices, with a softer picture, simpler
+shadows and no outlines or grass. A phone saving battery may be held to 30 frames
+a second, which *Otomatis* takes for slow; pick *Bagus* there.
+
+A new match
 opens with a short scene naming the teams and your role; a tap, Space or Enter
 skips it when playing solo.
 
