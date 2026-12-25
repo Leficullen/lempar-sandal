@@ -7,6 +7,7 @@ const MoveFx := preload("res://scripts/art/move_fx.gd")
 const Snapshots := preload("res://scripts/net/snapshots.gd")
 const LocalSession := preload("res://scripts/net/local_session.gd")
 const OnlineSession := preload("res://scripts/net/online_session.gd")
+const Ui := preload("res://scripts/art/ui_style.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
@@ -73,6 +74,11 @@ var _built := 0.0  # the builder's progress when last looked at
 var _build_wait := 0.0
 var _second := 0  # the last one ticked
 var _result_time := 0.0
+var _passer := -1  # who sent the sandal that is being passed
+var _thrower := -1  # who last threw it
+var _bench := {}  # id -> where a knocked-out child goes to sit
+var _quake := 0.0  # 0 to 1, a bigger jolt for what happens to you
+var _buzzing_until := 0
 
 
 func _ready() -> void:
@@ -461,6 +467,7 @@ func _spawn(s: Dictionary) -> void:
 	for child in actors.get_children():
 		child.queue_free()
 	kids.clear()
+	hud.screen_fx.clear()
 	for p in s.players:
 		var kid := Kid.new()
 		kid.setup(int(p.team), int(p.slot))
@@ -499,6 +506,12 @@ func _spawn(s: Dictionary) -> void:
 	move_fx = MoveFx.new()
 	move_fx.dodged.connect(func(id: int): sounds.play("dodge", -3.0 if id == you else -12.0, 1.0, _on_screen(kids[id].position)))
 	actors.add_child(move_fx)
+	for kid in kids:
+		kid.fell.connect(func(at: Vector3): move_fx.burst(at, 9, 1.3))
+	_bench.clear()
+	_passer = -1
+	_thrower = -1
+	_quake = 0.0
 
 
 func _toggle_sound() -> void:
@@ -653,7 +666,9 @@ func _swing_now(kind: String) -> void:
 	if online == null or state.sandal.holder != you or _swung():
 		return
 	_swung_at = Time.get_ticks_msec()
-	kids[you].throw_anim()
+	_passer = you if kind == "pass" else -1
+	_thrower = you if kind == "throw" else -1
+	kids[you].act(kind)
 	sounds.play(kind, 0.0, 1.0, _on_screen(kids[you].position))
 
 
@@ -729,14 +744,14 @@ func _process(delta: float) -> void:
 		shown_round = state.round
 		sandals.reset()
 		move_fx.clear()
+		_line_up()
 		_announce_round()
 		sounds.play("whistle", -4.0)
 	if state.has("lesson"):
 		_follow_lesson()
 	for ev in events:
 		if ev.type == "pickup" and sandal_was == "pass":
-			kids[int(ev.player)].was_holding = true  # a catch, not a stoop to pick up
-			_shout("TANGKAP!", "tangkap", kids[int(ev.player)].position)
+			_catch(int(ev.player))
 		_on_event(ev.type, int(ev.player))
 	_draw(delta)
 	move_fx.update(kids, state.players, 0.0 if paused else delta)
@@ -750,6 +765,103 @@ func _process(delta: float) -> void:
 	hud.charge_bar.value = maxf(charge, 0.0)
 
 
+## Puts every child where the simulation now has them, back on their feet.
+func _line_up() -> void:
+	for i in kids.size():  # no sliding across the field
+		var p: Dictionary = state.players[i]
+		kids[i].reset()
+		kids[i].position = Vector3(p.x, 0, p.z)
+		kids[i].rotation.y = -p.yaw
+	_bench.clear()
+	hud.screen_fx.clear()
+
+
+## A pass arrives: the one who gets it holds it up, the one who sent it claps.
+func _catch(player: int) -> void:
+	var kid := kids[player]
+	kid.was_holding = true  # a catch, not a stoop to pick up
+	kid.act("catch")
+	if _passer >= 0 and _passer != player:
+		kids[_passer].act("clap")
+	_shout("TANGKAP!", "tangkap", kid.position)
+	if player == you:
+		_buzz([35])
+
+
+## The teammate a pass is on its way to: the one nearest its line of flight.
+func _receiver() -> int:
+	if _passer < 0 or state.sandal.state != "pass":
+		return -1
+	var from := Vector2(state.sandal.x, state.sandal.z)
+	var way := Vector2(sandals.travel.x, sandals.travel.z).normalized()
+	var best := -1
+	var near := 1.5
+	for p in state.players:
+		if p.team != state.players[_passer].team or p.id == _passer or not p.alive:
+			continue
+		var to := Vector2(p.x, p.z) - from
+		var off := absf(way.cross(to)) if to.dot(way) > 0.0 else to.length()
+		if off < near and to.length() < 3.5:
+			near = off
+			best = p.id
+	return best
+
+
+## Where a knocked-out child sits: the next place along the near edge.
+func _bench_of(player: int) -> Vector3:
+	if not _bench.has(player):
+		var team: int = state.players[player].team
+		var taken := _bench.keys().filter(func(id: int) -> bool: return int(state.players[id].team) == team).size()
+		_bench[player] = Vector3(-cfg.fieldHalfW + 2.0 + taken * 1.0 + team * 9.0, 0, cfg.fieldHalfH + 0.9)
+	return _bench[player]
+
+
+## A sandal has found a child: they go down, the others react, and if it
+## happens to you the screen and the phone make sure you know.
+func _knock_out(player: int) -> void:
+	var kid := kids[player]
+	var lesson := state.has("lesson")
+	var way := Vector3(sandals.travel.x, 0, sandals.travel.z)
+	if way.length() < 0.5:  # too close to tell: assume it came from the front
+		way = -Vector3(cos(-kid.rotation.y), 0, sin(-kid.rotation.y))
+	kid.knock(way, kid.position if lesson else _bench_of(player), lesson)
+
+	var victim: Dictionary = state.players[player]
+	for p in state.players:
+		var other := kids[p.id]
+		if p.id != player and p.team == victim.team and p.alive and not other.knocked_out() \
+				and other.position.distance_to(kid.position) < 7.0:
+			other.act("dismay")
+	if _thrower >= 0 and state.players[_thrower].team != victim.team:
+		kids[_thrower].act("cheer")
+
+	if player == you:
+		_quake = 1.0
+		if lesson:
+			hud.screen_fx.flash(Ui.RED, 0.55)
+		else:
+			hud.screen_fx.knocked_out(state.phase == "chase")
+		_buzz([250, 80, 250, 80, 450])
+	elif _thrower == you:
+		hud.screen_fx.flash(Ui.YELLOW, 0.35)
+		_buzz([70, 50, 140])
+	elif victim.team == state.players[you].team:
+		hud.screen_fx.flash(Ui.RED, 0.22)
+		_buzz([60])
+
+
+## Vibrates the phone, where the browser can: milliseconds on, off, on...
+## A short one does not cut off a longer one still going.
+func _buzz(pattern: Array) -> void:
+	var length: int = pattern.reduce(func(sum: int, ms: int) -> int: return sum + ms, 0)
+	var now := Time.get_ticks_msec()
+	if now + length < _buzzing_until:
+		return
+	_buzzing_until = now + length
+	if js:
+		JavaScriptBridge.eval("navigator.vibrate && navigator.vibrate(%s)" % JSON.stringify(pattern), true)
+
+
 ## Starts each step of the lesson cleanly, and celebrates its end.
 func _follow_lesson() -> void:
 	var lesson: Dictionary = state.lesson
@@ -759,8 +871,7 @@ func _follow_lesson() -> void:
 		sandals.reset()
 		move_fx.clear()
 		hud.flash("", 0.0)
-		for i in kids.size():  # the step has moved them: no sliding across
-			kids[i].position = Vector3(state.players[i].x, 0, state.players[i].z)
+		_line_up()
 		if lesson_step == "done":
 			sounds.play("win")
 	if lesson.solved and not _praised:
@@ -770,22 +881,32 @@ func _follow_lesson() -> void:
 
 func _draw(delta: float) -> void:
 	var smooth := 1.0 - exp(-30.0 * delta)
-	var benched := [0, 0]
+	var lesson_on := state.has("lesson")
+	var receiver := _receiver()
 	for i in kids.size():
 		var p: Dictionary = state.players[i]
 		var kid := kids[i]
-		var target := Vector3(p.x, 0, p.z)
-		if not p.alive and kid.down_t >= 1.4 and not state.has("lesson"):  # sit along the near edge
-			target = Vector3(-cfg.fieldHalfW + 2.0 + benched[p.team] * 1.0 + p.team * 9.0, 0, cfg.fieldHalfH + 0.9)
-			benched[p.team] += 1
-			kid.position = target
+		if lesson_on and p.alive and kid.knocked_out():  # the lesson lets you try again
+			kid.reset()
+			kid.position = Vector3(p.x, 0, p.z)
+			hud.screen_fx.clear()
+		if kid.knocked_out():
+			pass  # the fall and the walk off are the child's own
+		elif not p.alive and not lesson_on:  # out before we could see it happen
+			kid.position = _bench_of(i)
 			kid.rotation.y = PI / 2
-		else:
+		elif p.alive:
+			var target := Vector3(p.x, 0, p.z)
 			# Your predicted child is already smooth; easing would only delay it.
 			kid.position = target if p.get("predicted", false) else kid.position.lerp(target, smooth)
 			kid.rotation.y = lerp_angle(kid.rotation.y, -p.yaw, smooth)
-		var celebrate: bool = state.phase in ["roundEnd", "matchEnd"] and p.team == state.roundWon
-		kid.animate(delta, p, celebrate)
+		var celebrate: bool = state.phase in ["roundEnd", "matchEnd"] and p.team == state.roundWon and p.alive
+		var mood := ""
+		if not lesson_on and state.phase in ["throw", "chase"]:
+			mood = "wait" if p.team == state.attackTeam else ("guard" if state.phase == "chase" else "bored")
+		kid.watch = sandals.flying if state.sandal.y > -1.0 else null
+		kid.reach(sandals.flying if i == receiver else null)
+		kid.animate(delta, p, celebrate, mood, charge if i == you else -1.0)
 	var me := kids[you]
 	you_ring.position = me.position
 	var mine: Dictionary = state.players[you]
@@ -819,7 +940,8 @@ func _draw(delta: float) -> void:
 		if _in_intro:
 			_circle_camera()
 	# A short jolt when something is hit.
-	var jolt := sandals.shake * sandals.shake * 0.22
+	_quake = maxf(_quake - delta * 1.8, 0.0)
+	var jolt := maxf(sandals.shake * sandals.shake * 0.22, _quake * _quake * 0.6)
 	var now := Time.get_ticks_msec()
 	camera.position += Vector3(sin(now * 0.087), cos(now * 0.111), 0) * jolt
 	hud.place_marker(camera.unproject_position(me.position + Vector3(0, 1.85, 0)))
@@ -921,11 +1043,13 @@ func _on_event(type: String, player: int) -> void:
 	sandals.on_event(type, kid, state, (Time.get_ticks_msec() - _swung_at) / 1000.0 if acted else 0.0)
 	match type:
 		"throw", "pass":
+			_passer = player if type == "pass" else -1
+			_thrower = player if type == "throw" else -1
 			if acted:
 				_swung_at = -SWUNG_FOR
 			else:
 				sounds.play(type, 0.0, 1.0, _on_screen(kid.position))
-				kid.throw_anim()
+				kid.act(type)
 			# Behind the thrower: the sandal leaves the other way.
 			var yaw: float = state.players[player].yaw
 			_shout("SYUUT!", "syuut", kid.position - Vector3(cos(yaw), 0, sin(yaw)) * 1.6)
@@ -936,11 +1060,21 @@ func _on_event(type: String, player: int) -> void:
 			sounds.play("yell", -9.0)
 			hud.flash("BRAK! Tumpukan roboh!")
 			_shout("BRAK!", "brak", Vector3.ZERO)
+			_quake = maxf(_quake, 0.55)
+			hud.screen_fx.flash(Ui.YELLOW, 0.4)
+			_buzz([110, 50, 110])
 		"hit":
 			sounds.play("hit", 0.0, 1.0, _on_screen(kid.position))
 			_shout("PLAK!", "plak", kid.position)
-			hud.flash("Kamu kena!" if mine else "Kena!", 1.2)
+			_knock_out(player)
+			if not mine:  # yours is told by the screen itself
+				hud.flash("Kena! Lawan tereliminasi." if _thrower == you else "Kena!", 1.6)
 		"place":
+			if state.placed >= 3:
+				hud.screen_fx.flash(Ui.GREEN, 0.4)
+				_buzz([80, 60, 80, 60, 200])
+			else:
+				_buzz([40])
 			sounds.play("place%d" % clampi(state.placed, 1, 3), -1.0)
 			_shout("SUSUN %d/3" % state.placed, "jadi" if state.placed >= 3 else "susun", Vector3.ZERO)
 		"aim":
@@ -949,6 +1083,9 @@ func _on_event(type: String, player: int) -> void:
 			sounds.play("miss", -4.0, 1.0, _on_screen(kid.position))
 			_shout("MELESET!", "meleset", kid.position)
 		"roundEnd":
+			var won: bool = state.roundWon == state.players[you].team
+			hud.screen_fx.flash(Ui.GREEN if won else Ui.RED, 0.3)
+			_buzz([60, 60, 60, 60, 200] if won else [300])
 			if state.phase != "matchEnd":  # the last round has the result's own sound
 				_result_sound(state.roundWon)
 			var team: String = Hud.TEAMS[state.roundWon]

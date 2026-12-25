@@ -16,6 +16,7 @@ const CATCH_UP := 0.18  # from the hand back onto the real path
 const BUILD_LIFT := 0.6  # how far up a sandal is when the progress bar is full
 
 var shake := 0.0  # 0 to 1, for the camera
+var travel := Vector3.ZERO  # how the loose sandal is moving, metres a second
 var flying: Node3D
 var stack: Array[Node3D] = []
 
@@ -35,6 +36,7 @@ var _placed_from := [0.0, 0.0, 0.0]
 var _last := Vector3.ZERO
 var _heading := 0.0
 var _skid_dust := 0.0
+var _spin := 0.0  # of a sandal being tossed for fun
 
 
 func _ready() -> void:
@@ -69,6 +71,7 @@ func reset() -> void:
 	_placed = [-1.0, -1.0, -1.0]
 	_lift = 0.0
 	shake = 0.0
+	travel = Vector3.ZERO
 
 
 ## `kid` is the child the event is about, if any. `swung` is how long ago their
@@ -121,6 +124,14 @@ func _update_flying(state: Dictionary, kids: Array[Kid], delta: float) -> void:
 			_last = flying.position
 	elif held:
 		flying.transform = held_pose(kids[s.holder])
+		var lift: float = kids[s.holder].toss_lift()
+		if lift > 0.0:  # tossed up for fun, and caught again
+			flying.position.y += lift
+			flying.rotate_object_local(Vector3.RIGHT, _spin)
+			_spin += delta * 20.0
+		else:
+			_spin = 0.0
+		travel = Vector3.ZERO
 		_was_high = false
 		_last = flying.position
 	else:
@@ -133,6 +144,8 @@ func _update_flying(state: Dictionary, kids: Array[Kid], delta: float) -> void:
 			_last = at
 		else:
 			flying.position = flying.position.lerp(at, 1.0 - exp(-35.0 * delta))
+			if delta > 0.0:
+				travel = (flying.position - _last) / delta
 		_pose_loose(s.state, delta)
 	var airborne: bool = not held and _release <= 0.0 and flying.position.y > GROUND + 0.03
 	_fx.place_shadow(_shadow, flying.position)

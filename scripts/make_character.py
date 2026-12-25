@@ -1038,16 +1038,248 @@ CHEER_UP = {"lean": -8, "nod": -10, "lift": 0.20,
             "upperarm_r": (0.10, -0.62, 0.78), "lowerarm_r": (0.10, -0.28, 0.96), "hand_r": (0.1, -0.2, 0.97)}
 
 
+# --- throwing, passing, moving ---------------------------------------------
+ARMS = {k: v for k, v in RELAXED.items() if "arm" in k or "hand" in k}
+
+# Charging a throw: from a light wind-up to the whole body coiled, front knee up.
+EASY = pose(yaw=-30, lean=-4, look=26,
+            upperarm_r=(-0.60, -0.70, -0.10), lowerarm_r=(-0.30, -0.30, 0.90), hand_r=(0.0, -0.1, 1.0),
+            upperarm_l=(0.80, 0.45, -0.30), lowerarm_l=(0.95, 0.10, 0.10), hand_l=(1.0, 0.0, 0.1))
+COILED = pose(yaw=-66, lean=-24, look=58, shift=-0.14,
+              thigh_l=(0.86, 0.10, -0.42), calf_l=(0.05, 0.02, -1.0), toe_l=0.0,
+              thigh_r=(-0.10, -0.18, -0.98), calf_r=(-0.34, -0.12, -0.93),
+              upperarm_r=(-0.98, -0.20, 0.0), lowerarm_r=(-0.72, -0.10, 0.68), hand_r=(-0.5, -0.1, 0.86),
+              upperarm_l=(0.82, 0.30, 0.48), lowerarm_l=(0.86, 0.0, 0.50), hand_l=(0.9, 0.0, 0.44))
+# The whip: front foot slams down, body over it, back leg kicks up behind.
+WHIP = pose(yaw=20, lean=26, look=-12, shift=0.16,
+            thigh_l=(0.62, 0.14, -0.77), calf_l=(0.0, 0.05, -1.0),
+            thigh_r=(-0.55, -0.20, -0.80), calf_r=(-0.82, -0.12, -0.56), heel_r=40,
+            upperarm_r=(0.45, -0.55, 0.70), lowerarm_r=(0.96, -0.10, 0.25), hand_r=(1.0, -0.05, -0.1),
+            upperarm_l=(-0.20, 0.80, -0.56), lowerarm_l=(-0.30, 0.40, -0.87), hand_l=(-0.3, 0.3, -0.9))
+FLOURISH = pose(yaw=58, lean=52, look=-46, shift=0.20,
+                thigh_l=(0.55, 0.12, -0.82), calf_l=(-0.18, 0.05, -0.98),
+                thigh_r=(-0.88, -0.14, -0.45), calf_r=(-0.60, -0.05, 0.80), heel_r=70,
+                upperarm_r=(0.45, 0.45, -0.77), lowerarm_r=(-0.10, 0.90, -0.42), hand_r=(-0.3, 0.9, -0.3),
+                upperarm_l=(-0.80, 0.55, 0.22), lowerarm_l=(-0.85, 0.15, 0.50), hand_l=(-0.8, 0.1, 0.6))
+SKIP = {**pose(**ARMS), "lean": -6, "lift": 0.10,
+        "thigh_l": (0.30, 0.14, -0.94), "calf_l": (-0.30, 0.06, -0.95),
+        "thigh_r": (0.55, -0.16, -0.82), "calf_r": (-0.45, -0.10, -0.89), "heel_r": 25}
+
+# A pass is a soft underarm toss, so that it never looks like an attack.
+BACK = pose(yaw=-18, lean=18, look=14, shift=-0.04,
+            thigh_l=(0.50, 0.16, -0.85), calf_l=(-0.20, 0.08, -0.98),
+            upperarm_r=(-0.70, -0.35, -0.62), lowerarm_r=(-0.78, -0.20, -0.59), hand_r=(-0.8, -0.1, -0.6),
+            upperarm_l=(0.55, 0.65, -0.52), lowerarm_l=(0.85, 0.30, -0.43), hand_l=(0.9, 0.2, -0.3))
+TOSS = pose(yaw=8, lean=12, look=-6, shift=0.08,
+            thigh_l=(0.52, 0.14, -0.84), calf_l=(-0.05, 0.05, -1.0),
+            upperarm_r=(0.62, -0.30, -0.72), lowerarm_r=(0.90, -0.16, -0.40), hand_r=(0.98, -0.1, -0.1),
+            upperarm_l=(-0.10, 0.75, -0.65), lowerarm_l=(0.10, 0.45, -0.89), hand_l=(0.1, 0.4, -0.9))
+LOB = pose(yaw=14, lean=-8, look=-10, shift=0.10, lift=0.06,
+           upperarm_r=(0.70, -0.22, 0.68), lowerarm_r=(0.55, -0.10, 0.83), hand_r=(0.4, -0.05, 0.92),
+           upperarm_l=(-0.35, 0.70, -0.62), lowerarm_l=(-0.30, 0.40, -0.87), hand_l=(-0.3, 0.3, -0.9))
+
+# A hop-dive: gather, fly flat with arms out, land low and spring up.
+GATHER = {**RELAXED, "lean": 34, "nod": -20,
+          "thigh_l": (0.72, 0.18, -0.67), "calf_l": (-0.55, 0.08, -0.83),
+          "thigh_r": (0.60, -0.18, -0.78), "calf_r": (-0.68, -0.08, -0.73), "heel_r": 30,
+          "upperarm_l": (-0.60, 0.45, -0.66), "lowerarm_l": (-0.50, 0.20, -0.84),
+          "upperarm_r": (-0.60, -0.45, -0.66), "lowerarm_r": (-0.50, -0.20, -0.84)}
+DIVE = {**RELAXED, "lean": 62, "nod": -46, "lift": 0.34,
+        "thigh_l": (-0.62, 0.22, -0.75), "calf_l": (-0.92, 0.10, -0.38), "heel_l": 50,
+        "thigh_r": (-0.20, -0.20, -0.96), "calf_r": (-0.80, -0.10, -0.59), "heel_r": 50,
+        "upperarm_l": (0.86, 0.45, 0.24), "lowerarm_l": (0.96, 0.10, 0.26), "hand_l": (0.97, 0.0, 0.24),
+        "upperarm_r": (0.86, -0.45, 0.24), "lowerarm_r": (0.96, -0.10, 0.26), "hand_r": (0.97, 0.0, 0.24)}
+SLIDE = {**RELAXED, "lean": 30, "nod": -26,
+         "thigh_l": (0.86, 0.24, -0.45), "calf_l": (-0.40, 0.10, -0.91),
+         "thigh_r": (-0.10, -0.30, -0.95), "calf_r": (-0.88, -0.10, -0.46), "heel_r": 55,
+         "upperarm_l": (0.20, 0.92, -0.34), "lowerarm_l": (0.50, 0.70, -0.51),
+         "upperarm_r": (0.20, -0.92, -0.34), "lowerarm_r": (0.50, -0.70, -0.51)}
+
+# Skidding to a stop: weight back, front leg braced, arms out for balance.
+BRAKE = {**RELAXED, "lean": -26, "nod": 16, "shift": -0.08,
+         "thigh_l": (0.68, 0.14, -0.72), "calf_l": (0.45, 0.05, -0.89), "heel_l": -30,
+         "thigh_r": (0.05, -0.20, -0.98), "calf_r": (-0.62, -0.10, -0.78), "heel_r": 30,
+         "upperarm_l": (0.45, 0.88, 0.10), "lowerarm_l": (0.70, 0.55, 0.46),
+         "upperarm_r": (0.45, -0.88, 0.10), "lowerarm_r": (0.70, -0.55, 0.46)}
+
+
+def keys(seconds, *steps):
+    return (seconds, lambda t: sample(list(steps), t * seconds))
+
+
+def both(upper, lower, hand):
+    """The same arm on both sides, mirrored."""
+    out = {}
+    for name, (f, l, u) in (("upperarm", upper), ("lowerarm", lower), ("hand", hand)):
+        out[name + "_l"] = (f, l, u)
+        out[name + "_r"] = (f, -l, u)
+    return out
+
+
+# Catching: up off the ground to meet it, hug it in, then show it to everyone.
+MEET = {**RELAXED, "lean": -6, "nod": -12, "lift": 0.24,
+        "thigh_l": (0.55, 0.16, -0.82), "calf_l": (-0.55, 0.08, -0.83), "heel_l": 30,
+        "thigh_r": (0.30, -0.16, -0.94), "calf_r": (-0.70, -0.08, -0.71), "heel_r": 30,
+        **both((0.66, 0.34, 0.66), (0.62, -0.10, 0.78), (0.6, -0.2, 0.77))}
+ABSORB = {**RELAXED, "lean": 30, "nod": -14,
+          "thigh_l": (0.70, 0.22, -0.68), "calf_l": (-0.50, 0.10, -0.86),
+          "thigh_r": (0.70, -0.22, -0.68), "calf_r": (-0.50, -0.10, -0.86),
+          **both((0.10, 0.45, -0.89), (0.86, -0.45, 0.24), (0.7, -0.6, 0.35))}
+TADA = {**RELAXED, "lean": -10, "nod": -10, "lift": 0.10,
+        "thigh_l": (0.06, 0.18, -0.98), "calf_l": (-0.04, 0.06, -1.0),
+        "thigh_r": (0.34, -0.14, -0.93), "calf_r": (-0.80, -0.08, -0.59), "heel_r": 45,
+        "upperarm_r": (0.16, -0.36, 0.92), "lowerarm_r": (0.10, -0.12, 0.99), "hand_r": (0.1, -0.05, 0.99),
+        "upperarm_l": (0.30, 0.62, -0.72), "lowerarm_l": (0.66, 0.10, 0.74), "hand_l": (0.5, 0.0, 0.86)}
+# The friend who passed it claps.
+APART = {**RELAXED, "lean": 4, "nod": -8, **both((0.45, 0.62, -0.64), (0.80, 0.14, 0.58), (0.8, -0.1, 0.6))}
+CLAP = {**RELAXED, "lean": 10, "nod": -6, "lift": 0.07,
+        **both((0.62, 0.30, -0.72), (0.70, -0.62, 0.35), (0.6, -0.55, 0.58))}
+# A team mate sees it happen: hands to the head.
+ADUH = {**RELAXED, "lean": -16, "nod": -6, "shift": -0.04,
+        "thigh_l": (0.30, 0.20, -0.93), "calf_l": (-0.22, 0.08, -0.97),
+        "thigh_r": (0.20, -0.22, -0.95), "calf_r": (-0.30, -0.10, -0.95),
+        **both((0.26, 0.82, 0.50), (-0.05, -0.78, 0.62), (-0.2, -0.9, 0.4))}
+BOW = {**RELAXED, "lean": 26, "nod": 24, **both((0.18, 0.22, -0.96), (0.22, 0.08, -0.97), (0.2, 0.0, -0.98))}
+
+# --- doing nothing ---------------------------------------------------------
+# Waiting for a turn: call for the ball, warm up, egg the thrower on.
+def arms(right=None, left=None):
+    """Each arm as (upper, lower) in the right arm's terms; left is mirrored."""
+    out = {}
+    for side, pair in (("r", right), ("l", left)):
+        if pair:
+            for name, (f, l, u) in zip(("upperarm", "lowerarm", "hand"), (pair[0], pair[1], pair[1])):
+                out[name + "_" + side] = (f, l if side == "r" else -l, u)
+    return out
+
+
+KNEES = {"thigh_l": (0.42, 0.20, -0.89), "calf_l": (-0.30, 0.08, -0.95),
+         "thigh_r": (0.42, -0.20, -0.89), "calf_r": (-0.30, -0.08, -0.95)}
+WAVE_OUT = {**RELAXED, "lean": -6, "nod": -8,
+            **arms(((0.20, -0.72, 0.66), (0.20, -0.62, 0.76)), ((0.20, -0.72, 0.66), (0.20, -0.62, 0.76)))}
+WAVE_IN = {**RELAXED, **KNEES, "lean": -2, "nod": -8, "lift": 0.0,
+           **arms(((0.20, -0.66, 0.72), (0.25, 0.20, 0.95)), ((0.20, -0.66, 0.72), (0.25, 0.20, 0.95)))}
+CROUCH = {**RELAXED, **KNEES, "lean": 14,
+          **arms(((0.05, -0.45, -0.89), (0.55, -0.20, -0.81)), ((0.05, -0.45, -0.89), (0.55, -0.20, -0.81)))}
+SPRING = {**RELAXED, "lean": -2, "lift": 0.17, "heel_l": 35, "heel_r": 35,
+          "thigh_l": (0.10, 0.12, -0.99), "calf_l": (-0.30, 0.06, -0.95),
+          "thigh_r": (0.10, -0.12, -0.99), "calf_r": (-0.30, -0.06, -0.95),
+          **arms(((0.30, -0.70, -0.65), (0.75, -0.40, 0.53)), ((0.30, -0.70, -0.65), (0.75, -0.40, 0.53)))}
+FIST_LOW = {**RELAXED, "lean": 24, "nod": -26,
+            "thigh_l": (0.55, 0.18, -0.82), "calf_l": (-0.35, 0.08, -0.93),
+            "thigh_r": (0.05, -0.20, -0.98), "calf_r": (-0.45, -0.10, -0.89),
+            **arms(((0.25, -0.40, -0.88), (0.75, -0.05, 0.66)), ((0.10, -0.45, -0.89), (0.60, -0.20, -0.77)))}
+FIST_UP = {**FIST_LOW, "lean": -4, "nod": -12, "lift": 0.06,
+           **arms(((0.45, -0.45, 0.77), (0.15, 0.0, 0.99)), ((0.10, -0.45, -0.89), (0.60, -0.20, -0.77)))}
+
+# Guarding: low, wide, shifting from foot to foot.
+READY = {"lean": 34, "nod": -36,
+         "thigh_l": (0.55, 0.46, -0.70), "calf_l": (-0.42, 0.10, -0.90),
+         "thigh_r": (0.55, -0.46, -0.70), "calf_r": (-0.42, -0.10, -0.90),
+         **arms(((0.25, -0.86, -0.45), (0.80, -0.55, -0.24)), ((0.25, -0.86, -0.45), (0.80, -0.55, -0.24)))}
+ON_KNEES = {"lean": 46, "nod": -44,
+            "thigh_l": (0.56, 0.24, -0.79), "calf_l": (-0.36, 0.08, -0.93),
+            "thigh_r": (0.56, -0.24, -0.79), "calf_r": (-0.36, -0.08, -0.93),
+            **arms(((0.34, -0.34, -0.88), (0.30, 0.10, -0.95)), ((0.34, -0.34, -0.88), (0.30, 0.10, -0.95)))}
+
+# Bored.
+SCRATCH = {**RELAXED, "lean": 4, "nod": 12, "look": -10,
+           **arms(((0.40, -0.72, 0.56), (-0.22, 0.66, 0.72)))}
+REACH_UP = {**RELAXED, "lean": -18, "nod": -18, "lift": 0.07, "heel_l": 30, "heel_r": 30,
+            **arms(((0.0, -0.74, 0.67), (0.0, -0.45, 0.89)), ((0.0, -0.74, 0.67), (0.0, -0.45, 0.89)))}
+SIDE_REACH = {**REACH_UP, "yaw": 18, "lean": -6, "lift": 0.0, "heel_l": 0, "heel_r": 0}
+WIPE_A = {**RELAXED, "nod": 6, **arms(((0.62, -0.55, 0.56), (0.15, 0.80, 0.58)))}
+WIPE_B = {**RELAXED, "nod": 2, **arms(((0.55, -0.75, 0.37), (0.45, -0.10, 0.89)))}
+FLICK = {**RELAXED, "lean": -4, "nod": 4, **arms(((0.40, -0.60, -0.70), (0.90, -0.20, -0.39)),
+                                                  ((0.15, -0.55, -0.82), (0.45, -0.20, -0.87)))}
+AIMLOW = {**RELAXED, "lean": 8, "nod": 14, "shift": -0.03,
+          "thigh_r": (-0.50, -0.14, -0.85), "calf_r": (-0.88, -0.08, -0.47), "heel_r": 30,
+          **arms(((-0.35, -0.60, -0.72), (-0.20, -0.45, -0.87)), ((0.45, -0.70, -0.55), (0.70, -0.50, -0.51)))}
+KICKED = {**RELAXED, "lean": -10, "nod": 6, "shift": 0.04,
+          "thigh_r": (0.66, -0.10, -0.74), "calf_r": (0.62, -0.04, -0.78), "heel_r": -25,
+          **arms(((0.45, -0.70, -0.55), (0.75, -0.45, -0.48)), ((-0.35, -0.65, -0.67), (-0.20, -0.50, -0.84)))}
+TOSS_DOWN = {**RELAXED, "nod": 18, "lean": 8,
+             **arms(((0.20, -0.35, -0.92), (0.88, -0.10, -0.46)))}
+TOSS_UP = {**RELAXED, "nod": -22, "lean": -6, "lift": 0.03,
+           **arms(((0.55, -0.35, -0.76), (0.80, -0.08, 0.60)))}
+
+# Knocked out. From the front: off both feet and onto the back, legs in the air.
+SMACK = {**RELAXED, "lean": -26, "nod": -34, "shift": -0.06,
+         **both((0.55, 0.78, 0.28), (0.80, 0.35, 0.49), (0.8, 0.2, 0.57))}
+AIR_BACK = {"lean": -24, "hips_lean": -34, "nod": -36, "lift": 0.46,
+            "thigh_l": (0.86, 0.30, 0.42), "calf_l": (0.62, 0.10, 0.78),
+            "thigh_r": (0.62, -0.30, -0.72), "calf_r": (0.20, -0.10, -0.97),
+            **both((-0.20, 0.82, 0.54), (-0.50, 0.40, 0.77), (-0.6, 0.3, 0.74))}
+LEGS_UP = {"sit": 1.0, "hips": 0.14, "lean": -4, "hips_lean": -82, "nod": -74,
+           "thigh_l": (0.34, 0.34, 0.88), "calf_l": (0.62, 0.18, 0.76),
+           "thigh_r": (0.66, -0.30, 0.69), "calf_r": (0.20, -0.14, 0.97),
+           **both((-0.30, 0.95, 0.06), (-0.55, 0.83, 0.05), (-0.6, 0.8, 0.0))}
+FLAT_BACK = {"sit": 1.0, "hips": 0.11, "lean": 0, "hips_lean": -86, "nod": -80,
+             "thigh_l": (0.95, 0.32, 0.0), "calf_l": (0.90, 0.20, -0.12),
+             "thigh_r": (0.82, -0.30, 0.49), "calf_r": (0.72, -0.14, -0.68),
+             **both((-0.22, 0.97, 0.0), (-0.40, 0.91, 0.02), (-0.4, 0.91, 0.0))}
+# From behind: windmill forward and land on the front, feet kicking up.
+STUMBLE = {**RELAXED, "lean": 34, "nod": -40, "shift": 0.14,
+           "thigh_l": (0.66, 0.16, -0.73), "calf_l": (0.05, 0.06, -1.0),
+           "thigh_r": (-0.55, -0.20, -0.81), "calf_r": (-0.90, -0.10, -0.42),
+           "upperarm_l": (0.50, 0.55, 0.67), "lowerarm_l": (0.75, 0.30, 0.59), "hand_l": (0.8, 0.2, 0.57),
+           "upperarm_r": (-0.60, -0.55, 0.58), "lowerarm_r": (-0.30, -0.30, 0.90), "hand_r": (-0.2, -0.2, 0.96)}
+AIR_FRONT = {"lean": 16, "hips_lean": 58, "nod": 20, "lift": 0.30,
+             "thigh_l": (-0.72, 0.30, -0.62), "calf_l": (-0.95, 0.10, 0.30),
+             "thigh_r": (-0.30, -0.30, -0.90), "calf_r": (-0.90, -0.14, -0.40),
+             **both((0.80, 0.55, 0.24), (0.95, 0.20, 0.24), (0.97, 0.1, 0.2))}
+PRONE_KICK = {"sit": 1.0, "hips": 0.13, "lean": -6, "hips_lean": 86, "nod": 52,
+              "thigh_l": (-0.96, 0.28, 0.06), "calf_l": (-0.20, 0.12, 0.97),
+              "thigh_r": (-0.95, -0.28, 0.12), "calf_r": (-0.62, -0.12, 0.77),
+              **both((0.62, 0.78, -0.04), (0.90, -0.42, 0.02), (0.9, -0.4, 0.0))}
+PRONE = {**PRONE_KICK, "calf_l": (-0.99, 0.12, 0.05), "calf_r": (-0.86, -0.12, 0.50)}
+# Dazed, rubbing the head, then up with shoulders hanging.
+DAZED = {**SIT, "lean": 18, "nod": 16}
+RUB = {**SIT, "lean": 14, "nod": 20,
+       "upperarm_r": (0.42, -0.70, 0.58), "lowerarm_r": (-0.20, 0.62, 0.76), "hand_r": (-0.4, 0.8, 0.45)}
+RISE = {**BOW, "lean": 48, "nod": -6, "thigh_l": (0.80, 0.20, -0.56), "calf_l": (-0.45, 0.08, -0.89),
+        "thigh_r": (0.55, -0.20, -0.81), "calf_r": (-0.70, -0.10, -0.71), "heel_r": 40}
+
+
 # name: (seconds, pose as a function of 0..1)
 CUSTOM = {
+    "charge": keys(1.0, (0, EASY), (1.0, COILED)),
+    # Starts coiled: the game releases the sandal the moment this begins.
+    "throw": keys(0.72, (0, COILED), (0.09, WHIP), (0.24, FLOURISH), (0.40, FLOURISH), (0.56, SKIP),
+                      (0.72, pose(**ARMS))),
+    "pass": keys(0.52, (0, BACK), (0.09, TOSS), (0.22, LOB), (0.34, LOB), (0.52, pose(**ARMS))),
+    "dodge": keys(0.52, (0, GATHER), (0.07, DIVE), (0.22, DIVE), (0.32, SLIDE), (0.52, RELAXED)),
+    "catch": keys(0.86, (0, MEET), (0.10, MEET), (0.24, ABSORB), (0.42, TADA), (0.66, TADA), (0.86, WIND_UP)),
+    "clap": keys(0.8, (0, APART), (0.13, CLAP), (0.26, APART), (0.39, CLAP), (0.52, APART), (0.65, CLAP),
+                  (0.8, RELAXED)),
+    "dismay": keys(1.5, (0, RELAXED), (0.14, ADUH), (0.8, {**ADUH, "nod": 8, "lean": -8}), (1.2, BOW), (1.5, RELAXED)),
+    "fall_back": keys(0.8, (0, SMACK), (0.16, AIR_BACK), (0.34, AIR_BACK), (0.46, LEGS_UP), (0.62, LEGS_UP),
+                       (0.8, FLAT_BACK)),
+    "fall_front": keys(0.8, (0, STUMBLE), (0.20, STUMBLE), (0.34, AIR_FRONT), (0.48, PRONE_KICK),
+                          (0.62, PRONE_KICK), (0.8, PRONE)),
+    "get_up": keys(1.45, (0, DAZED), (0.22, {**DAZED, "look": 24}), (0.44, {**DAZED, "look": -24}),
+                   (0.66, RUB), (0.82, {**RUB, "nod": 8, "look": 10}), (0.98, RUB), (1.22, RISE), (1.45, BOW)),
+    "call": keys(0.7, (0, WAVE_OUT), (0.35, WAVE_IN), (0.7, WAVE_OUT)),
+    "warmup": keys(0.62, (0, CROUCH), (0.24, SPRING), (0.36, SPRING), (0.62, CROUCH)),
+    "fist": keys(0.66, (0, FIST_LOW), (0.2, FIST_UP), (0.34, FIST_UP), (0.66, FIST_LOW)),
+    "ready": (1.1, lambda t: {**READY, "yaw": 9 * wave(t), "lean": 34 + 3 * wave(t, 0.25),
+                              "thigh_l": (0.55, 0.46, -0.70 - 0.08 * wave(t)),
+                              "thigh_r": (0.55, -0.46, -0.70 + 0.08 * wave(t))}),
+    "knees": (2.4, lambda t: {**ON_KNEES, "lean": 46 + 4 * wave(t), "look": 14 * wave(t, 0.1)}),
+    "scratch": keys(1.8, (0, RELAXED), (0.3, SCRATCH), (0.5, {**SCRATCH, "nod": 6, "hand_r": (0.1, 0.9, 0.4)}),
+                  (0.7, SCRATCH), (0.9, {**SCRATCH, "nod": 6, "hand_r": (0.1, 0.9, 0.4)}), (1.1, SCRATCH),
+                  (1.4, SCRATCH), (1.8, RELAXED)),
+    "stretch": keys(2.0, (0, RELAXED), (0.45, REACH_UP), (0.9, REACH_UP), (1.2, SIDE_REACH),
+                   (1.5, {**SIDE_REACH, "yaw": -18}), (2.0, RELAXED)),
+    "wipe": keys(1.5, (0, RELAXED), (0.3, WIPE_A), (0.55, WIPE_A), (0.85, WIPE_B), (1.1, FLICK),
+                     (1.5, RELAXED)),
+    "kick": keys(1.4, (0, RELAXED), (0.4, AIMLOW), (0.62, AIMLOW), (0.76, KICKED), (0.95, KICKED),
+                    (1.4, RELAXED)),
+    "toss": keys(1.1, (0, TOSS_UP), (0.14, TOSS_DOWN), (0.3, TOSS_UP), (0.55, TOSS_UP),
+                    (0.88, TOSS_DOWN), (1.1, TOSS_UP)),
+    "skid": keys(0.5, (0, BRAKE), (0.30, BRAKE), (0.5, RELAXED)),
     "hold": (1.4, lambda t: blend(WIND_UP, COCKED, 0.12 + 0.12 * wave(t))),
-    # Starts cocked: the game releases the sandal the moment this begins.
-    "throw": (0.62, lambda t: sample([(0, COCKED), (0.09, RELEASE), (0.25, FOLLOW), (0.42, FOLLOW),
-                                      (0.62, pose(**{k: v for k, v in RELAXED.items() if "arm" in k or "hand" in k}))],
-                                     t * 0.62)),
     "pickup": (0.5, lambda t: sample([(0, RELAXED), (0.2, PICKUP), (0.3, PICKUP), (0.5, WIND_UP)], t * 0.5)),
-    "hit": (0.7, lambda t: sample([(0, RELAXED), (0.1, FLUNG), (0.22, FLUNG), (0.45, LANDED),
-                                   (0.55, {**LANDED, "lean": -10, "nod": 4}), (0.7, LANDED)], t * 0.7)),
     "sit": (2.6, lambda t: {**SIT, "lean": 8 + 2 * wave(t), "look": 16 * wave(t, 0.1)}),
     "cheer": (0.8, lambda t: sample([(0, CHEER_CROUCH), (0.35, CHEER_UP), (0.5, CHEER_UP), (0.8, CHEER_CROUCH)],
                                     t * 0.8)),
@@ -1082,6 +1314,25 @@ def animate(rig):
                 r = target.rest[n]
                 deltas[n] = deltas[bone.parent.name] @ r @ fingers[n] @ r.inverted()
 
+    walk = retarget(target, source, "Walk_Loop")
+    bend = {"pelvis": 5.0, "spine_01": 10.0, "spine_02": 16.0, "spine_03": 22.0, "neck_01": 30.0, "head": 36.0}
+    hang = both((0.14, 0.20, -0.97), (0.20, 0.08, -0.98), (0.2, 0.0, -0.98))
+    clips["trudge"] = []
+    for i, (d, o) in enumerate(walk):
+        d = dict(d)
+        for n, angle in bend.items():
+            d[n] = turn(lean=angle) @ d[n]
+        swing = 0.18 * wave(i / (len(walk) - 1))
+        for bone in target.bones:
+            n = bone.name
+            if n in hang:
+                f, l, u = hang[n]
+                d[n] = target.dir[n].rotation_difference(heading(f + (swing if n[-1] == "l" else -swing), l, u))
+            elif n.startswith(FINGERS):
+                r = target.rest[n]
+                d[n] = d[bone.parent.name] @ r @ r.inverted() @ walk[i][0][bone.parent.name].inverted() @ walk[i][0][n]
+        clips["trudge"].append((d, Vector((0.0, 0.0, o.z))))
+
     for obj in added:
         bpy.data.objects.remove(obj, do_unlink=True)
     for action in list(bpy.data.actions):
@@ -1099,7 +1350,7 @@ def animate(rig):
     for name, (seconds, fn) in CUSTOM.items():
         count = round(seconds * FPS)
 
-        hands = holding if name in ("hold", "throw", "pickup") else fingers
+        hands = holding if name in ("hold", "throw", "pickup", "charge", "pass", "catch", "toss") else fingers
 
         def fill(fn=fn, count=count, hands=hands):
             target.previous = {}
