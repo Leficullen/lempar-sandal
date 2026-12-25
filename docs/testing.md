@@ -57,7 +57,7 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   which sounds start and how loud, left and right placement, the music changing
   between menu, match, last seconds and result, and the pause screen's levels.
   Ticking was tried with its start moved early in a throwaway build.
-- Graphics levels, in the same browser: the pause screen's button, the choice kept
+- Graphics levels, in the same browser: the menu and pause buttons, the choice kept
   after a reload, a phone-sized screen, the cap on a large one, and *Otomatis*
   stepping down twice when frames were slowed by script. In one 3 vs 3 view
   *Ringan* made 272 draw calls against 405, with about a third fewer triangles.

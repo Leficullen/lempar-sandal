@@ -7,6 +7,7 @@ signal online_pressed
 signal lesson_pressed
 signal help_pressed
 signal sound_pressed
+signal graphics_pressed
 signal size_picked(team_size: int)
 
 const Ui := preload("res://scripts/art/ui_style.gd")
@@ -21,6 +22,7 @@ var _post := Control.new()  # everything on the signpost, centred by height
 var _title := Control.new()
 var _hanging: Array[Control] = []  # what drops into place when the menu opens
 var _speaker := Signs.Speaker.new()
+var _graphics: Signs.Sign
 var _time := 0.0
 
 
@@ -36,6 +38,7 @@ func _ready() -> void:
 	_build_signs()
 	_build_status()
 	_build_sound()
+	_build_graphics()
 	resized.connect(_place)
 	visibility_changed.connect(func():
 		if visible:
@@ -152,6 +155,25 @@ func _build_sound() -> void:
 	button.add_child(_speaker)
 	button.tooltip_text = "Suara"
 	button.pressed.connect(func(): sound_pressed.emit())
+
+
+## Beside the speaker, with the other things that are about the machine.
+func _build_graphics() -> void:
+	var corner := Control.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(corner)
+	corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	corner.offset_left = -348
+	corner.offset_top = 20
+	corner.offset_right = -96
+	corner.offset_bottom = 76
+	_graphics = Signs.sign_button(corner, Rect2(0, 0, 252, 56), "GRAFIS: OTOMATIS", 17, Signs.GOLD, -0.012, 0.0, 25)
+	_graphics.pressed.connect(func(): graphics_pressed.emit())
+	_hanging.append(_graphics)
+
+
+func show_graphics(choice: String) -> void:
+	_graphics.write("GRAFIS: " + choice)
 
 
 func show_sound(on: bool) -> void:

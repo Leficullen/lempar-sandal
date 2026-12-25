@@ -85,12 +85,12 @@ defenders win the round by hitting every attacker, or by running out the
 | M, or the speaker on the menu | All sound on or off (remembered) |
 | F3 | Show frame rate, draw calls and the graphics level |
 
-The pause screen sets music and effects separately: on, quiet or off. It also sets
-the graphics: *Otomatis* (the default) starts with everything and steps down while
-a match runs slowly, *Bagus* keeps everything, and *Ringan* is for slower devices,
-with a softer picture, simpler shadows and no outlines or grass. A phone saving
-battery may be held to 30 frames a second, which *Otomatis* takes for slow; pick
-*Bagus* there.
+The pause screen sets music and effects separately: on, quiet or off. The graphics
+are set there or on the main menu, beside the speaker: *Otomatis* (the default)
+starts with everything and steps down while a match runs slowly, *Bagus* keeps
+everything, and *Ringan* is for slower devices, with a softer picture, simpler
+shadows and no outlines or grass. A phone saving battery may be held to 30 frames
+a second, which *Otomatis* takes for slow; pick *Bagus* there.
 
 A new match
 opens with a short scene naming the teams and your role; a tap, Space or Enter

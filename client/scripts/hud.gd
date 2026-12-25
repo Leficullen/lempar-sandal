@@ -193,6 +193,12 @@ func flash(message: String, seconds := 1.8) -> void:
 	_banner.size = Vector2.ZERO  # shrink to the new text
 
 
+## The graphics choice, on the menu and the pause screen.
+func show_graphics(choice: String) -> void:
+	menu.show_graphics(choice)
+	pause_panel.show_graphics(choice)
+
+
 ## A problem to tell the player about on the menu.
 func set_status(message: String) -> void:
 	menu.set_status(message)
@@ -565,6 +571,7 @@ func _build_menu() -> void:
 	menu.lesson_pressed.connect(func(): lesson_pressed.emit())
 	menu.help_pressed.connect(func(): help_panel.show())
 	menu.sound_pressed.connect(func(): sound_toggled.emit())
+	menu.graphics_pressed.connect(func(): graphics_pressed.emit())
 	menu.size_picked.connect(func(n: int): team_size = n)
 	play_button = menu.play_button
 	online_button = menu.online_button

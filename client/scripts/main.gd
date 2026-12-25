@@ -137,7 +137,7 @@ func _ready() -> void:
 	quality.scene = self
 	quality.sun = sun
 	quality.changed.connect(func():
-		hud.pause_panel.show_graphics(quality.NAMES[quality.choice])
+		hud.show_graphics(quality.NAMES[quality.choice])
 		perf.note = "grafis %s %d, 3D %d%%" % [quality.NAMES[quality.choice].to_lower(), 3 - quality.level,
 			roundi(get_viewport().scaling_3d_scale * 100.0)])
 	hud.graphics_pressed.connect(quality.cycle)
