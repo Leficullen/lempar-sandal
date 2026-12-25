@@ -13,6 +13,8 @@ const IntroScreen := preload("res://scripts/intro_screen.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const FORESHORTEN := 0.74  # how much the camera squashes distances up the screen
 const TOUCH_ZOOM := 0.72  # children are small on a phone: stand a little closer
+const HURRY := 20.0  # seconds left in a round when the music picks up
+const TICKING := 10  # and when each of the last ones is heard
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
 ## The field behind the menu, laid out like a match.
@@ -66,6 +68,11 @@ var _touch_aim := 0.0  # where the next throw or pass goes, on a touch screen
 var _dragging := false  # LEMPAR is being dragged
 var _held_before := false
 var _in_intro := false
+var _windup: AudioStreamPlayer  # heard while a throw gathers strength
+var _built := 0.0  # the builder's progress when last looked at
+var _build_wait := 0.0
+var _second := 0  # the last one ticked
+var _result_time := 0.0
 
 
 func _ready() -> void:
@@ -74,8 +81,11 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(PerfOverlay.new())
 	add_child(sounds)
-	hud.show_sound(not sounds.muted)
+	_show_sound()
 	hud.sound_toggled.connect(_toggle_sound)
+	hud.level_pressed.connect(func(which: String):
+		sounds.cycle(which)
+		_show_sound())
 	hud.clicked.connect(func(): sounds.play("click"))
 	hud.play_pressed.connect(func(team_size: int):
 		_go_fullscreen()
@@ -100,7 +110,7 @@ func _ready() -> void:
 	hud.controls.throw_cancelled.connect(func(): hud.flash("Geser tombol LEMPAR untuk membidik.", 1.6))
 	hud.controls.pass_pressed.connect(_touch_pass)
 	hud.controls.dodge_pressed.connect(func(): pending.dodge = true)
-	hud.intro.counted.connect(func(number: int): sounds.play("place", -3.0, 1.0 + (3 - number) * 0.12))
+	hud.intro.counted.connect(func(number: int): sounds.play("count", -2.0, pow(2.0, (3 - number) * 2.0 / 12.0)))
 	if OS.has_feature("web"):
 		js = JavaScriptBridge.get_interface("window")
 	else:
@@ -458,7 +468,7 @@ func _spawn(s: Dictionary) -> void:
 		actors.add_child(kid)
 		kids.append(kid)
 	sandals = SandalView.new()
-	sandals.landed.connect(func(): sounds.play("land", -4.0))
+	sandals.landed.connect(func(): sounds.play("land", -4.0, 1.0, _on_screen(sandals.flying.position)))
 	actors.add_child(sandals)
 
 	you_ring = Node3D.new()
@@ -487,13 +497,22 @@ func _spawn(s: Dictionary) -> void:
 	_goal.visible = false
 	actors.add_child(_goal)
 	move_fx = MoveFx.new()
-	move_fx.dodged.connect(func(id: int): sounds.play("pass", -2.0 if id == you else -10.0, 1.5))
+	move_fx.dodged.connect(func(id: int): sounds.play("dodge", -3.0 if id == you else -12.0, 1.0, _on_screen(kids[id].position)))
 	actors.add_child(move_fx)
 
 
 func _toggle_sound() -> void:
 	sounds.set_muted(not sounds.muted)
-	hud.show_sound(not sounds.muted)
+	_show_sound()
+
+
+func _show_sound() -> void:
+	hud.show_sound(not sounds.muted, Sounds.LEVEL_NAMES[sounds.music_level], Sounds.LEVEL_NAMES[sounds.effects_level])
+
+
+## Where on the screen something in the field is, to be heard from that side.
+func _on_screen(at: Vector3) -> Vector2:
+	return camera.unproject_position(at)
 
 
 ## The first finger on any screen brings the thumb controls; a real mouse on a
@@ -635,7 +654,7 @@ func _swing_now(kind: String) -> void:
 		return
 	_swung_at = Time.get_ticks_msec()
 	kids[you].throw_anim()
-	sounds.play(kind)
+	sounds.play(kind, 0.0, 1.0, _on_screen(kids[you].position))
 
 
 func _swung() -> bool:
@@ -668,6 +687,7 @@ func _process(delta: float) -> void:
 		_show_stage(not playing)
 	if (playing and hud.result.visible) != cheer.visible:
 		_show_cheer(not cheer.visible)
+	_update_sound(delta)
 	if not playing:
 		hud.controls.enabled = false
 		return
@@ -677,7 +697,7 @@ func _process(delta: float) -> void:
 			_in_intro = false
 			hud.set_playing_view(true)
 			hud.flash("MULAI!", 1.4)
-			sounds.play("throw", 0.0, 1.2)
+			sounds.play("whistle", -4.0)
 	_update_touch()
 	if charge >= 0.0:
 		if not _dragging:
@@ -710,6 +730,7 @@ func _process(delta: float) -> void:
 		sandals.reset()
 		move_fx.clear()
 		_announce_round()
+		sounds.play("whistle", -4.0)
 	if state.has("lesson"):
 		_follow_lesson()
 	for ev in events:
@@ -720,6 +741,7 @@ func _process(delta: float) -> void:
 	_draw(delta)
 	move_fx.update(kids, state.players, 0.0 if paused else delta)
 	_footsteps(delta)
+	_building(delta)
 	if state.has("lesson"):
 		hud.update_lesson(state, state.players[you], delta)
 	else:
@@ -742,7 +764,7 @@ func _follow_lesson() -> void:
 		if lesson_step == "done":
 			sounds.play("win")
 	if lesson.solved and not _praised:
-		sounds.play("place", 0.0, 1.3)
+		sounds.play("place3")
 	_praised = lesson.solved
 
 
@@ -834,8 +856,45 @@ func _footsteps(delta: float) -> void:
 		return
 	_step_wait -= delta
 	if _step_wait <= 0.0:
-		sounds.footstep()
+		sounds.play("step", -7.0, 1.0, _on_screen(kids[you].position))
 		_step_wait = 0.16 if me.dodging else 0.27
+
+
+## Sandals nudged into place, heard for as long as the progress bar fills.
+func _building(delta: float) -> void:
+	var progress: float = state.progress
+	_build_wait -= delta
+	if progress > _built and _build_wait <= 0.0:
+		sounds.play("build", -5.0, 1.0, _on_screen(Vector3.ZERO))
+		_build_wait = 0.32
+	_built = progress
+
+
+## The music that suits the moment, the rising whoosh of a throw being wound up,
+## and the clock in a round's last seconds.
+func _update_sound(delta: float) -> void:
+	_result_time = _result_time + delta if playing and hud.result.visible else 0.0
+	var left: float = state.get("timer", 0.0) if playing else 0.0
+	var chasing: bool = playing and not _in_intro and state.phase == "chase" and not state.has("lesson")
+	var tune := "menu"
+	if playing and hud.result.visible:  # the winning or losing tune has it first
+		tune = "menu" if _result_time > 4.0 else ""
+	elif playing:
+		tune = "tense" if chasing and left <= HURRY else "match"
+	sounds.music(tune)
+
+	var second := ceili(left)
+	if chasing and second != _second and second > 0 and second <= TICKING:
+		sounds.play("tick", -4.0, 1.25 if second <= 3 else 1.0)
+	_second = second
+
+	var winding := playing and charge >= 0.0
+	if winding and _windup == null:
+		_windup = sounds.play("windup", -8.0)
+	elif not winding and _windup != null:
+		if _windup.stream in Sounds.EFFECTS.windup:  # its voice may have been reused
+			_windup.stop()
+		_windup = null
 
 
 ## A tune and a cheer when your team takes it, a falling one when it does not.
@@ -865,28 +924,29 @@ func _on_event(type: String, player: int) -> void:
 			if acted:
 				_swung_at = -SWUNG_FOR
 			else:
-				sounds.play(type)
+				sounds.play(type, 0.0, 1.0, _on_screen(kid.position))
 				kid.throw_anim()
 			# Behind the thrower: the sandal leaves the other way.
 			var yaw: float = state.players[player].yaw
 			_shout("SYUUT!", "syuut", kid.position - Vector3(cos(yaw), 0, sin(yaw)) * 1.6)
 		"pickup":
-			sounds.play("catch", -3.0)
+			sounds.play("catch", -3.0, 1.0, _on_screen(kid.position))
 		"knockdown":
-			sounds.play("knockdown")
+			sounds.play("knockdown", 0.0, 1.0, _on_screen(Vector3.ZERO))
+			sounds.play("yell", -9.0)
 			hud.flash("BRAK! Tumpukan roboh!")
 			_shout("BRAK!", "brak", Vector3.ZERO)
 		"hit":
-			sounds.play("hit")
+			sounds.play("hit", 0.0, 1.0, _on_screen(kid.position))
 			_shout("PLAK!", "plak", kid.position)
 			hud.flash("Kamu kena!" if mine else "Kena!", 1.2)
 		"place":
-			sounds.play("place", 0.0, 1.0 + 0.12 * state.placed)
+			sounds.play("place%d" % clampi(state.placed, 1, 3), -1.0)
 			_shout("SUSUN %d/3" % state.placed, "jadi" if state.placed >= 3 else "susun", Vector3.ZERO)
 		"aim":
 			_shout("AWAS!", "awas", kid.position)
 		"miss":
-			sounds.play("miss", -4.0)
+			sounds.play("miss", -4.0, 1.0, _on_screen(kid.position))
 			_shout("MELESET!", "meleset", kid.position)
 		"roundEnd":
 			if state.phase != "matchEnd":  # the last round has the result's own sound
