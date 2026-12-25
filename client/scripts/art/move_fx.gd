@@ -88,6 +88,14 @@ func update(kids: Array, players: Array, delta: float) -> void:
 	_draw_lines()
 
 
+## A ring of dust where something heavy lands.
+func burst(at: Vector3, count: int, size: float) -> void:
+	for i in count:
+		var a := TAU * i / count + randf()
+		_puff(at, Vector3(cos(a), 0.3, sin(a)) * randf_range(0.8, 1.7) * size,
+			randf_range(0.2, 0.34) * size, randf_range(0.35, 0.55), 0.6)
+
+
 ## Forgets everything, for when the children are put back for a new round.
 func clear() -> void:
 	_kids.clear()

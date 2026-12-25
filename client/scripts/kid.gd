@@ -3,6 +3,13 @@ extends Node3D
 ## A child character facing +X, drawn from the model built by
 ## scripts/make_character.py. All children share one body and one set of
 ## animations; hair, face and colours make them different.
+##
+## What a child does is worked out here, from its entry in the simulation's
+## snapshot and from what the game says has just happened. None of it changes
+## the match.
+
+## A knocked-out child has hit the ground.
+signal fell(at: Vector3)
 
 const MODEL := preload("res://models/anak.glb")
 const FACES := {
@@ -11,10 +18,35 @@ const FACES := {
 }
 const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
-const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer"]
+const HeadLook := preload("res://scripts/art/head_look.gd")
+const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
+	"ready", "knees", "toss"]
 const OUTLINED := ["skin", "face", "hair", "peci", "shirt", "shorts"]
-const THROW_TIME := 0.62
-const PICKUP_TIME := 0.5
+const RUN_SPEED := 4.6  # metres a second, as an attacker runs
+## Movements played once: how long each lasts, and how much of it still plays
+## when the child is already running again.
+const ACTIONS := {
+	"throw": [0.72, 0.3], "pass": [0.52, 0.2], "dodge": [0.52, 0.3], "catch": [0.86, 0.15],
+	"skid": [0.5, 0.0], "pickup": [0.5, 0.0], "clap": [0.8, 0.0], "dismay": [1.5, 0.0], "cheer": [1.2, 0.0],
+}
+## What a child with nothing to do gets up to, by how the match stands for
+## them, and for how long.
+const FIDGETS := {
+	"wait": ["call", "warmup", "fist", "scratch"],  # an attacker, for a turn
+	"guard": ["knees", "clap", "warmup"],  # a defender, ready to pounce
+	"bored": ["scratch", "stretch", "kick", "wipe", "look"],  # a defender, before the fall
+}
+const FIDGET_TIME := {"call": 2.1, "warmup": 1.9, "fist": 2.0, "scratch": 1.8, "knees": 2.4, "clap": 0.8,
+	"stretch": 2.0, "kick": 1.4, "wipe": 1.5, "look": 2.4, "toss": 2.2}
+const BLENDS := {"dodge": 0.05, "throw": 0.06, "pass": 0.08, "catch": 0.08, "fall_back": 0.05,
+	"fall_front": 0.05, "get_up": 0.3, "trudge": 0.25, "sit": 0.4}
+## Where a child glancing about looks, one place after another.
+const GLANCES := [Vector3(1.0, 0.8, 2.5), Vector3(0.6, 0.9, -2.8), Vector3(2.0, 2.8, -0.6), Vector3(2.0, 0.2, 1.0)]
+# The knock-out, in seconds from the hit.
+const IMPACT := 0.09  # stock still for a moment
+const LANDED := 0.52
+const GET_UP := 1.35
+const WALK_OFF := 2.85
 
 const SHIRTS := [Color("d8432f"), Color("2f6fd1")]
 # One look for each place in a team; the second team starts further down the
@@ -29,14 +61,41 @@ const LOOKS := [
 	{"hair": "side", "face": "boy", "skin": 1.10, "shorts": Color("4f7a5c"), "size": 1.01},
 ]
 
-var down_t := 0.0
-var throw_t := 0.0
-var pickup_t := 0.0
-var was_holding := false
 var player: AnimationPlayer
 var skeleton: Skeleton3D
 var hand_bone := -1
 var current := ""
+var was_holding := false
+var watch: Node3D  # what the head follows
+var head_look := HeadLook.new()
+
+var _model: Node3D
+var _size := Vector3.ONE
+var _action := ""
+var _acted := 0.0  # seconds into the action
+var _fidget := ""
+var _fidget_left := 1.0  # of the fidget, or until the next one
+var _last := Vector3.INF
+var _speed := 0.0
+var _yaw := 0.0
+var _ran := 0.0
+var _squash := 0.0
+var _dodging := false
+var _phase := randf()  # so that no two children move in step
+var _clock := 0.0
+var _glance := Node3D.new()
+var _stars := Node3D.new()
+# Knocked out: seconds since the hit, or below zero.
+var _ko := -1.0
+var _ko_from := Vector3.ZERO
+var _ko_dir := Vector3.ZERO
+var _ko_clip := ""
+var _ko_bench := Vector3.ZERO
+var _ko_stays := false
+var _ko_pace := 0.0
+var _ko_landed := false
+
+static var _star: ArrayMesh
 
 
 func setup(team: int, slot: int) -> void:
@@ -44,6 +103,7 @@ func setup(team: int, slot: int) -> void:
 	var model: Node3D = MODEL.instantiate()
 	model.rotation.y = PI / 2  # the file faces +Z, a Kid faces +X
 	add_child(model)
+	_model = model
 	player = model.find_children("*", "AnimationPlayer", true, false)[0]
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	hand_bone = skeleton.find_bone("hand_r")
@@ -59,7 +119,11 @@ func setup(team: int, slot: int) -> void:
 		for i in mesh.mesh.get_surface_count():
 			var source := mesh.mesh.surface_get_material(i) as BaseMaterial3D
 			mesh.set_surface_override_material(i, _cartoon(source, team, look))
-	scale = Vector3.ONE * 1.12 * look.size
+	_size = Vector3.ONE * 1.12 * look.size
+	scale = _size
+	skeleton.add_child(head_look)
+	add_child(_glance)
+	_make_stars()
 
 
 ## The cartoon version of an imported material, coloured for this child.
@@ -110,41 +174,275 @@ func hand_transform() -> Transform3D:
 	return Transform3D(bone.basis.orthonormalized(), bone * Vector3(0, 0.07, 0))
 
 
-func throw_anim() -> void:
-	throw_t = THROW_TIME
-	pickup_t = 0.0
+## Plays one of the movements in ACTIONS, from the start.
+func act(action: String) -> void:
+	_action = action
+	_acted = 0.0
+	if current == action:
+		player.stop(true)
 	current = ""
+	if action in ["dodge", "skid"]:
+		_squash = 1.0 if action == "skid" else 0.6
 
 
-func animate(delta: float, state: Dictionary, celebrate: bool) -> void:
-	throw_t = maxf(0.0, throw_t - delta)
-	down_t = down_t + delta if not state.alive else 0.0
+## Both arms go out to meet it, or come back with null.
+func reach(thing: Node3D) -> void:
+	head_look.reach_for = thing
+
+
+func knocked_out() -> bool:
+	return _ko >= 0.0
+
+
+## A sandal travelling in `direction` has hit: the child flies off their feet,
+## lies dazed, gets up and drags over to `bench`, or stays put if `stays`.
+func knock(direction: Vector3, bench: Vector3, stays := false) -> void:
+	_ko = 0.0
+	_ko_from = position
+	_ko_dir = direction.normalized()
+	# Hit in the front they go over backwards, hit from behind on their face.
+	var front := Vector3(cos(rotation.y), 0, -sin(rotation.y)).dot(_ko_dir) <= 0.0
+	_ko_clip = "fall_back" if front else "fall_front"
+	var face := -_ko_dir if front else _ko_dir
+	rotation = Vector3(0, -atan2(face.z, face.x), 0)
+	_ko_bench = bench
+	_ko_stays = stays
+	_ko_pace = 0.0
+	_ko_landed = false
+	_action = ""
+	_squash = 1.0
+	current = ""
+	_model.position.z = 0.0
+	head_look.target = null
+	head_look.reach_for = null
+
+
+## Back to a child who has just walked on: a new round, or another try.
+func reset() -> void:
+	_ko = -1.0
+	_action = ""
+	_fidget = ""
+	_fidget_left = randf_range(0.8, 3.0)
+	_last = Vector3.INF
+	_speed = 0.0
+	_ran = 0.0
+	_squash = 0.0
+	_dodging = false
+	was_holding = true  # whoever starts with the sandal does not stoop for it
+	current = ""
+	rotation = Vector3(0, rotation.y, 0)
+	scale = _size
+	_model.position.z = 0.0
+	_stars.visible = false
+	head_look.target = null
+	head_look.reach_for = null
+
+
+## How far above the hand a sandal being tossed for fun is.
+func toss_lift() -> float:
+	if current != "toss":
+		return 0.0
+	var k := (fposmod(player.current_animation_position, 1.1) - 0.24) / 0.62
+	return 3.0 * k * (1.0 - k) if k > 0.0 and k < 1.0 else 0.0
+
+
+## `state` is the child's entry in a snapshot. `mood` says what standing about
+## looks like, one of FIDGETS or "" to stand quietly. `charge` is how far a
+## throw is wound up, or below zero.
+func animate(delta: float, state: Dictionary, celebrate: bool, mood := "", charge := -1.0) -> void:
+	_clock += delta
+	if _ko >= 0.0:
+		_fall(delta)
+		return
+	var moved := Vector3.ZERO if _last == Vector3.INF else position - _last
+	_last = position
+	var speed := moved.length() / maxf(delta, 0.001)
+	_speed = lerpf(_speed, minf(speed, 12.0), 1.0 - exp(-14.0 * delta))
+	var turning := wrapf(-rotation.y - _yaw, -PI, PI) / maxf(delta, 0.001)
+	_yaw = -rotation.y
+
+	if not state.alive:  # already out when this child was first seen
+		_play("sit")
+		player.speed_scale = 1.0
+		head_look.target = watch
+		return
+
+	var moving: bool = state.moving
 	var holding: bool = state.get("holding", false)
-	pickup_t = PICKUP_TIME if holding and not was_holding else maxf(0.0, pickup_t - delta)
+	if state.dodging and not _dodging:
+		act("dodge")
+	_dodging = state.dodging
+	if holding and not was_holding and not moving:
+		act("pickup")
 	was_holding = holding
+	if moving:
+		_ran += delta
+	else:
+		if _ran > 0.35 and _action == "":
+			act("skid")
+		_ran = 0.0
+	if _action != "":
+		_acted += delta
+		if _acted >= ACTIONS[_action][0] or (moving and _acted > ACTIONS[_action][1]):
+			_action = ""
 
-	var next := "idle"
-	if not state.alive:
-		next = "hit" if down_t < 1.4 else "sit"
-	elif celebrate:
+	var next := ""
+	if celebrate:
 		next = "cheer"
 	elif state.building:
 		next = "build"
-	elif throw_t > 0.0 and not (state.moving and throw_t < THROW_TIME - 0.3):
-		next = "throw"  # running cuts the follow-through short
-	elif state.moving:
+	elif _action != "":
+		next = _action
+	elif charge >= 0.0:
+		next = "charge"
+	elif moving:
 		next = "run"
-	elif pickup_t > 0.0:
-		next = "pickup"
-	elif holding:
-		next = "hold"
-	# Leaning into a run, and hard into a dodge.
+	if next == "":
+		next = _stand(delta, holding, mood)
+	else:
+		_fidget = ""
+		_fidget_left = randf_range(0.8, 3.0)
+	_play(next)
+
+	match next:
+		"run":  # the run clip is slower than a child in this game
+			player.speed_scale = 1.45 * clampf(_speed / RUN_SPEED, 0.45, 1.5)
+		"charge":
+			player.speed_scale = 1.0
+			player.seek(clampf(charge, 0.0, 1.0), true)
+		_:
+			player.speed_scale = 1.0
+
+	head_look.target = watch
+	if holding or next in ["build", "charge", "throw", "pass", "dodge", "cheer"]:
+		head_look.target = null
+	elif _fidget == "look" and next not in ["run", "catch"]:
+		_glance.position = GLANCES[int(_clock / 0.8 + _phase * 4.0) % GLANCES.size()]
+		head_look.target = _glance
+
+	# Bank into turns, lean with speed, shake a little when fully wound up.
+	var bank := 0.0
 	var lean := 0.0
 	if next == "run":
-		lean = -0.3 if state.dodging else -0.06
-	rotation.z = lerp_angle(rotation.z, lean, 1.0 - exp(-20.0 * delta))
-	# The run clip is slower than a child in this game, so it plays faster.
-	player.speed_scale = (1.9 if state.dodging else 1.35) if next == "run" else 1.0
-	if next != current:
-		current = next
-		player.play(next, 0.1)
+		var share := clampf(_speed / RUN_SPEED, 0.0, 1.2)
+		bank = clampf(turning * 0.12, -0.46, 0.46) * minf(share, 1.0)
+		lean = -0.12 * share
+	var k := 1.0 - exp(-12.0 * delta)
+	rotation.x = lerp_angle(rotation.x, bank, k)
+	rotation.z = lerp_angle(rotation.z, lean, k)
+	if next == "charge" and charge > 0.9:
+		rotation.x += sin(_clock * 70.0) * 0.015
+	# A guard shifts from foot to foot.
+	var sway := sin(_clock * TAU / 1.1 + _phase * TAU) * 0.08 if next == "ready" else 0.0
+	_model.position.z = lerpf(_model.position.z, sway, k)
+	_stretch(delta)
+
+
+## What to do with nothing to do.
+func _stand(delta: float, holding: bool, mood: String) -> String:
+	var base := "hold" if holding else ("ready" if mood == "guard" else "idle")
+	var pool: Array = (["toss"] if mood != "" else []) if holding else FIDGETS.get(mood, [])
+	_fidget_left -= delta
+	if _fidget != "" and (_fidget_left <= 0.0 or _fidget not in pool):
+		_fidget = ""
+		_fidget_left = randf_range(1.5, 4.5)
+	elif _fidget == "" and _fidget_left <= 0.0 and not pool.is_empty():
+		_fidget = pool.pick_random()
+		_fidget_left = FIDGET_TIME[_fidget]
+	if _fidget == "" or _fidget == "look":
+		return base
+	return _fidget
+
+
+func _play(clip: String) -> void:
+	if current == clip:
+		return
+	current = clip
+	player.play(clip, BLENDS.get(clip, 0.15))
+	if clip in ["idle", "ready", "call", "warmup", "fist", "knees"]:
+		player.seek(_phase * player.current_animation_length, true)
+
+
+func _stretch(delta: float) -> void:
+	_squash = maxf(0.0, _squash - delta * 5.0)
+	var s := sin(_squash * PI) * 0.1
+	scale = _size * Vector3(1.0 + s, 1.0 - s, 1.0 + s)
+
+
+func _fall(delta: float) -> void:
+	_ko += delta
+	var pace := 1.0
+	if _ko < IMPACT:
+		_play(_ko_clip)
+		pace = 0.12
+	elif _ko < GET_UP:
+		_play(_ko_clip)
+	if _ko < GET_UP:  # knocked off their feet, a metre along the sandal's way
+		var k := clampf((_ko - IMPACT) / 0.5, 0.0, 1.0)
+		position = _ko_from + _ko_dir * (1.0 - (1.0 - k) * (1.0 - k))
+	if not _ko_landed and _ko > LANDED:
+		_ko_landed = true
+		_squash = 0.8
+		fell.emit(position)
+	_stars.visible = _ko > LANDED and _ko < 2.45
+	if _ko >= WALK_OFF and not _ko_stays:
+		var to := _ko_bench - position
+		if to.length() > 0.06:
+			if _ko_pace == 0.0:  # a long way off is walked faster
+				_ko_pace = clampf(to.length() / 4.0, 1.8, 3.5)
+			position = position.move_toward(_ko_bench, _ko_pace * delta)
+			rotation.y = lerp_angle(rotation.y, -atan2(to.z, to.x), 1.0 - exp(-10.0 * delta))
+			_play("trudge")
+			pace = _ko_pace / 1.35
+		else:
+			rotation.y = lerp_angle(rotation.y, PI / 2.0, 1.0 - exp(-8.0 * delta))  # facing the field
+			_play("sit")
+			head_look.target = watch
+	elif _ko >= WALK_OFF:
+		_play("idle")
+	elif _ko >= GET_UP:
+		_play("get_up")
+	player.speed_scale = pace
+	_stretch(delta)
+	_circle_stars()
+
+
+func _make_stars() -> void:
+	if _star == null:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 10:
+			var a := PI / 2.0 + i * PI / 5.0
+			var b := a + PI / 5.0
+			var from := 1.0 if i % 2 == 0 else 0.45
+			var to := 0.45 if i % 2 == 0 else 1.0
+			for point in [Vector3.ZERO, Vector3(cos(a), sin(a), 0) * from, Vector3(cos(b), sin(b), 0) * to]:
+				tool.add_vertex(point)
+		_star = tool.commit()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("ffd23f")
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_star.surface_set_material(0, mat)
+	for i in 3:
+		var star := MeshInstance3D.new()
+		star.mesh = _star
+		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stars.add_child(star)
+	_stars.top_level = true
+	_stars.visible = false
+	add_child(_stars)
+
+
+func _circle_stars() -> void:
+	if not _stars.visible:
+		return
+	var head := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("head")).origin
+	_stars.global_position = head + Vector3.UP * 0.42
+	for i in 3:
+		var a := _ko * 6.0 + i * TAU / 3.0
+		var star: Node3D = _stars.get_child(i)
+		star.position = Vector3(cos(a) * 0.32, sin(a * 2.0) * 0.05, sin(a) * 0.2)
+		star.scale = Vector3.ONE * 0.085

@@ -47,6 +47,8 @@ func _ready() -> void:
 		_stack.append(one)
 	add_child(_thrown)
 	Props.sandal(_thrown, Color("ffd23f"), STRAPS[0], STRAPS[0])
+	for kid in _kids:
+		kid.head_look.target = _thrown
 
 
 ## Shows or hides the show, taking the view with it.
