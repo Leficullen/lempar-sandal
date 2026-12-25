@@ -263,6 +263,103 @@ def make_shoes(kit, rig, body, shoe_mat, sock_mat):
     return [bpy.data.objects["Shoes"], bpy.data.objects["Socks"]]
 
 
+def make_long_shirt(kit, rig, body, shirt):
+    """The tucked shirt with long sleeves, for the children in a jilbab. It is one
+    mesh with one material, so it costs no more to draw than the short one."""
+    out = copy_of(shirt, "ShirtLong")
+    sleeves = make_sleeves(rig, body, shirt, shirt.data.materials[0])
+    uv = sleeves.data.uv_layers.new(name=out.data.uv_layers[0].name)
+    for loop in uv.data:
+        loop.uv = plain_uv(rig, shirt)  # one even spot of the shirt's folds
+    return kit.join([out, sleeves])
+
+
+def plain_uv(rig, shirt):
+    """A place on the shirt's texture as light as its short sleeves are on the
+    whole."""
+    image = next(n.image for n in shirt.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+    width, height = image.size
+    pixels = image.pixels[:]
+    weights = Surface(shirt, rig).weights
+    layer = shirt.data.uv_layers[0].data
+    found = []
+    for loop in shirt.data.loops:
+        w = weights[loop.vertex_index]
+        if w and max(w, key=w.get).startswith("upperarm"):
+            u, v = layer[loop.index].uv
+            x, y = int(u % 1.0 * (width - 1)), int(v % 1.0 * (height - 1))
+            found.append((pixels[(y * width + x) * 4], u, v))
+    _, u, v = sorted(found)[len(found) // 2]
+    return u, v
+
+
+def make_sleeves(rig, body, shirt, mat):
+    """Long sleeves: they start inside the T-shirt's
+    short sleeve, as wide as its opening, and end at the wrist. They bend with
+    the arm's own weights, so it does not show through."""
+    skin, cloth = Surface(body, rig), Surface(shirt, rig)
+
+    def of_arm(surface, side):
+        names = ("upperarm_" + side, "lowerarm_" + side)
+        return [co for co, w in zip(surface.verts, surface.weights) if w and max(w, key=w.get) in names]
+
+    n, rows = 20, 22
+    verts, weights, faces = [], [], []
+    for side in ("l", "r"):
+        joints = [rig.data.bones[b + side].head_local.copy() for b in ("upperarm_", "lowerarm_", "hand_")]
+        upper = (joints[1] - joints[0]).length
+        length = upper + (joints[2] - joints[1]).length
+
+        def centre(s):
+            a, b, t = (joints[0], joints[1], s / upper) if s < upper \
+                else (joints[1], joints[2], (s - upper) / (length - upper))
+            return a.lerp(b, t)
+
+        def along(p):
+            return min(range(101), key=lambda i: (p - centre(length * i / 100)).length_squared) * length / 100
+
+        arm = [(along(p), p) for p in of_arm(skin, side)]
+        sleeve = [(along(p), p) for p in of_arm(cloth, side)]
+        opening = max(s for s, _ in sleeve)
+        start, end = opening - 0.025, length - 0.012
+
+        def ring(points, s, band):
+            """Centre, frame and radius each way of the points round the arm at s."""
+            forward = (centre(min(length, s + 0.02)) - centre(max(0.0, s - 0.02))).normalized()
+            u = (Vector((0, -1, 0)) + forward * forward.y).normalized()  # towards the front
+            v = forward.cross(u)
+            near = [p for t, p in points if abs(t - s) < band]
+            if len(near) < 6:
+                near = [p for _, p in sorted(points, key=lambda q: abs(q[0] - s))[:12]]
+            c = centre(s)
+            du = [(p - c).dot(u) for p in near]
+            dv = [(p - c).dot(v) for p in near]
+            c = c + u * (min(du) + max(du)) / 2 + v * (min(dv) + max(dv)) / 2
+            dirs = [u * math.cos(2 * math.pi * k / n) + v * math.sin(2 * math.pi * k / n) for k in range(n)]
+            return c, dirs, [max((p - c).dot(d) for p in near) for d in dirs]
+
+        wide = ring(sleeve, opening - 0.008, 0.012)[2]
+        first = len(verts)
+        for r in range(rows + 1):
+            s = start + (end - start) * r / rows
+            c, dirs, radii = ring(arm, s, 0.022)
+            flare = max(0.0, 1 - (s - start) / 0.11) ** 1.5
+            cuff = 0.0015 if r >= rows - 1 else 0.0
+            for k in range(n):
+                base = radii[k] + 0.0065 + cuff
+                p = c + dirs[k] * (base + max(0.0, wide[k] - 0.0015 - base) * flare)
+                verts.append(p)
+                top = max(0.0, 1 - (s - start) / 0.05)  # the top moves with the T-shirt
+                own, over = skin.near(c + dirs[k] * radii[k]), cloth.near(p)
+                total, other = sum(own.values()) or 1.0, sum(over.values()) or 1.0
+                w = {bone: value / total * (1 - top) for bone, value in own.items()}
+                for bone, value in over.items():
+                    w[bone] = w.get(bone, 0) + value / other * top
+                weights.append(w)
+        faces += [tuple(i + first for i in f) for f in grid_faces(rows + 1, n)]
+    return mesh_object("Sleeves", rig, verts, faces, mat, weights)
+
+
 def make_cap(kit, rig, mat, badge_mat):
     """A plain cap with a round badge, not any real school's."""
     skull = kit.skull
@@ -372,4 +469,5 @@ def add(kit, body, rig, meshes):
 
     cap = paint(make_cap(kit, rig, plain, plain), plain, TEAM, GOLD)
     jilbab = make_jilbab(kit, rig, mats["jilbab"])
-    return meshes + [tucked, skirt] + trims + [cap, jilbab]
+    long = make_long_shirt(kit, rig, body, tucked)
+    return meshes + [tucked, long, skirt] + trims + [cap, jilbab]

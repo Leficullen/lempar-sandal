@@ -148,7 +148,9 @@ func _wears(mesh: String, hair: String, face: String, uniform: bool, jilbab: boo
 		"Shirt", "Print":
 			return not uniform
 		"ShirtTucked":
-			return uniform
+			return uniform and not jilbab
+		"ShirtLong":  # long sleeves go with the jilbab
+			return jilbab
 		"Trim_boy":
 			return uniform and face == "boy"
 		"Trim_girl", "Skirt":

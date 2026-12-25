@@ -61,8 +61,8 @@ is not shipped with the game.
   script. So are the flat skin colours.
 - The "17 AGUSTUS" shirt print is ours, set in Blender's built-in font.
 - The school uniforms (`scripts/uniform.py`: skirts, belts, ties, collars,
-  pockets, badges, shoes, socks, caps and the jilbab) are ours, built by the
-  script. The school yard and its props are ours too, built in code. The school,
+  pockets, badges, shoes, socks, caps, the jilbab and the long sleeves worn with
+  it) are ours, built by the script. The school yard and its props are ours too, built in code. The school,
   SD Negeri Harapan Bangsa, is made up, and the badge and cap button are plain
   shapes, not any real emblem.
 - All other animations are ours, keyed in the script: holding, winding up,

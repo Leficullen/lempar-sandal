@@ -77,6 +77,10 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   started in the yard. With 14 children the uniforms took 486 draw calls against
   426, and the empty yard 129 to 147 against the kampung's 123 to 131. Not tried:
   a real phone, a slow machine, or a 5 or 7 a side match at school in the browser.
+- Long sleeves for the jilbab: in Godot renders, close up from the front, side
+  and back and in all 29 movements, with no arm seen through a sleeve. The draw
+  calls stayed at 486 for 14 children, as the sleeves are part of the shirt's
+  mesh.
 - **Not checked:** a real phone or a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
