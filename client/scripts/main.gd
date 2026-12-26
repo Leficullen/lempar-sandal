@@ -10,6 +10,7 @@ const OnlineSession := preload("res://scripts/net/online_session.gd")
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Quality := preload("res://scripts/quality.gd")
 const AimHelp := preload("res://scripts/aim_help.gd")
+const TapMarks := preload("res://scripts/art/tap_marks.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
@@ -20,6 +21,7 @@ const HURRY := 20.0  # seconds left in a round when the music picks up
 const TICKING := 10  # and when each of the last ones is heard
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
+const CLICK_MS := 220  # a mouse button let go sooner than this is a click
 ## The field behind the menu, laid out like a match.
 ## What draws each map, by the name the server knows it by.
 const FIELDS := {"kampung": preload("res://scripts/field.gd"), "sekolah": preload("res://scripts/school_field.gd"),
@@ -71,6 +73,10 @@ var zoom_level := 1.0  # mouse wheel; below 1 moves the camera toward your child
 var touch_mode := false  # thumbs on the screen instead of keys and a mouse
 var _coarse := false  # a phone or tablet
 var _touch_aim := 0.0  # where the next throw or pass goes, on a touch screen
+var _tap_aim = null  # where a tapped child is, until the throw or pass is sent
+var _pressed_at := 0  # ms, when the left button went down
+var _pressed_frame := 0
+var tap_marks: Node3D
 var _dragging := false  # LEMPAR is being dragged
 var _held_before := false
 var _in_intro := false
@@ -123,6 +129,7 @@ func _ready() -> void:
 	hud.controls.throw_released.connect(_touch_throw)
 	hud.controls.throw_cancelled.connect(func(): hud.flash("Geser tombol LEMPAR untuk membidik.", 1.6))
 	hud.controls.pass_pressed.connect(_touch_pass)
+	hud.controls.tapped.connect(_tap_child)
 	hud.controls.dodge_pressed.connect(func(): pending.dodge = true)
 	hud.intro.counted.connect(func(number: int): sounds.play("count", -2.0, pow(2.0, (3 - number) * 2.0 / 12.0)))
 	if OS.has_feature("web"):
@@ -546,6 +553,9 @@ func _spawn(s: Dictionary) -> void:
 	you_ring.add_child(ring)
 	aim = AimGuide.new()
 	actors.add_child(aim)
+	tap_marks = TapMarks.new()
+	actors.add_child(tap_marks)
+	_tap_aim = null
 	_goal = MeshInstance3D.new()
 	var goal_plane := PlaneMesh.new()
 	goal_plane.size = Vector2(2.0, 2.0)
@@ -614,7 +624,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			zoom_level = minf(1.0, zoom_level + 0.08)
 	if event.is_action_pressed("throw") and state.sandal.holder == you:
 		charge = 0.0
+		_pressed_at = Time.get_ticks_msec()
+		_pressed_frame = Engine.get_process_frames()
 	elif event.is_action_released("throw") and charge >= 0.0:
+		# A click on a child passes or throws to them by itself.
+		var quick := Time.get_ticks_msec() - _pressed_at <= CLICK_MS \
+			or Engine.get_process_frames() - _pressed_frame <= 1
+		if quick and _tap_child(event.position):
+			charge = -1.0
+			return
 		pending.throw = true
 		pending.power = charge
 		charge = -1.0
@@ -714,6 +732,57 @@ func _touch_pass() -> void:
 		_swing_now("pass")
 
 
+## A tap or a click on a child, while you hold the sandal and the stack is down:
+## a friend gets a pass, an enemy standing still gets a throw of the right
+## strength. A moving enemy is left to your own aim. Says whether there was a
+## child there to deal with.
+func _tap_child(at: Vector2) -> bool:
+	if not playing or _in_intro or hud.pause_panel.visible or hud.result.visible or hud.help_panel.visible:
+		return false
+	if state.phase != "chase" or state.sandal.holder != you or pending.throw or pending["pass"] or _swung():
+		return false
+	var child := AimHelp.tapped(camera, at, state.players, you)
+	if child.is_empty():
+		return false
+	var me: Dictionary = state.players[you]
+	var to := Vector2(child.x - me.x, child.z - me.z)
+	if child.team == me.team:
+		_tap_aim = to.angle()
+		pending["pass"] = true
+		if _has_receiver():
+			_swing_now("pass")
+	elif child.moving or child.dodging:
+		hud.flash("Dia lagi gerak! Tahan lalu bidik." if not touch_mode else "Dia lagi gerak! Pakai LEMPAR.", 1.2)
+	elif not _can_reach(me, child):
+		hud.flash("Kejauhan atau terhalang! Oper dulu.", 1.2)
+	else:
+		_tap_aim = to.angle()
+		pending.throw = true
+		pending.power = AimHelp.power_to(to.length(), cfg.throwMinSpeed, cfg.throwMaxSpeed)
+		_swing_now("throw")
+	_touch_aim = to.angle()
+	return true
+
+
+func _can_reach(me: Dictionary, other: Dictionary) -> bool:
+	return AimHelp.reachable(Vector2(me.x, me.z), Vector2(other.x, other.z), cfg.obstacles)
+
+
+## Which children a tap would reach now, ringed.
+func _mark_taps() -> void:
+	var marks := []
+	var me: Dictionary = state.players[you]
+	if state.phase == "chase" and state.sandal.holder == you and me.alive and not _swung() and not _in_intro:
+		for p: Dictionary in state.players:
+			if p.id == you or not p.alive:
+				continue
+			if p.team == me.team:
+				marks.append(["pass", kids[p.id].position])
+			elif not (p.moving or p.dodging) and _can_reach(me, p):
+				marks.append(["hit", kids[p.id].position])
+	tap_marks.show_marks(marks)
+
+
 ## Online, your own arm swings as you let go, not a round trip later. Whether
 ## and where the sandal flies is still the server's to say.
 func _swing_now(kind: String) -> void:
@@ -741,6 +810,8 @@ func _has_receiver() -> bool:
 
 
 func _aim_angle() -> float:
+	if _tap_aim != null:
+		return _tap_aim
 	if touch_mode:
 		return _touch_aim
 	var mouse := get_viewport().get_mouse_position()
@@ -805,6 +876,7 @@ func _process(delta: float) -> void:
 		"interact": Input.is_action_pressed("interact") or hud.controls.building,
 	}, delta, held_back)
 	if out.has("sent"):
+		_tap_aim = null
 		pending.throw = false
 		pending["pass"] = false
 		pending.dodge = false
@@ -825,6 +897,7 @@ func _process(delta: float) -> void:
 			_catch(int(ev.player))
 		_on_event(ev.type, int(ev.player))
 	_draw(delta)
+	_mark_taps()
 	move_fx.update(kids, state.players, 0.0 if paused else delta)
 	_footsteps(delta)
 	_building(delta)
