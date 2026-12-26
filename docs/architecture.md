@@ -121,8 +121,8 @@ enough. The sun uses two shadow layers, and the ground, lettering and ears cast 
 shadow. Phones and tablets stop at 60 frames a second (`main.gd`).
 
 `quality.gd` holds four levels of the 3D picture; menus and words stay sharp in
-all of them. *Bagus* draws every dot of the screen, except that phones stop at two
-to a point and nobody draws more than 2560×1440 of them (stretched to fit), with
+all of them, though phones stop at two dots to a point (`web/boot.js`), words
+included. *Bagus* draws every dot of the screen, except that nobody draws more than 2560×1440 of them (stretched to fit), with
 4× MSAA on computer screens with large dots and 2× elsewhere. *Sedang* draws three
 quarters of that each way with 2× MSAA and a 2048 shadow map. *Ringan* draws three
 fifths, with no MSAA, one 1024 shadow layer, and no outlines (they break into dots
@@ -134,7 +134,8 @@ and swaps them, so the other levels pay nothing. `art/golden_hour.gd` adds the
 grass, leaves, birds, dust, sunbeams and sky, which move in shaders only. The
 pictures on the graphics board (`graphics_screen.gd`) come from
 `scripts/graphics_pictures.gd`; run it again when the look changes. *Otomatis*
-starts at *Bagus* and goes down a level after two 3 s stretches of a match below
-45 frames a second, and does not go back up during that visit.
+starts at *Bagus*, or *Sedang* on a phone, and goes down a level after two 2 s
+stretches of a match below 45 frames a second (52 on a phone), and does not go back
+up during that visit.
 Skinned animation was far slower under macOS's native OpenGL than under ANGLE, so
 measure performance in a browser or with `--rendering-driver opengl3_angle`.

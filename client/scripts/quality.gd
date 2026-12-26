@@ -1,8 +1,8 @@
 extends Node
-## How much of the 3D picture is drawn. "Otomatis" starts at "Bagus" and steps
-## down while the frame rate stays low; the others hold still. "Mantap" asks more
-## than most machines have, so it is only ever chosen by hand. Menus and words are
-## always drawn sharp.
+## How much of the 3D picture is drawn. "Otomatis" starts at "Bagus", or at
+## "Sedang" on a phone, which "Bagus" makes hot, and steps down while the frame
+## rate stays low; the others hold still. "Mantap" asks more than most machines
+## have, so it is only ever chosen by hand. Menus and words are always drawn sharp.
 
 signal changed
 
@@ -18,7 +18,8 @@ const OLD_CHOICES := [AUTO, "BAGUS", "RINGAN"]  # kept as numbers before there w
 const MOST_DOTS := 2560.0 * 1440.0  # of 3D: a big dense screen has far more than it needs
 const MANTAP_DOTS := 1.5  # times as many
 const SLOW := 45.0  # frames a second
-const JUDGED := 3.0  # seconds at a time; two slow ones in a row count
+const SLOW_PHONE := 52.0  # by touch, less than smooth shows sooner
+const JUDGED := 2.0  # seconds at a time; two slow ones in a row count
 
 var choice := AUTO
 var level := BAGUS
@@ -52,7 +53,9 @@ func _ready() -> void:
 
 
 func _level_of(what: String) -> int:
-	return BAGUS if what == AUTO else LEVELS.find(what)
+	if what == AUTO:
+		return SEDANG if phone else BAGUS
+	return LEVELS.find(what)
 
 
 func choose(what: String) -> void:
@@ -71,7 +74,7 @@ func apply() -> void:
 	var view := get_viewport()
 	var dense := DisplayServer.screen_get_scale()
 	var window := Vector2(DisplayServer.window_get_size())
-	# Many phones have three dots or more to a point; two are plenty.
+	# Phones draw at most two dots to a point: see web/boot.js, and this for others.
 	var sharp := minf(1.0, 2.0 / dense) if phone else 1.0
 	var full := sqrt(MOST_DOTS / maxf(window.x * window.y, 1.0))
 	if level == MANTAP:
@@ -173,7 +176,7 @@ func _process(delta: float) -> void:
 	_frames += 1
 	if _time < JUDGED:
 		return
-	_slow = _slow + 1 if _frames / _time < SLOW else 0
+	_slow = _slow + 1 if _frames / _time < (SLOW_PHONE if phone else SLOW) else 0
 	_time = 0.0
 	_frames = 0
 	if _slow >= 2:

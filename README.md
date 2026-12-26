@@ -105,9 +105,9 @@ picture of each level: *Ringan* is for slower devices, with a softer picture,
 simpler shadows and no outlines or grass; *Sedang* has everything, a little less
 sharp; *Bagus* is sharp; and *Mantap* adds evening light, thick grass, falling
 leaves and a sunset, for strong computers. *Otomatis* (the default) starts at
-*Bagus* and steps down while a match runs slowly; it never picks *Mantap*. A phone
-saving battery may be held to 30 frames a second, which *Otomatis* takes for slow;
-pick *Bagus* there.
+*Bagus*, or *Sedang* on a phone, and steps down while a match runs slowly; it never
+picks *Mantap*. A phone saving battery may be held to 30 frames a second, which
+*Otomatis* takes for slow; pick *Sedang* there.
 
 A new match
 opens with a short scene naming the teams and your role; a tap, Space or Enter

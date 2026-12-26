@@ -114,7 +114,12 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   and 227). An emulated phone ran at 412 before and holds 60 now. The first
   download grew by about 2.3 MB compressed, to 21.5 MB. Not tried: a real phone or
   an ordinary laptop.
-- **Not checked:** a real phone or a phone simulator, game feel, how the sounds
+- Played on an iPhone 13 Pro Max by the author, 5 vs 5: slow at first on *Otomatis*,
+  fine on *Sedang*, and hot. Since then phones start on *Sedang*, step down sooner and
+  draw words at two dots to a point instead of three. Checked in headless Chrome at
+  that phone's size with touch, and by script for when *Otomatis* steps down; not yet
+  on the phone again.
+- **Not checked:** a phone since then, a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
 
