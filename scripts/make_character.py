@@ -381,6 +381,40 @@ def dress(body, rig, suit, folder):
     return meshes
 
 
+def make_singlet(rig, shirt):
+    """The T-shirt without its sleeves, for the boys of the fishing village. The
+    arm's skin is already there under the sleeve."""
+    out = shirt.copy()
+    out.data = shirt.data.copy()
+    out.name = "Singlet"
+    bpy.context.collection.objects.link(out)
+    for side in ("l", "r"):
+        bone = rig.data.bones["upperarm_" + side]
+        axis = (bone.tail_local - bone.head_local).normalized()
+        at = bone.head_local + axis * 0.012
+        # Tipped so that it cuts deeper over the shoulder than under the arm,
+        # where there is no skin to show.
+        slant = (axis + Vector((0, 0, 0.8))).normalized()
+        arm = [g.index for g in out.vertex_groups if g.name in ("upperarm_" + side, "lowerarm_" + side)]
+        bm = bmesh.new()
+        bm.from_mesh(out.data)
+        deform = bm.verts.layers.deform.active
+
+        def of_arm(face):
+            return sum(v[deform].get(i, 0.0) for v in face.verts for i in arm) / len(face.verts)
+
+        # Only what moves with the arm: the same plane would cut the hip as well.
+        geom = set()
+        for f in [f for f in bm.faces if of_arm(f) > 0.45]:
+            geom.add(f)
+            geom.update(f.verts)
+            geom.update(f.edges)
+        bmesh.ops.bisect_plane(bm, geom=list(geom), plane_co=at, plane_no=slant, clear_outer=True)
+        bm.to_mesh(out.data)
+        bm.free()
+    return out
+
+
 # --- head ------------------------------------------------------------------
 # A smooth anime head described by cross-sections. "f" is the height from the
 # chin (0) to the top of the skull (1).
@@ -1383,6 +1417,7 @@ def main():
     meshes = dress(body, rig, suit, folder) + make_heads(rig, folder)
     meshes = uniform.add(types.SimpleNamespace(**globals()), body, rig, meshes)
     meshes = jacket.add(types.SimpleNamespace(**globals()), body, rig, meshes)
+    meshes.append(make_singlet(rig, next(m for m in meshes if m.name == "Shirt")))
     lengths = animate(rig)
     for track in rig.animation_data.nla_tracks:
         track.mute = False
