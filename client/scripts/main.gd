@@ -17,6 +17,7 @@ const ResultStage := preload("res://scripts/result_stage.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const FORESHORTEN := 0.74  # how much the camera squashes distances up the screen
+const PHONE_FPS := 60
 const TOUCH_ZOOM := 0.72  # children are small on a phone: stand a little closer
 const HURRY := 20.0  # seconds left in a round when the music picks up
 const TICKING := 10  # and when each of the last ones is heard
@@ -175,6 +176,8 @@ func _fit_device() -> void:
 	else:
 		_coarse = bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches", true))
 	quality.phone = _coarse
+	if _coarse:  # screens that go up to 120 would only make it hot
+		Engine.max_fps = PHONE_FPS
 	if _coarse or (js != null and str(js.location.search).contains("touch=1")):
 		_set_touch(true)
 
