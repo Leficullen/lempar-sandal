@@ -71,11 +71,11 @@ is not shipped with the game.
   children do while standing about.
 
 - The campus clothes of the Stulo Pacil map (`scripts/jacket.py`) are ours,
-  built by the script, and their patches and back prints
-  (`jaket_white.png`, `jaket_blue.png`) are painted by
-  `scripts/make_jacket_art.gd`. They are drawn after photos of real faculty
-  jackets, simplified, with no wearer's name or student number. The lounge and
-  its furniture are built in code.
+  built by the script. Each jacket is one painted sheet (`jaket_white.png`,
+  `jaket_blue.png`), with its seams, pockets, snaps, zips, folds and prints,
+  made by `scripts/make_jacket_art.gd`. They are drawn after photos of real
+  faculty jackets, simplified, with no wearer's name or student number. The
+  lounge and its furniture are built in code.
 
 ## Universitas Indonesia's banner
 

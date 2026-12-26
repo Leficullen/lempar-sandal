@@ -21,7 +21,7 @@ const OUTLINE := preload("res://shaders/outline.gdshader")
 const HeadLook := preload("res://scripts/art/head_look.gd")
 const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
 	"ready", "knees", "toss"]
-const OUTLINED := ["skin", "face", "hair", "peci", "shirt", "shorts", "skirt", "jilbab", "campus"]
+const OUTLINED := ["skin", "face", "hair", "peci", "shirt", "shorts", "skirt", "jilbab", "campus", "art"]
 const RUN_SPEED := 4.6  # metres a second, as an attacker runs
 ## Movements played once: how long each lasts, and how much of it still plays
 ## when the child is already running again.
@@ -57,12 +57,12 @@ const UNIFORMS := [Color("c92f27"), Color("24346e")]
 ## own: belt and shoes, collar and pocket, badge, socks (scripts/uniform.py).
 const UNIFORM_SWATCHES := [Color("141214"), Color("e6ebf2"), Color("f2cc4d"), Color("f5f5f0")]
 # On campus (the Stulo Pacil map) MERAH wears the faculty's white jacket and
-# BIRU its blue one. These are the colours of the strip they and the trousers
-# and sneakers take theirs from, in the order of scripts/jacket.py: jacket,
-# lining, trim, trousers, sneakers.
+# BIRU its blue one, painted on a sheet each (JACKET_ART). These are the colours
+# of the strip the trousers and sneakers take theirs from, in the order of
+# scripts/jacket.py: three places not used, then trousers and sneakers.
 const CAMPUS := [
-	[Color("efe9da"), Color("17224f"), Color("ded6c4"), Color("3d5a80"), Color("f4f2ec")],
-	[Color("1a2552"), Color("e9e2d0"), Color("101936"), Color("b39a74"), Color("f4f2ec")],
+	[Color.BLACK, Color.BLACK, Color.BLACK, Color("3d5a80"), Color("f4f2ec")],
+	[Color.BLACK, Color.BLACK, Color.BLACK, Color("b39a74"), Color("f4f2ec")],
 ]
 const JACKET_ART := [preload("res://models/jaket_white.png"), preload("res://models/jaket_blue.png")]
 ## What the lounge's onlookers wear: anything but the two teams' colours.
@@ -144,7 +144,7 @@ func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
 		if not _wears(mesh.name, hair, look.face, place, jilbab, guest >= 0):
 			mesh.free()
 			continue
-		if mesh.name in ["Print", "Ears", "Art"] or mesh.name.begins_with("Trim_"):  # too small for a shadow worth drawing
+		if mesh.name in ["Print", "Ears"] or mesh.name.begins_with("Trim_"):  # too small for a shadow worth drawing
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
 			var source := mesh.mesh.surface_get_material(i) as BaseMaterial3D
@@ -176,7 +176,7 @@ func _wears(mesh: String, hair: String, face: String, place: String, jilbab: boo
 			return school and face == "girl"
 		"Cap":
 			return school and not jilbab
-		"Jacket", "Art":
+		"Jacket":
 			return campus and not guest
 		"Slacks":
 			return campus

@@ -2,17 +2,21 @@ extends Control
 ## Thumb controls for phones: a stick that appears under the left thumb, and
 ## buttons by the right one. Each finger is followed on its own, so both thumbs
 ## work at once. LEMPAR is dragged to aim: the longer the drag, the further the
-## throw. Letting go throws; letting go near the middle does not.
+## throw. Letting go throws; letting go near the middle does not. A short tap
+## that is not on a button is passed on, for the children in the field.
 
 signal throw_released(drag: Vector2)
 signal throw_cancelled
 signal pass_pressed
 signal dodge_pressed
+signal tapped(at: Vector2)
 
 const Ui := preload("res://scripts/art/ui_style.gd")
 const STICK := 100.0  # reach of the stick
 const DEAD := 30.0  # a shorter aim drag is no throw
 const RANGE := 190.0  # drag beyond DEAD for the longest throw
+const TAP_SLIP := 24.0  # how far a tapping finger may slide
+const TAP_MS := 350
 const NAMES := {"throw": "LEMPAR", "dodge": "HINDAR", "pass": "OPER", "build": "SUSUN"}
 const FILLS := {"throw": Color("d99a2b"), "dodge": Color("2f66b5"), "pass": Color("3d9a52"), "build": Color("c4412f")}
 
@@ -30,6 +34,7 @@ var enabled := false:
 var _buttons := {}  # name -> shown
 var _cool := 0.0  # share of the dodge still to recharge
 var _fingers := {}  # finger index -> "stick" or a button name
+var _taps := {}  # finger index -> [where it came down, ms, frame]; while it may be a tap
 var _origin := Vector2.ZERO  # where the stick finger came down
 var _aim_from := Vector2.ZERO
 var _font := Ui.font()
@@ -77,6 +82,7 @@ func _radius(button: String) -> float:
 
 func _release_all() -> void:
 	_fingers.clear()
+	_taps.clear()
 	move = Vector2.ZERO
 	building = false
 	aiming = false
@@ -97,6 +103,8 @@ func _input(event: InputEvent) -> void:
 		else:
 			_lift(event.index, event.canceled)
 	elif event is InputEventScreenDrag:
+		if _taps.has(event.index) and event.position.distance_to(_taps[event.index][0]) > TAP_SLIP:
+			_taps.erase(event.index)
 		match _fingers.get(event.index, ""):
 			"stick":
 				var pull: Vector2 = (event.position - _origin) / STICK
@@ -121,12 +129,20 @@ func _press(finger: int, at: Vector2) -> void:
 				"dodge":
 					dodge_pressed.emit()
 			return
+	_taps[finger] = [at, Time.get_ticks_msec(), Engine.get_process_frames()]
 	if at.x < size.x * 0.45 and at.y > 140.0 and not "stick" in _fingers.values():
 		_fingers[finger] = "stick"
 		_origin = at
 
 
 func _lift(finger: int, cancelled: bool) -> void:
+	if _taps.has(finger):
+		var down: Array = _taps[finger]
+		_taps.erase(finger)
+		# A slow phone may not see the lift until the next frame, however quick.
+		if not cancelled and (Time.get_ticks_msec() - down[1] <= TAP_MS
+				or Engine.get_process_frames() - down[2] <= 1):
+			tapped.emit(down[0])
 	var held: String = _fingers.get(finger, "")
 	_fingers.erase(finger)
 	match held:

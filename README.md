@@ -84,6 +84,8 @@ defenders win the round by hitting every attacker, or by running out the
 | Mouse | Aim; point anywhere on a child to aim at them |
 | Hold left click, release | Throw |
 | Right click / Q | Pass to a teammate |
+| Click a teammate | Pass to them |
+| Click an enemy standing still | Throw at them |
 | Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
 | Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
 | Esc, or the button at the top right | Pause (in a room: menu; the match goes on) |
@@ -117,6 +119,8 @@ Hold it sideways. Buttons appear only when they can be used.
 | Left thumb | Move; while holding the sandal it also sets the direction |
 | LEMPAR: hold, drag, release | Aim and throw; the further the drag, the harder |
 | OPER | Pass to a teammate |
+| Tap a teammate | Pass to them |
+| Tap an enemy standing still | Throw at them |
 | SUSUN (hold) | Rebuild the stack |
 | HINDAR | Dodge |
 

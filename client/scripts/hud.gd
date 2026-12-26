@@ -291,8 +291,8 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 		elif attacking:
 			hint = "Susun sandal: berdiri di lingkaran, tahan %s. Awas lemparan!" % ("SUSUN" if touch else "E")
 		elif holding:
-			hint = "Geser LEMPAR ke arah lawan, atau tekan OPER." if touch \
-				else "Klik kiri: lempar ke lawan. Klik kanan / Q: oper."
+			hint = "Sentuh teman untuk oper, atau lawan yang diam untuk melempar." if touch \
+				else "Klik teman: oper. Klik lawan yang diam: lempar. Lawan lari? Tahan, bidik."
 		else:
 			hint = "Dekati sandal lempar untuk mengambilnya."
 	if _hint_text.text != hint:
