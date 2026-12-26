@@ -12,16 +12,31 @@ extends Node3D
 signal fell(at: Vector3)
 
 const MODEL := preload("res://models/anak.glb")
-const FACES := {
-	"boy": preload("res://models/face_boy.png"),
-	"girl": preload("res://models/face_girl.png"),
+## The expressions, painted by scripts/make_character.py for a boy and a girl:
+## plain, keen, joyful, startled, hurt, sad and a blink.
+const MOODS := ["biasa", "semangat", "senang", "kaget", "aduh", "sedih", "kedip"]
+## The expression that goes with a movement; any other wears the plain one.
+const MOOD_OF := {
+	"run": "semangat", "charge": "semangat", "throw": "semangat", "pass": "semangat", "build": "semangat",
+	"call": "semangat", "fist": "semangat", "warmup": "semangat", "ready": "semangat",
+	"cheer": "senang", "clap": "senang", "catch": "senang", "toss": "senang",
+	"dodge": "kaget", "skid": "kaget", "fall_back": "aduh", "fall_front": "aduh",
+	"get_up": "sedih", "trudge": "sedih", "dismay": "sedih", "sit": "sedih",
 }
+const SULK := 9.0  # seconds from the hit until a child on the bench cheers up
+const BLINK := 0.13
+## A sandal this near and this fast makes a child's eyes go wide.
+const SCARE_REACH := 2.6
+const SCARE_SPEED := 7.0
 const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
 const HeadLook := preload("res://scripts/art/head_look.gd")
 const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
 	"ready", "knees", "toss"]
-const OUTLINED := ["skin", "face", "hair", "peci", "shirt", "shorts", "skirt", "jilbab", "campus", "art"]
+const OUTLINED := ["skin", "face", "hair", "shirt", "shorts", "skirt", "jilbab", "campus", "art"]
+## The strip the hairstyles take their colours from: hair, hair ties, the peci
+## and the lighter streaks, in the order of scripts/make_character.py.
+const HAIR_SWATCHES := [Color("231e22"), Color("e05568"), Color("1f1f26"), Color("5b515c")]
 const RUN_SPEED := 4.6  # metres a second, as an attacker runs
 ## Movements played once: how long each lasts, and how much of it still plays
 ## when the child is already running again.
@@ -106,6 +121,13 @@ var _squash := 0.0
 var _dodging := false
 var _phase := randf()  # so that no two children move in step
 var _clock := 0.0
+var _guest := false
+var _faces := {}  # mood -> picture
+var _face: ShaderMaterial
+var _mood := ""
+var _mood_left := 0.0  # seconds before the expression may change
+var _blink := randf_range(0.5, 4.0)  # until the next one; below zero, blinking
+var _watched := Vector3.INF  # where the thing being watched was
 var _glance := Node3D.new()
 var _stars := Node3D.new()
 # Knocked out: seconds since the hit, or below zero.
@@ -120,6 +142,7 @@ var _ko_landed := false
 
 static var _star: ArrayMesh
 static var _strips := {}  # colours -> the strip of them
+static var _painted := {}  # "boy" or "girl" -> mood -> picture
 
 
 ## `place` is the map, which decides the clothes: "kampung", "sekolah",
@@ -131,8 +154,8 @@ func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
 	var hair: String = look.hair
 	if jilbab:
 		hair = "jilbab"
-	elif place == "sekolah" and hair in ["spike", "peci"]:
-		hair = "crop"  # fits under a cap
+	elif place == "sekolah":  # flat enough to go under a cap
+		hair = "cap" if look.face == "boy" else "capbob"
 	var model: Node3D = MODEL.instantiate()
 	model.rotation.y = PI / 2  # the file faces +Z, a Kid faces +X
 	add_child(model)
@@ -140,13 +163,15 @@ func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
 	player = model.find_children("*", "AnimationPlayer", true, false)[0]
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	hand_bone = skeleton.find_bone("hand_r")
+	_guest = guest >= 0
+	_faces = _expressions(look.face)
 	for anim_name in LOOPING:
 		player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if not _wears(mesh.name, hair, look.face, place, jilbab, guest >= 0):
 			mesh.free()
 			continue
-		if mesh.name in ["Print", "Ears"] or mesh.name.begins_with("Trim_"):  # too small for a shadow worth drawing
+		if mesh.name in ["Print", "Neck"] or mesh.name.begins_with("Trim_"):  # too small for a shadow worth drawing
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
 			var source := mesh.mesh.surface_get_material(i) as BaseMaterial3D
@@ -188,6 +213,16 @@ func _wears(mesh: String, hair: String, face: String, place: String, jilbab: boo
 		"Slacks":
 			return campus
 	return true
+
+
+## All of a boy's or a girl's faces, loaded once so that none is waited for
+## during play.
+static func _expressions(who: String) -> Dictionary:
+	if not _painted.has(who):
+		_painted[who] = {}
+		for mood: String in MOODS:
+			_painted[who][mood] = load("res://models/face_%s_%s.png" % [who, mood])
+	return _painted[who]
 
 
 static func _strip(colours: Array) -> ImageTexture:
@@ -232,6 +267,9 @@ func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary, place: String
 			tint = Color.WHITE
 			texture = JACKET_ART[team]
 			cut = 0.5
+		"hair":
+			tint = Color.WHITE
+			texture = _strip(HAIR_SWATCHES)
 		"jilbab":
 			if place == "stulo":
 				tint = VEILS[(guest if guest >= 0 else team * 3) % VEILS.size()]
@@ -247,8 +285,13 @@ func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary, place: String
 		toon.set_shader_parameter("fill", 0.45)
 	if part in ["skin", "shirt"]:
 		toon.set_shader_parameter("cast_shadows", 0.4)  # a soft shadow under the chin
+	if part == "hair":  # soft, or the locks would run into one black shape
+		toon.set_shader_parameter("softness", 0.25)
+		toon.set_shader_parameter("fill", 0.35)
+		toon.set_shader_parameter("cast_shadows", 0.45)
 	if part == "face":
-		toon.set_shader_parameter("overlay", FACES[look.face])
+		_face = toon
+		_wear("biasa")
 		toon.set_shader_parameter("cast_shadows", 0.25)  # keep the face readable
 	if part in OUTLINED or mesh == "Cap":
 		var line := ShaderMaterial.new()
@@ -257,6 +300,49 @@ func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary, place: String
 		line.set_shader_parameter("alpha_cut", cut)
 		toon.next_pass = line
 	return toon
+
+
+## The face follows the body: this runs wherever a child is shown, in a match,
+## behind the menu or behind the result.
+func _process(delta: float) -> void:
+	var mood: String = MOOD_OF.get(current, "biasa")
+	if _ko >= 0.0:
+		mood = "aduh" if _ko < GET_UP else ("sedih" if _ko < SULK else "biasa")
+	elif current == "sit" and _guest:
+		mood = "biasa"  # an onlooker, not a loser
+	elif _scared(delta):
+		mood = "kaget"
+	_mood_left -= delta
+	_blink -= delta
+	if _blink < -BLINK:
+		_blink = randf_range(1.8, 5.0)
+	if _mood != "kedip" and mood != _mood and _mood_left > 0.0 and mood != "aduh":
+		return  # hold it long enough to be read
+	if mood == "biasa" and _blink < 0.0:
+		mood = "kedip"
+	_wear(mood)
+
+
+func _wear(mood: String) -> void:
+	if mood == _mood:
+		return
+	_mood = mood
+	_mood_left = 0.0 if mood in ["biasa", "kedip"] else 0.35
+	_face.set_shader_parameter("overlay", _faces[mood])
+
+
+## Whether the sandal in the air is about to go past, or into, this child.
+func _scared(delta: float) -> bool:
+	if not is_instance_valid(watch) or not watch.is_inside_tree():
+		_watched = Vector3.INF
+		return false
+	var at := watch.global_position
+	var moved := Vector3.ZERO if _watched == Vector3.INF else at - _watched
+	_watched = at
+	if head_look.reach_for != null or current in ["throw", "pass", "catch", "cheer", "clap"]:
+		return false  # it is on its way to a friend, or was one's own
+	var gap := global_position + Vector3.UP * 0.8 - at
+	return gap.length() < SCARE_REACH and moved.length() > SCARE_SPEED * delta and moved.dot(gap) > 0.0
 
 
 ## Where a held sandal belongs: the palm.

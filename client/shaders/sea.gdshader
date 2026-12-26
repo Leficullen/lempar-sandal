@@ -45,6 +45,17 @@ void fragment() {
 	color = mix(color, foam, stripe(out_to_sea - 0.12, 0.17));
 	color = mix(wet_sand, color, smoothstep(-0.03, 0.03, out_to_sea));
 	ALBEDO = color;
+#ifdef MANTAP
+	// Glints, thickest on the path under the sun (golden_hour.gd).
+	if (out_to_sea > 0.4) {
+		vec2 cell = vec2(x * 2.6, world.z * 6.5 + sin(x * 0.7 + TIME * 0.7) * 0.8);
+		float pick = fract(sin(dot(floor(cell), vec2(127.1, 311.7))) * 43758.5453);
+		float twinkle = 0.5 + 0.5 * sin(TIME * (1.0 + pick * 3.0) + pick * 40.0);
+		float path = exp(-pow((x + 7.0) / 5.0, 2.0));
+		EMISSION = vec3(1.0, 0.80, 0.50) * step(0.80 - 0.25 * path, pick) * twinkle
+			* (1.0 - smoothstep(0.22, 0.46, length((fract(cell) - 0.5) * vec2(0.9, 1.7)))) * (0.35 + 0.65 * path);
+	}
+#endif
 }
 
 void light() {

@@ -92,6 +92,16 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   match, so an online match on this map was not seen. Not tried: a real phone, a
   slow machine, or how long the onlookers take to pose in a browser (under 0.2 s
   natively).
+- *Sedang*, *Mantap* and the graphics board. In Godot renders: all four maps on
+  *Mantap*, two field sizes, and nothing of it left after going back to *Bagus*. In
+  the built-in browser: choosing by picture from the menu and the pause screen, the
+  match waiting meanwhile, a choice saved by the old version still kept, matches on
+  Kampung and Nelayan, and a 740 x 360 touch screen. By script: *Otomatis* goes from
+  *Bagus* to *Ringan* when slow and stays at *Bagus* when not. Speed of a 3 vs 3 match
+  in headless Chrome on an M5 Mac with no frame limit, 1280 x 720 at two dots to a
+  point: *Ringan* 174 frames a second, *Sedang* 125, *Bagus* 103, *Mantap* 78; at one
+  dot to a point *Bagus* 221 and *Mantap* 121. Not tried: an ordinary laptop, a real
+  phone, or *Mantap* in an online room.
 - **Not checked:** a real phone or a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.

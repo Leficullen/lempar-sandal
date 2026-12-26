@@ -1,4 +1,4 @@
-"""Builds the Lempar Sandal children: body, clothes, anime head, hair, skeleton
+"""Builds the Lempar Sandal children: body, clothes, cartoon head, hair, skeleton
 and animations.
 
     blender -b --addons bl_ext.blender_org.mpfb -P scripts/make_character.py
@@ -9,8 +9,8 @@ Needs (see docs/assets.md):
 
 Writes client/models/anak.glb, one body and skeleton with every hair style and
 the school uniform (scripts/uniform.py) and campus (scripts/jacket.py) pieces, and
-the painted faces client/models/face_boy.png and face_girl.png. The game picks
-a hair style, face and colours for each child. The character faces -Y in
+the painted faces client/models/face_boy_*.png and face_girl_*.png, one for each
+expression. The game picks a hair style, face and colours for each child. The character faces -Y in
 Blender, which is +Z in Godot.
 """
 import math
@@ -416,16 +416,16 @@ def make_singlet(rig, shirt):
 
 
 # --- head ------------------------------------------------------------------
-# A smooth anime head described by cross-sections. "f" is the height from the
+# A smooth round head described by cross-sections. "f" is the height from the
 # chin (0) to the top of the skull (1).
 
 CHIN, CROWN = 1.052, 1.335
 CENTRE_Y = -0.045
 RINGS = (  # f, half width, depth to the front, depth to the back
-    (0.00, 0.019, 0.090, -0.066), (0.06, 0.045, 0.104, -0.018), (0.14, 0.069, 0.112, 0.038),
-    (0.24, 0.085, 0.115, 0.076), (0.36, 0.099, 0.111, 0.100), (0.50, 0.108, 0.113, 0.114),
-    (0.64, 0.111, 0.112, 0.119), (0.76, 0.105, 0.102, 0.113), (0.86, 0.091, 0.086, 0.099),
-    (0.93, 0.070, 0.065, 0.077), (0.98, 0.040, 0.037, 0.045), (1.00, 0.000, 0.000, 0.000))
+    (0.00, 0.040, 0.062, 0.012), (0.06, 0.075, 0.090, 0.050), (0.14, 0.098, 0.105, 0.078),
+    (0.24, 0.113, 0.113, 0.098), (0.36, 0.120, 0.113, 0.112), (0.50, 0.121, 0.114, 0.120),
+    (0.64, 0.119, 0.113, 0.123), (0.76, 0.112, 0.104, 0.117), (0.86, 0.097, 0.088, 0.102),
+    (0.93, 0.074, 0.066, 0.079), (0.98, 0.042, 0.037, 0.046), (1.00, 0.000, 0.000, 0.000))
 NOSE_Z = 1.123
 
 
@@ -453,7 +453,7 @@ def skull(f, angle, grow=0.0):
         width, depth = width + grow, depth + grow
     else:
         width = depth = 0.0
-    power = 2.0 / (2.35 if c >= 0 else 2.0)  # a flatter face than a circle
+    power = 2.0 / (2.2 if c >= 0 else 2.0)  # a flatter face than a circle
     x = width * math.copysign(abs(s) ** power, s)
     y = CENTRE_Y - depth * math.copysign(abs(c) ** power, c)
     z = CHIN + f * (CROWN - CHIN) + grow * f * f
@@ -514,16 +514,6 @@ class Shape:
             rows.append(row)
         self.grid(rows, mat)
 
-    def tube(self, points, radii, mat=0, seg=10):
-        rows = []
-        for i, p in enumerate(points):
-            d = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
-            u = d.orthogonal().normalized()
-            v = d.cross(u)
-            rows.append([p + (u * math.cos(a) + v * math.sin(a)) * radii[i]
-                         for a in (2 * math.pi * k / seg for k in range(seg))])
-        self.grid(rows, mat)
-
 
 def make_head(rig, skin):
     """The head; its front carries flat UVs for the painted face."""
@@ -538,6 +528,8 @@ def make_head(rig, skin):
                 p.y -= 0.009 * math.exp(-(p.x / 0.010) ** 2 - ((p.z - NOSE_Z - 0.004) / 0.010) ** 2)
             row.append(p)
         rows.append(row)
+    under = Vector((0, CENTRE_Y - 0.020, CHIN - 0.004))
+    rows.insert(0, [under.copy() for _ in range(64)])  # closed under the chin
     shape.grid(rows)
     head = head_object("Head", rig, shape.verts, shape.faces, [skin])
     uv = head.data.uv_layers.new(name="face")
@@ -549,17 +541,48 @@ def make_head(rig, skin):
     return head
 
 
+# The head's numbers put it in front of the body's own neck. Everything on it is
+# moved back over the shoulders, and up, once it is made.
+HEAD_SHIFT = Vector((0, 0.018, 0.026))
+
+
+def make_neck(rig, skin, dark):
+    """From inside the collar up into the head, in shade under the chin."""
+    shape = Shape()
+    rings = ((1.000, -0.008, 0.074, 0.050), (1.022, -0.012, 0.059, 0.047), (1.040, -0.017, 0.050, 0.045),
+             (1.058, -0.021, 0.0465, 0.0435), (1.066, -0.023, 0.046, 0.043), (1.090, -0.027, 0.046, 0.043),
+             (1.130, -0.031, 0.047, 0.044))
+    rows = [[Vector((rx * math.sin(a), y - ry * math.cos(a), z - (0.010 * math.cos(a) if 1.05 < z < 1.07 else 0.0)))
+             for a in (2 * math.pi * k / 32 for k in range(32))] for z, y, rx, ry in rings]
+    for r in range(len(rows) - 1):
+        shape.grid(rows[r:r + 2], 1 if r >= 4 else 0)
+    neck = head_object("Neck", rig, shape.verts, shape.faces, [skin, dark], shape.mats)
+    neck.vertex_groups.clear()
+    groups = {name: neck.vertex_groups.new(name=name) for name in ("spine_03", "neck_01", "head")}
+    for v in neck.data.vertices:
+        low = max(0.0, min(1.0, (1.045 - v.co.z) / 0.035))
+        high = max(0.0, min(1.0, (v.co.z - 1.065) / 0.045))
+        for name, weight in (("spine_03", low), ("head", high), ("neck_01", 1 - low - high)):
+            if weight > 0:
+                groups[name].add([v.index], weight, "REPLACE")
+    return neck
+
+
 def make_ears(rig, skin, dark):
     shape = Shape()
     for side in (1, -1):
-        turn = Matrix.Rotation(math.radians(-14 * side), 3, "Z")
-        centre = Vector((0.101 * side, CENTRE_Y + 0.022, 1.160))
-        shape.blob(centre, (0.011, 0.022, 0.034), 0, turn)
-        shape.blob(centre + Vector((0.008 * side, -0.003, 0.0)), (0.0055, 0.009, 0.017), 1, turn)
+        turn = Matrix.Rotation(math.radians(-30 * side), 3, "Z")
+        centre = Vector((0.122 * side, CENTRE_Y + 0.020, 1.150))
+        shape.blob(centre, (0.012, 0.028, 0.038), 0, turn)
+        shape.blob(centre + Vector((0.008 * side, -0.006, 0.0)), (0.0055, 0.013, 0.020), 1, turn)
     return head_object("Ears", rig, shape.verts, shape.faces, [skin, dark], shape.mats)
 
 
 # --- hair ------------------------------------------------------------------
+# Every style is one mesh of one material. Its UVs point into a strip of colours
+# (HAIR_SWATCHES in kid.gd): the hair, hair ties, the peci and the lighter streaks.
+DARK, TIE, PECI, LIGHT = range(4)
+
 
 def interpolate(keys, x):
     for (x0, y0), (x1, y1) in zip(keys, keys[1:]):
@@ -574,24 +597,61 @@ def teeth(angle, period, depth):
     return -depth * (1 - abs(2 * phase - 1))
 
 
-# An uneven fringe, as (angle, height): the low points are the tips of locks.
-CROP_FRINGE = ((-55, 0.71), (-50, 0.645), (-42.5, 0.74), (-35, 0.665), (-27.5, 0.755), (-17.5, 0.65),
-               (-10, 0.765), (-2.5, 0.685), (5, 0.775), (12.5, 0.645), (20, 0.75), (30, 0.68),
-               (35, 0.755), (45, 0.64), (50, 0.73), (55, 0.70))
+def smooth(points, steps=4):
+    """A curve through the points (Catmull-Rom)."""
+    out = []
+    for i in range(len(points) - 1):
+        a, b = points[max(i - 1, 0)], points[i]
+        c, d = points[i + 1], points[min(i + 2, len(points) - 1)]
+        for k in range(steps):
+            t = k / steps
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
+                              + (3 * b - a - 3 * c + d) * t * t * t))
+    out.append(points[-1])
+    return out
 
 
-def cap(shape, line, grow=0.011, crown=0.008, flare=0.0, rows=18):
-    """Hair covering the skull down to line(angle), a height fraction."""
+def lock(shape, points, width, thick=0.55, mat=DARK, root=0.6, tip=1.0):
+    """A thick clump of hair, fattest a third along and ending in a point."""
+    path = smooth(points)
+    centre = Vector((0, CENTRE_Y, 1.19))
+    rows = []
+    for i, at in enumerate(path):
+        t = i / (len(path) - 1)
+        w = width * min(1.0, root + t * 2.0) * max(0.0, 1 - t ** 2.0) ** (0.7 * tip)
+        w = max(w, 0.0004)
+        along = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        out = (at - centre).normalized()
+        side = along.cross(out).normalized()
+        up = side.cross(along).normalized()
+        if up.dot(out) < 0:
+            up = -up
+        rows.append([at + side * (w * math.cos(a)) + up * (w * thick * math.sin(a) * (1.0 if math.sin(a) > 0 else 0.6))
+                     for a in (2 * math.pi * k / 8 for k in range(8))])
+    shape.grid(rows, mat)
+
+
+def on_head(*spots):
+    """(f, angle, height off the skull) for each."""
+    return [skull(max(f, 0.0), angle, grow) for f, angle, grow in spots]
+
+
+def mass(shape, line, puff, rows=14, hem=0.2):
+    """The body of a hairstyle: a thick shell down to line(angle), its edge
+    rounded back to the head so that it looks solid."""
     columns = []
-    for k in range(144):
-        angle = k * 2.5
+    for k in range(96):
+        angle = k * 3.75
         signed = angle if angle <= 180 else angle - 360
         low = line(signed)
         column = []
         for r in range(rows + 1):
-            t = (r / rows) ** 1.3  # more rows where the crown curves
+            t = r / rows
             f = 1 - (1 - low) * t
-            g = grow + crown * max(0.0, f - 0.6) / 0.4 + flare * t ** 3
+            g = puff(signed, f)
+            if t > 1 - hem:
+                u = (t - (1 - hem)) / hem
+                g = 0.002 + (g - 0.002) * math.sqrt(max(0.0, 1 - u * u))
             p = skull(max(f, 0.0), signed, g)
             if f < 0.0:
                 p.z = CHIN + f * (CROWN - CHIN)
@@ -600,89 +660,206 @@ def cap(shape, line, grow=0.011, crown=0.008, flare=0.0, rows=18):
     shape.grid([[c[r] for c in columns] for r in range(rows + 1)])
 
 
-def crop_line(a):
-    """Short boy's cut: jagged fringe, sideburn points, short nape."""
-    side = abs(a)
-    if side <= 55:
-        return interpolate(CROP_FRINGE, a)
-    return interpolate(((55, 0.70), (66, 0.66), (74, 0.40), (82, 0.53), (98, 0.52),
-                        (120, 0.30), (145, 0.19), (180, 0.16)), side)
+def ramp(f, a, b):
+    t = max(0.0, min(1.0, (f - a) / (b - a)))
+    return t * t * (3 - 2 * t)
 
 
-def side_line(a):
-    """Longer fringe swept to one side."""
-    side = abs(a)
-    if side <= 56:
-        return interpolate(((-56, 0.58), (-10, 0.64), (30, 0.74), (56, 0.77)), a) + teeth(a, 22.5, 0.085) * (1.0 + 0.45 * math.sin(a * 0.11))
-    edge = 0.58 if a < 0 else 0.70
-    return interpolate(((56, edge), (70, 0.58), (76, 0.38), (86, 0.52), (100, 0.48),
-                        (125, 0.26), (180, 0.14)), side)
+def shine(shape, points, width=0.0055):
+    """A lighter streak lying on the hair."""
+    lock(shape, points, width, 0.5, LIGHT, 0.2)
 
 
-def bangs_line(bottom):
-    """A girl's straight jagged bangs; the sides fall to "bottom"."""
+def swoop(shape, spots, width, thick=0.55, streak=True):
+    """A lock over the head with its streak."""
+    lock(shape, on_head(*spots), width, thick)
+    if streak:
+        inner = [(f, a, g + width * thick * 0.92) for f, a, g in spots]
+        path = smooth(on_head(*inner), 6)
+        lock(shape, path[len(path) // 7:len(path) * 2 // 3:3], width * 0.17, 0.5, LIGHT, 0.25)
+
+
+# Above the ears and down to the nape: what short styles share.
+SHORT_SIDES = ((55, 0.76), (70, 0.62), (80, 0.44), (86, 0.58), (100, 0.62), (112, 0.42),
+               (130, 0.26), (180, 0.20))
+
+
+def short_line(front):
     def line(a):
         side = abs(a)
-        if side <= 57.5:
-            return (0.69 + teeth(a, 11.5, 0.07) * (1.0 + 0.45 * math.sin(a * 0.17))
-                    + 0.02 * math.cos(math.radians(a * 2.5)))
-        return interpolate(((57.5, 0.66), (70, bottom), (180, bottom - 0.02)), side)
+        if side <= 55:
+            return front(a)
+        return interpolate(SHORT_SIDES, side) + (teeth(a, 17, 0.07) if side > 130 else 0.0)
     return line
 
 
-def hair_style(name, rig, mats):
+def side_sweep(shape):
+    mass(shape, short_line(lambda a: 0.80), lambda a, f: 0.013 + 0.024 * ramp(f, 0.55, 0.95))
+    part = (0.975, 40, 0.030)
+    for angle, low, w in ((-58, 0.64, 0.036), (-36, 0.69, 0.042), (-12, 0.74, 0.042)):
+        swoop(shape, (part, (0.965, (angle + 30) / 2, 0.048), (0.86, angle * 0.7 + 4, 0.042),
+                      (low, angle, 0.020)), w)
+    swoop(shape, (part, (0.90, 58, 0.036), (0.76, 62, 0.020)), 0.030)
+    for angle, low in ((-110, 0.46), (110, 0.46), (-150, 0.30), (150, 0.30), (180, 0.28)):
+        swoop(shape, ((0.98, angle * 0.6, 0.026), (0.80, angle, 0.030), (low, angle - 6, 0.014)), 0.034,
+              0.4, False)
+
+
+def quiff(shape):
+    mass(shape, short_line(lambda a: 0.84), lambda a, f: 0.010 + 0.020 * ramp(f, 0.70, 0.96))
+    for angle, height, w in ((-34, 0.050, 0.036), (-6, 0.072, 0.046), (24, 0.062, 0.042), (46, 0.038, 0.030)):
+        spots = ((0.80, angle + 8, 0.010), (0.90, angle, height), (0.99, angle - 26, height + 0.012),
+                 (0.97, -150 + angle * 0.3, 0.028), (0.88, 180 + angle * 0.6, 0.014))
+        swoop(shape, spots, w, 0.6)
+
+
+def spikes(shape):
+    mass(shape, short_line(lambda a: 0.81 + teeth(a, 16, 0.05)), lambda a, f: 0.012 + 0.012 * ramp(f, 0.7, 0.95))
+    forward, up = Vector((0, -1, 0)), Vector((0, 0, 1))
+    for f, angle, size in ((0.89, -38, 0.85), (0.90, -13, 1.05), (0.90, 13, 1.10), (0.89, 38, 0.90),
+                           (0.97, -55, 0.95), (0.99, 0, 1.20), (0.97, 55, 0.95), (0.93, 100, 0.80),
+                           (0.93, -100, 0.80), (0.97, 140, 0.90), (0.97, -140, 0.90), (0.92, 180, 0.80)):
+        base = skull(f, angle, 0.004)
+        out = (base - Vector((0, CENTRE_Y, 1.17))).normalized()
+        lean = (out + up * 0.75 + forward * 0.30).normalized()
+        points = [base + lean * (0.080 * size * t) + forward * (0.022 * size * t * t) for t in (0.0, 0.4, 0.75, 1.0)]
+        lock(shape, points, 0.036 * size, 0.8, DARK, 1.0, 1.4)
+        if abs(angle) < 60:
+            shine(shape, [q + forward * 0.017 * size * (1 - i / 3) for i, q in enumerate(points[:3])], 0.006)
+
+
+def under_peci(shape):
+    mass(shape, short_line(lambda a: 0.80 + teeth(a, 20, 0.04)), lambda a, f: 0.009)
+
+
+def under_cap(shape):
+    """Flat on top, with a fringe that shows under the peak."""
+    mass(shape, short_line(lambda a: 0.75 + teeth(a, 16, 0.05)), lambda a, f: 0.010)
+
+
+def bob_under_cap(shape):
+    def line(a):
+        side = abs(a)
+        if side <= 58:
+            return 0.73 + teeth(a, 14.5, 0.05)
+        return interpolate(((58, 0.50), (70, 0.12), (90, 0.04), (125, 0.02), (180, 0.06)), side)
+
+    mass(shape, line, lambda a, f: bell(a, f, 0.010, 0.30, 0.66), 18, 0.16)
+
+
+def bell(a, f, base, low, high):
+    """How far a bob stands off the head: it hangs straight at the sides and
+    back, not following the jaw in, and lies at `base` above the height `high`."""
+    if abs(a) <= 55:
+        return base
+    round_out = 0.158 * math.sqrt(max(0.1, 1 - ((f - 0.40) / 0.74) ** 2))
+    full = max(base, round_out - spline(max(f, 0.0), 1))
+    return base + (full - base) * ramp(abs(a), 55, 72) * (1 - ramp(f, low, high))
+
+
+def bob_cut(shape):
+    def line(a):
+        side = abs(a)
+        if side <= 58:  # parted on one side, sweeping down across the other
+            return interpolate(((-58, 0.60), (-30, 0.68), (0, 0.76), (26, 0.86), (40, 0.77), (58, 0.62)), a)
+        return interpolate(((58, 0.50), (70, 0.12), (90, 0.04), (125, 0.02), (180, 0.06)), side)
+
+    def puff(a, f):
+        return bell(a, f, 0.020 + 0.012 * ramp(f, 0.6, 0.95), 0.45, 0.85)
+
+    mass(shape, line, puff, 18, 0.16)
+    part = (0.975, 30, 0.026)
+    swoop(shape, (part, (0.93, -8, 0.044), (0.80, -34, 0.036), (0.62, -60, 0.022)), 0.042)
+    swoop(shape, (part, (0.90, 6, 0.040), (0.78, -12, 0.030), (0.70, -30, 0.018)), 0.030)
+    swoop(shape, (part, (0.90, 46, 0.036), (0.74, 58, 0.026), (0.52, 66, 0.020)), 0.030)
+    for side in (1, -1):
+        for angle, w in ((84, 0.0065), (112, 0.0050), (145, 0.0065)):
+            shine(shape, on_head((0.92, angle * side, puff(angle, 0.92) + 0.002),
+                                 (0.66, angle * side, puff(angle, 0.66) + 0.002),
+                                 (0.36, (angle + 3) * side, puff(angle, 0.36) + 0.001)), w)
+
+
+def parted_line(a):
+    """A middle parting, the hair drawn down to each side."""
+    side = abs(a)
+    if side <= 55:
+        return interpolate(((0, 0.87), (14, 0.80), (34, 0.74), (55, 0.64)), side)
+    low = interpolate(((55, 0.60), (72, 0.36), (100, 0.34), (125, 0.22), (180, 0.18)), side)
+    return low + (teeth(a, 17, 0.06) if side > 130 else 0.0)
+
+
+def parted(shape, puff):
+    mass(shape, parted_line, puff)
+    for side in (1, -1):
+        swoop(shape, ((0.985, 0, 0.022), (0.90, 26 * side, 0.034), (0.76, 52 * side, 0.026),
+                      (0.55, 68 * side, 0.016)), 0.034)
+        swoop(shape, ((0.99, 180, 0.020), (0.93, 90 * side, 0.030), (0.70, 92 * side, 0.026),
+                      (0.48, 108 * side, 0.016)), 0.030, 0.4)
+
+
+def braids(shape):
+    parted(shape, lambda a, f: 0.016 + 0.014 * ramp(f, 0.6, 0.95))
+    for side in (1, -1):
+        path = smooth([skull(0.30, 108 * side, 0.020), Vector((0.128 * side, -0.050, 1.085)),
+                       Vector((0.128 * side, -0.092, 1.035)), Vector((0.112 * side, -0.108, 0.975))], 6)
+        steps = [path[int(i * (len(path) - 1) / 8)] for i in range(9)]
+        for i, at in enumerate(steps):
+            size = 1.0 - 0.045 * i
+            for half in (1, -1):  # two strands crossing
+                turn = Matrix.Rotation(math.radians(38 * half), 3, "Y")
+                shape.blob(at + Vector((0.009 * half * size, 0, -0.005 * half)),
+                           (0.015 * size, 0.020 * size, 0.026 * size), LIGHT if (i + (half > 0)) % 4 == 0 else DARK, turn, 8, 6)
+        end = steps[-1] + Vector((-0.002 * side, -0.003, -0.022))
+        shape.blob(end, (0.017, 0.017, 0.010), TIE, None, 10, 6)
+        lock(shape, [end, end + Vector((0, 0, -0.026)), end + Vector((0.004 * side, -0.002, -0.050))], 0.018, 0.8)
+
+
+def buns(shape):
+    parted(shape, lambda a, f: 0.014 + 0.008 * ramp(f, 0.6, 0.95))
+    for side in (1, -1):
+        base = skull(0.90, 62 * side, 0.010)
+        out = (base - Vector((0, CENTRE_Y, 1.17))).normalized()
+        centre = base + out * 0.050
+        shape.blob(centre, (0.056, 0.056, 0.053), DARK, None, 16, 10)
+        for k in range(3):  # the twist
+            turn = Matrix.Rotation(k * 1.05, 3, out)
+            u = out.orthogonal().normalized()
+            v = out.cross(u)
+            ring = [centre + turn @ ((u * math.cos(a) + v * math.sin(a) * 0.55 + out * math.sin(a) * 0.83) * 0.0565)
+                    for a in [i * 0.42 - 0.3 for i in range(7)]]
+            lock(shape, ring, 0.0065, 0.5, LIGHT, 0.2)
+        shape.blob(base + out * 0.008, (0.034, 0.034, 0.018), TIE,
+                   out.to_track_quat("Z", "Y").to_matrix())
+
+
+STYLES = {"crop": side_sweep, "side": quiff, "spike": spikes, "peci": under_peci, "bob": bob_cut,
+          "twin": braids, "pony": buns, "cap": under_cap, "capbob": bob_under_cap}
+
+
+def hair_style(name, rig, mat):
     shape = Shape()
-    if name == "crop":
-        cap(shape, crop_line, grow=0.011, crown=0.010)
-    elif name == "side":
-        cap(shape, side_line, grow=0.014, crown=0.016)
-    elif name == "spike":
-        cap(shape, crop_line, grow=0.011)
-        for f, angle, size in ((0.99, 0, 1.0), (0.93, 35, 0.9), (0.93, -35, 0.9), (0.95, 110, 1.0),
-                               (0.95, -110, 1.0), (0.93, 180, 0.9), (0.86, 0, 0.8), (0.83, 70, 0.7),
-                               (0.83, -70, 0.7), (0.80, 145, 0.8), (0.80, -145, 0.8)):
-            base = skull(f, angle, 0.0)
-            out = (base - Vector((0, CENTRE_Y, 1.18))).normalized()
-            lean = (out + Vector((0, -0.45, 0.35))).normalized()
-            points = [base + lean * (0.050 * size * t) for t in (0.0, 0.35, 0.7, 1.0)]
-            shape.tube(points, [0.030 * size, 0.022 * size, 0.012 * size, 0.0005])
-    elif name == "bob":
-        cap(shape, bangs_line(0.02), grow=0.015, crown=0.008, flare=0.020)
-    elif name == "pony":
-        cap(shape, bangs_line(0.34), grow=0.013)
-        root = skull(0.80, 180, 0.012)
-        points = [root + Vector(p) for p in ((0, -0.005, 0), (0, 0.045, 0.012), (0, 0.075, -0.035),
-                                             (0, 0.080, -0.100), (0, 0.068, -0.160), (0, 0.055, -0.200))]
-        shape.tube(points, [0.026, 0.040, 0.043, 0.036, 0.024, 0.001], 0, 14)
-        shape.blob(root + Vector((0, 0.022, 0.006)), (0.032, 0.014, 0.032), 1)
-    elif name == "twin":
-        cap(shape, bangs_line(0.34), grow=0.013)
-        for side in (1, -1):
-            root = skull(0.56, 112 * side, 0.012)
-            points = [root + Vector((x * side, y, z)) for x, y, z in (
-                (0, 0, 0), (0.040, 0.006, -0.004), (0.060, 0.010, -0.050), (0.062, 0.012, -0.110),
-                (0.052, 0.012, -0.160))]
-            shape.tube(points, [0.020, 0.034, 0.032, 0.022, 0.001], 0, 12)
-            shape.blob(root + Vector((0.012 * side, 0.003, 0)), (0.013, 0.026, 0.026), 1)
-    elif name == "peci":
-        cap(shape, crop_line, grow=0.008, crown=0.0)
+    STYLES[name](shape)
+    if name == "peci":
         rows = []
         for z, scale, lift in ((0.77, 1.00, 0.000), (0.90, 0.99, 0.010), (1.00, 0.90, 0.016),
                                (1.00, 0.50, 0.026), (1.00, 0.00, 0.028)):
             row = []
             for k in range(48):
                 a = 2 * math.pi * k / 48
-                wide, long = 0.116 * scale, 0.128 * scale
-                row.append(Vector((wide * math.sin(a), CENTRE_Y + 0.012 - long * math.cos(a),
+                wide, long = 0.130 * scale, 0.137 * scale
+                row.append(Vector((wide * math.sin(a), CENTRE_Y + 0.010 - long * math.cos(a),
                                    CHIN + z * (CROWN - CHIN) + lift + 0.012 * scale * math.cos(a) * (z - 0.77))))
             rows.append(row)
-        shape.grid(rows, 2)
-    else:
-        raise ValueError(name)
-    return head_object("Hair_" + name, rig, shape.verts, shape.faces, mats, shape.mats)
-
-
-HAIR_STYLES = ("crop", "side", "spike", "peci", "bob", "pony", "twin")
+        shape.grid(rows, PECI)
+    hair = head_object("Hair_" + name, rig, shape.verts, shape.faces, [mat] * 4, shape.mats)
+    uv = hair.data.uv_layers.new(name="UVMap")
+    for poly in hair.data.polygons:
+        for li in poly.loop_indices:
+            uv.data[li].uv = ((poly.material_index + 0.5) / 4, 0.5)
+        poly.material_index = 0
+    while len(hair.data.materials) > 1:
+        hair.data.materials.pop()
+    return hair
 
 
 # --- painted face ----------------------------------------------------------
@@ -697,7 +874,7 @@ def face_uv(x, z):
 class Painter:
     """Draws on a transparent canvas in head coordinates (metres)."""
 
-    def __init__(self, width=1024, scale=2):
+    def __init__(self, width=512, scale=2):
         self.scale = scale
         self.w, self.h = width * scale, int(width * FACE_HEIGHT / FACE_WIDTH) * scale
         self.px = np.zeros((self.h, self.w, 4), dtype=np.float32)
@@ -740,60 +917,111 @@ class Painter:
         return np.concatenate([rgb, alpha], axis=-1)
 
 
-def paint_face(girl):
-    """Large half-lidded anime eyes, thin brows, a flat mouth."""
-    line, white, shade = (0.12, 0.065, 0.050), (0.97, 0.94, 0.91), (0.74, 0.66, 0.64)
-    iris, rim, pupil = (0.42, 0.22, 0.11), (0.19, 0.09, 0.05), (0.07, 0.035, 0.025)
-    crease = (0.43, 0.24, 0.17)
+# As MOODS in kid.gd has them. "kedip" is a blink.
+MOODS = ("biasa", "semangat", "senang", "kaget", "aduh", "sedih", "kedip")
+
+
+def paint_face(girl, mood):
+    """One expression: big dark eyes with a light in them, and brows and a mouth
+    that say the rest."""
+    line, dark, white = (0.12, 0.065, 0.050), (0.14, 0.075, 0.055), (0.98, 0.96, 0.93)
+    glow, crease, lip = (0.36, 0.18, 0.09), (0.43, 0.24, 0.17), (0.34, 0.14, 0.11)
+    inside_mouth, tongue, tooth = (0.28, 0.07, 0.07), (0.86, 0.40, 0.38), (0.99, 0.97, 0.93)
+    blush, tear = (0.93, 0.36, 0.30), (0.72, 0.88, 1.0)
     p = Painter()
-    half, centre_x, centre_z = 0.0325, 0.050, 1.165
+    centre_x, centre_z, half = 0.052, 1.160, 0.0345
     steps = [i / 24 * 2 - 1 for i in range(25)]  # -1 inner corner, 1 outer
 
-    def upper(s):
-        return centre_z + 0.0128 * max(0.0, 1 - abs(s) ** 4.0) ** 0.6 + 0.0024 * s
-
-    def lower(s):
-        return centre_z - 0.0185 * max(0.0, 1 - abs(s) ** 2.2) ** 0.8 + 0.0030 * s
+    def curve(points, widths, color=line, alpha=1.0):
+        p.stroke(points, widths, color, alpha)
 
     for side in (1, -1):
-        s = (p.x * side - centre_x) / half
-        inside = (np.abs(s) < 1)
-        top = centre_z + 0.0128 * np.clip(1 - np.abs(s) ** 4.0, 0, 1) ** 0.6 + 0.0024 * s
-        bottom = centre_z - 0.0185 * np.clip(1 - np.abs(s) ** 2.2, 0, 1) ** 0.8 + 0.0030 * s
-        eye = inside & (p.z < top) & (p.z > bottom)
-        p.paint(eye, white)
-        p.paint(eye & (p.z > top - 0.0075), shade)
-        cx, cz = side * (centre_x - 0.002), centre_z - 0.0010
-        p.paint(eye & p.disc(cx, cz, 0.0183, 0.0200), rim)
-        p.paint(eye & p.disc(cx, cz, 0.0158, 0.0175), iris)
-        p.paint(eye & p.disc(cx, cz + 0.0090, 0.0158, 0.0110), rim, 0.75)
-        p.paint(eye & p.disc(cx, cz, 0.0078, 0.0092), pupil)
-        p.paint(eye & p.disc(cx - 0.0068, cz + 0.0050, 0.0046, 0.0046), (1, 1, 1))
-        p.paint(eye & p.disc(cx + 0.0062, cz - 0.0078, 0.0022, 0.0022), (1, 1, 1), 0.85)
-
         def at(v, z):
             return (side * (centre_x + v * half), z)
 
-        lid = [at(v, upper(v)) for v in steps]
-        thick = [0.0028 + 0.0036 * min(1.0, (v + 1) / 1.5) for v in steps]
-        flick = 0.0085 if girl else 0.0052
-        lid.append(at(1.0 + flick / half, upper(1.0) + flick * 0.75))
-        thick.append(0.0012)
-        p.stroke(lid, thick, line)
-        if girl:  # two extra lashes
-            for v in (0.62, 0.86):
-                p.stroke([at(v, upper(v)), at(v + 0.20, upper(v) + 0.0085)], [0.0030, 0.0006], line)
-        p.stroke([at(v, lower(v)) for v in steps[13:]], [0.0006 + 0.0016 * (v + 0.1) for v in steps[13:]], line, 0.85)
-        p.stroke([at(v, upper(v) + 0.0100) for v in steps[4:22]], [0.0014] * 18, crease, 0.75)
-        brow_w = 0.0028 if girl else 0.0042
-        brow = [(side * (0.024 + 0.060 * i / 12), 1.2045 + 0.0032 * math.sin(math.pi * i / 12))
-                for i in range(13)]
-        p.stroke(brow, [brow_w * (1.0 - 0.7 * i / 12) for i in range(13)], line)
+        # Rosy cheeks, always.
+        for grow, alpha in ((1.0, 0.16), (0.62, 0.16)):
+            p.paint(p.disc(side * 0.062, 1.128, 0.022 * grow, 0.011 * grow), blush, alpha)
+        for k in (-1, 0, 1):
+            curve([(side * (0.062 + k * 0.009) - 0.002, 1.124), (side * (0.062 + k * 0.009) + 0.002, 1.133)],
+                  [0.0014, 0.0014], blush, 0.55)
 
-    p.stroke([(0.0050, NOSE_Z + 0.0065), (0.0012, NOSE_Z)], [0.0006, 0.0024], crease)
-    p.stroke([(-0.0190, 1.0943), (-0.007, 1.0947), (0.007, 1.0947), (0.0190, 1.0943)],
-             [0.0010, 0.0027, 0.0027, 0.0010], (0.34, 0.15, 0.12))
-    p.stroke([(-0.006, 1.0865), (0.006, 1.0865)], [0.0022, 0.0022], (0.64, 0.38, 0.29), 0.7)
+        if mood in ("senang", "kedip"):  # closed: a smiling arch, or a resting line
+            lift = 0.013 if mood == "senang" else -0.004
+            pts = [at(v * 0.92, centre_z - 0.004 + lift * (1 - v * v)) for v in steps]
+            curve(pts, [0.0034 + 0.0028 * (1 - abs(v)) for v in steps])
+            if girl:
+                curve([at(0.92, centre_z - 0.004), at(1.20, centre_z + 0.001)], [0.0030, 0.0006])
+        elif mood == "aduh":  # > <
+            tip = at(-0.45, centre_z - 0.002)
+            curve([at(0.70, centre_z + 0.017), tip, at(0.70, centre_z - 0.019)], [0.0052, 0.0064, 0.0052])
+        else:
+            cx, cz = side * centre_x, centre_z - 0.002
+            u = (p.x * side - centre_x) / 0.019
+            if mood == "kaget":
+                p.paint(p.disc(cx, cz, 0.025, 0.029), dark)
+                p.paint(p.disc(cx, cz, 0.0215, 0.0255), white)
+                p.paint(p.disc(cx, cz, 0.0095, 0.0110), dark)
+                p.paint(p.disc(cx - 0.0030, cz + 0.0040, 0.0032, 0.0032), (1, 1, 1))
+            else:
+                slope = {"semangat": 0.0090, "sedih": -0.0080}.get(mood)
+                open_to = p.z < (cz + 0.030 if slope is None else cz + 0.011 + slope * u)
+                p.paint(p.disc(cx, cz, 0.0185, 0.0240) & open_to, dark)
+                p.paint(p.disc(cx, cz - 0.006, 0.0140, 0.0150) & open_to, glow, 0.8)
+                p.paint(p.disc(cx - 0.0060, cz + 0.0075, 0.0072, 0.0078) & open_to, (1, 1, 1))
+                p.paint(p.disc(cx + 0.0070, cz - 0.0095, 0.0034, 0.0034), (1, 1, 1), 0.9)
+                if slope is not None:
+                    curve([at(v, centre_z + 0.009 + slope * v * 0.6) for v in (-0.62, 0.0, 0.62)],
+                          [0.0042, 0.0052, 0.0042])
+                elif girl:
+                    for v, z in ((0.42, 0.020), (0.62, 0.012)):
+                        curve([at(v, centre_z + z), at(v + 0.24, centre_z + z + 0.008)], [0.0042, 0.0008])
+
+        # Brows do half the talking.
+        inner, outer, arch = {"biasa": (1.2065, 1.2055, 0.0045), "semangat": (1.1925, 1.2125, 0.0015),
+                              "senang": (1.2100, 1.2070, 0.0065), "kaget": (1.2190, 1.2170, 0.0060),
+                              "aduh": (1.2140, 1.1975, 0.0000), "sedih": (1.2120, 1.1945, 0.0010),
+                              "kedip": (1.2065, 1.2055, 0.0045)}[mood]
+        width = 0.0051 if girl else 0.0084
+        brow = [(side * (0.022 + 0.060 * i / 12), inner + (outer - inner) * i / 12 + arch * math.sin(math.pi * i / 12))
+                for i in range(13)]
+        curve(brow, [width * (1.0 - 0.6 * i / 12) for i in range(13)])
+
+    curve([(0.0050, NOSE_Z + 0.0065), (0.0012, NOSE_Z)], [0.0006, 0.0026], crease)
+
+    if mood in ("biasa", "kedip"):  # a small smile
+        curve([(-0.020, 1.0975), (-0.010, 1.0925), (0.0, 1.0912), (0.010, 1.0925), (0.020, 1.0975)],
+              [0.0012, 0.0028, 0.0030, 0.0028, 0.0012], lip)
+    elif mood in ("senang", "semangat"):  # wide open
+        rx, rz, top_z = (0.026, 0.028, 1.104) if mood == "senang" else (0.021, 0.020, 1.101)
+        mouth = p.disc(0.0, top_z, rx, rz) & (p.z < top_z)
+        p.paint(p.disc(0.0, top_z, rx + 0.0022, rz + 0.0022) & (p.z < top_z + 0.0022), lip)
+        p.paint(mouth, inside_mouth)
+        p.paint(mouth & (p.z > top_z - 0.0062), tooth)
+        p.paint(mouth & p.disc(0.0, top_z - rz, rx * 0.66, rz * 0.45), tongue)
+    elif mood == "kaget":
+        p.paint(p.disc(0.0, 1.091, 0.0112, 0.0138), lip)
+        p.paint(p.disc(0.0, 1.091, 0.0090, 0.0116), inside_mouth)
+    elif mood == "aduh":  # a wobbly yelp
+        mouth = p.disc(0.0, 1.090, 0.022, 0.0135) & (p.z < 1.094 + 0.004 * np.sin(p.x * 520))
+        p.paint(mouth, inside_mouth)
+        p.paint(mouth & p.disc(0.0, 1.078, 0.012, 0.006), tongue)
+        curve([(x, 1.094 + 0.004 * math.sin(x * 520)) for x in [i * 0.0044 - 0.022 for i in range(11)]],
+              [0.0026] * 11, lip)
+        p.paint(p.disc(0.090, 1.150, 0.0060, 0.0105), tear)
+    elif mood == "sedih":
+        curve([(-0.017, 1.0885), (-0.008, 1.0935), (0.0, 1.0945), (0.008, 1.0935), (0.017, 1.0885)],
+              [0.0012, 0.0028, 0.0030, 0.0028, 0.0012], lip)
+        for x, z, rx, rz in ((0.066, 1.137, 0.0050, 0.0085), (0.069, 1.118, 0.0036, 0.0058)):
+            p.paint(p.disc(x, z, rx, rz), tear)
+
+    if not girl:  # a plaster on the cheek, from some other game
+        for k in range(2):
+            turn = 0.5
+            u = (p.x + 0.060) * math.cos(turn) + (p.z - 1.112) * math.sin(turn)
+            v = -(p.x + 0.060) * math.sin(turn) + (p.z - 1.112) * math.cos(turn)
+            p.paint((np.abs(u) < 0.016) & (np.abs(v) < 0.0065), (0.93, 0.76, 0.55))
+            p.paint((np.abs(u) < 0.0058) & (np.abs(v) < 0.0065), (0.85, 0.64, 0.44))
     return p.result()
 
 
@@ -801,15 +1029,19 @@ def make_heads(rig, folder):
     skin, dark = material("face", color=SKIN), material("skin_dark", color=SKIN_DARK)
     body_skin = bpy.data.materials["skin"]
     hair = material("hair", color=HAIR)
-    tie = material("tie", color=(0.86, 0.20, 0.30))
-    peci = material("peci", color=(0.10, 0.10, 0.13))
-    parts = [make_head(rig, skin), make_ears(rig, body_skin, dark)]
-    parts += [hair_style(name, rig, [hair, tie, peci]) for name in HAIR_STYLES]
+    head, ears = make_head(rig, skin), make_ears(rig, body_skin, dark)
+    styles = [hair_style(name, rig, hair) for name in STYLES]
+    for part in [head, ears] + styles:
+        for v in part.data.vertices:
+            v.co += HEAD_SHIFT
+    neck = join([make_neck(rig, body_skin, dark), ears])
+    neck.name = "Neck"  # and the ears
     for name, girl in (("face_boy", False), ("face_girl", True)):
-        image = new_image(name, paint_face(girl), folder)
-        image.filepath_raw = os.path.join(MODELS, name + ".png")
-        image.save()
-    return parts
+        for mood in MOODS:
+            image = new_image(name + "_" + mood, paint_face(girl, mood), folder)
+            image.filepath_raw = os.path.join(MODELS, name + "_" + mood + ".png")
+            image.save()
+    return [head, neck] + styles
 
 
 # --- animation -------------------------------------------------------------

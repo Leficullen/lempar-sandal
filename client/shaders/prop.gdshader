@@ -16,6 +16,13 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb;  // the Compatibility renderer takes it as it is
+#ifdef MANTAP
+	// Low sun from behind catches the edges.
+	vec3 to_sun = normalize((VIEW_MATRIX * vec4(-0.55, 0.55, -0.63, 0.0)).xyz);
+	float edge = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	EMISSION = vec3(1.0, 0.62, 0.30) * smoothstep(0.60, 0.90, edge)
+		* smoothstep(0.0, 0.5, dot(normalize(NORMAL), to_sun)) * 0.20;
+#endif
 }
 
 void light() {

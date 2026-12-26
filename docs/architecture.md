@@ -61,7 +61,9 @@ deploy, one domain serves the static files over HTTPS and `wss://`.
 every hair style in the same file (see [assets](assets.md)). At spawn the client
 keeps one hair style and tints the materials (`client/scripts/kid.gd`), so all
 children share one skeleton and one set of animations. Faces are painted
-textures laid over the skin colour. A two-tone shader and an outline pass
+textures laid over the skin colour, seven expressions each for boys and girls;
+`kid.gd` picks one from the movement being played, a hit or a sandal flying past,
+and makes the children blink. A two-tone shader and an outline pass
 (`client/shaders`) draw them.
 
 What a child does is decided by the client in `kid.gd`, from the snapshot and
@@ -110,13 +112,21 @@ within 8° of an enemy turns half way ahead of where they are running.
 
 A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
 sun uses two shadow layers, and the ground, lettering and ears cast no shadow.
-`quality.gd` holds three levels of the 3D picture; menus and words stay sharp in
-all of them. The best draws every dot of the screen, except that phones stop at two
+`quality.gd` holds four levels of the 3D picture; menus and words stay sharp in
+all of them. *Bagus* draws every dot of the screen, except that phones stop at two
 to a point and nobody draws more than 2560×1440 of them (stretched to fit), with
-4× MSAA on computer screens with large dots and 2× elsewhere. The next draws three
-quarters of that each way with 2× MSAA and a 2048 shadow map. The lightest draws
-three fifths, with no MSAA, one 1024 shadow layer, and no outlines (they break into
-dots unsmoothed) or grass. *Otomatis* goes down a level after two 3 s stretches of
-a match below 45 frames a second, and does not go back up during that visit.
+4× MSAA on computer screens with large dots and 2× elsewhere. *Sedang* draws three
+quarters of that each way with 2× MSAA and a 2048 shadow map. *Ringan* draws three
+fifths, with no MSAA, one 1024 shadow layer, and no outlines (they break into dots
+unsmoothed) or grass. *Mantap*, chosen only by hand, draws half as much again each
+way on screens with large dots, up to 1.5 times *Bagus*'s most dots, with an 8192
+shadow map (4096 on phones), glow, SSAO and richer colours. Its extra light in the
+shaders is under `#ifdef MANTAP`: `quality.gd` compiles a second version of each
+and swaps them, so the other levels pay nothing. `art/golden_hour.gd` adds the
+grass, leaves, birds, dust, sunbeams and sky, which move in shaders only. The
+pictures on the graphics board (`graphics_screen.gd`) come from
+`scripts/graphics_pictures.gd`; run it again when the look changes. *Otomatis*
+starts at *Bagus* and goes down a level after two 3 s stretches of a match below
+45 frames a second, and does not go back up during that visit.
 Skinned animation was far slower under macOS's native OpenGL than under ANGLE, so
 measure performance in a browser or with `--rendering-driver opengl3_angle`.

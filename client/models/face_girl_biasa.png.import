@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cngisyl4nhq7q"
-path="res://.godot/imported/face_boy.png-a929eafd512fb358e6b9d4d1b2d8d8d1.ctex"
+uid="uid://d0ksn0ndch674"
+path="res://.godot/imported/face_girl_biasa.png-783072057863dce8ab99f7114e7b8cd4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/face_boy.png"
-dest_files=["res://.godot/imported/face_boy.png-a929eafd512fb358e6b9d4d1b2d8d8d1.ctex"]
+source_file="res://models/face_girl_biasa.png"
+dest_files=["res://.godot/imported/face_girl_biasa.png-783072057863dce8ab99f7114e7b8cd4.ctex"]
 
 [params]
 
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
