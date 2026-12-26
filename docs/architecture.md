@@ -59,7 +59,7 @@ deploy, one domain serves the static files over HTTPS and `wss://`.
 
 `scripts/make_character.py` builds one animated child body in Blender, with
 every hair style in the same file (see [assets](assets.md)). At spawn the client
-keeps one hair style and tints the materials (`client/scripts/kid.gd`), so all
+keeps one hair style and one outfit and tints them (`client/scripts/kid.gd`), so all
 children share one skeleton and one set of animations. Faces are painted
 textures laid over the skin colour, seven expressions each for boys and girls;
 `kid.gd` picks one from the movement being played, a hit or a sandal flying past,
@@ -110,8 +110,16 @@ files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
 and bots get none of it: a cursor over a child means that child's feet, and an aim
 within 8° of an enemy turns half way ahead of where they are running.
 
-A child has about 17,000 vertices. To keep draw calls down with 14 of them, the
-sun uses two shadow layers, and the ground, lettering and ears cast no shadow.
+A child has about 17,000 vertices. To keep draw calls down with 14 of them,
+`client/import/join_child.gd` joins the model's parts as Godot imports it: a child
+is a body, an outfit and the hair, each drawn once and outlined once. The red of a
+point's colour says which part it came from, and `toon.gdshader` looks up that
+part's colour, picture and shading. Their shadow comes from two hidden, much
+simpler meshes. After changing that script, delete
+`client/.godot/imported/anak.glb-*` and import again; touching the model is not
+enough. The sun uses two shadow layers, and the ground, lettering and ears cast no
+shadow. Phones and tablets stop at 60 frames a second (`main.gd`).
+
 `quality.gd` holds four levels of the 3D picture; menus and words stay sharp in
 all of them. *Bagus* draws every dot of the screen, except that phones stop at two
 to a point and nobody draws more than 2560×1440 of them (stretched to fit), with

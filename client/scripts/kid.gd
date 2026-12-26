@@ -29,11 +29,14 @@ const BLINK := 0.13
 const SCARE_REACH := 2.6
 const SCARE_SPEED := 7.0
 const TOON := preload("res://shaders/toon.gdshader")
-const OUTLINE := preload("res://shaders/outline.gdshader")
+const OUTLINE := preload("res://shaders/child_outline.gdshader")
 const HeadLook := preload("res://scripts/art/head_look.gd")
 const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
 	"ready", "knees", "toss"]
-const OUTLINED := ["skin", "face", "hair", "shirt", "shorts", "skirt", "jilbab", "campus", "art"]
+const OUTLINED := ["skin", "face", "hair", "shirt", "shorts", "skirt", "jilbab", "campus", "art", "cap"]
+const OUTLINE_WIDTH := 0.004
+const PARTS := 5  # at most, in one mesh; as in toon.gdshader
+const OVERLAY := 4  # the place of a face among the pictures
 ## The strip the hairstyles take their colours from: hair, hair ties, the peci
 ## and the lighter streaks, in the order of scripts/make_character.py.
 const HAIR_SWATCHES := [Color("231e22"), Color("e05568"), Color("1f1f26"), Color("5b515c")]
@@ -167,15 +170,13 @@ func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
 	_faces = _expressions(look.face)
 	for anim_name in LOOPING:
 		player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
+	var outfit := _outfit(look.face, place, jilbab, guest >= 0)
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if not _wears(mesh.name, hair, look.face, place, jilbab, guest >= 0):
+		var what := str(mesh.name).trim_prefix("Shade_")
+		if what not in ["Body", outfit, "Hair_" + hair] or (guest >= 0 and mesh.name != what):
 			mesh.free()
-			continue
-		if mesh.name in ["Print", "Neck"] or mesh.name.begins_with("Trim_"):  # too small for a shadow worth drawing
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for i in mesh.mesh.get_surface_count():
-			var source := mesh.mesh.surface_get_material(i) as BaseMaterial3D
-			mesh.set_surface_override_material(i, _cartoon(source, team, look, place, guest, mesh.name))
+		elif mesh.name == what:  # and not only the shape of a shadow
+			mesh.material_override = _cartoon(mesh.mesh.get_meta("parts"), team, look, place, guest)
 	_size = Vector3.ONE * 1.12 * look.size
 	scale = _size
 	skeleton.add_child(head_look)
@@ -183,36 +184,13 @@ func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
 	_make_stars()
 
 
-## Whether the model's mesh of this name is part of what the child has on.
-func _wears(mesh: String, hair: String, face: String, place: String, jilbab: bool, guest: bool) -> bool:
-	if mesh.begins_with("Hair_"):
-		return mesh == "Hair_" + hair  # the other styles go
-	var school := place == "sekolah"
-	var campus := place == "stulo"
-	var shirt := school or (campus and guest)  # tucked in
-	var bare_armed := place == "nelayan" and face == "boy"
-	match mesh:
-		"Shirt", "Print":
-			return place in HOME and not bare_armed
-		"Singlet":
-			return bare_armed
-		"Shorts":
-			return place in HOME or school
-		"ShirtTucked":
-			return shirt and not jilbab
-		"ShirtLong":  # long sleeves go with the jilbab
-			return shirt and jilbab
-		"Trim_boy":
-			return school and face == "boy"
-		"Trim_girl", "Skirt":
-			return school and face == "girl"
-		"Cap":
-			return school and not jilbab
-		"Jacket":
-			return campus and not guest
-		"Slacks":
-			return campus
-	return true
+## Which of the outfits put together by import/join_child.gd the child has on.
+func _outfit(face: String, place: String, jilbab: bool, guest: bool) -> String:
+	if place == "stulo":
+		return ("GuestVeil" if jilbab else "Guest") if guest else "Campus"
+	if place == "sekolah":  # long sleeves go with the jilbab
+		return "SchoolBoy" if face == "boy" else ("SchoolVeil" if jilbab else "SchoolGirl")
+	return "Beach" if place == "nelayan" and face == "boy" else "Home"
 
 
 ## All of a boy's or a girl's faces, loaded once so that none is waited for
@@ -235,70 +213,90 @@ static func _strip(colours: Array) -> ImageTexture:
 	return _strips[key]
 
 
-## The cartoon version of an imported material, coloured for this child.
-func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary, place: String, guest: int,
-		mesh: String) -> ShaderMaterial:
-	var part := source.resource_name
-	var cut := 0.0
-	if source.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
-		cut = source.alpha_scissor_threshold
-	var tint := source.albedo_color
-	var texture: Texture2D = source.albedo_texture
-	match part:
-		"shirt":
-			if guest >= 0:
-				tint = GUEST_TOPS[guest % GUEST_TOPS.size()]
-			else:
-				tint = SHIRTS[team] if place in HOME else SHIRT_WHITE
-		"shorts":
-			tint = UNIFORMS[team] if place == "sekolah" else look.shorts
-		"skirt":
-			tint = UNIFORMS[team]
-		"uniform":
-			tint = Color.WHITE
-			texture = _strip([UNIFORMS[team]] + UNIFORM_SWATCHES)
-		"campus":
-			tint = Color.WHITE
-			var colours: Array = CAMPUS[team].duplicate()
-			if guest >= 0:
-				colours[3] = GUEST_TROUSERS[guest % GUEST_TROUSERS.size()]
-			texture = _strip(colours)
-		"art":
-			tint = Color.WHITE
-			texture = JACKET_ART[team]
-			cut = 0.5
-		"hair":
-			tint = Color.WHITE
-			texture = _strip(HAIR_SWATCHES)
-		"jilbab":
-			if place == "stulo":
-				tint = VEILS[(guest if guest >= 0 else team * 3) % VEILS.size()]
-		"skin", "skin_dark", "face":
-			tint = Color(tint.r * look.skin, tint.g * look.skin, tint.b * look.skin)
+## The cartoon material of a joined mesh, its parts coloured for this child.
+func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: int) -> ShaderMaterial:
+	var tints := PackedColorArray()
+	var looks := PackedVector4Array()
+	var pictures := PackedInt32Array()
+	var widths := PackedFloat32Array()
+	tints.resize(PARTS)
+	looks.resize(PARTS)
+	pictures.resize(PARTS)
+	widths.resize(PARTS)
+	var textures: Array[Texture2D] = []
 	var toon := ShaderMaterial.new()
 	toon.shader = TOON
-	toon.set_shader_parameter("albedo_tex", texture)
-	toon.set_shader_parameter("tint", tint)
-	toon.set_shader_parameter("alpha_cut", cut)
-	if part in ["skin", "skin_dark", "face"]:
-		toon.set_shader_parameter("softness", 0.6)  # a hard edge splits the face
-		toon.set_shader_parameter("fill", 0.45)
-	if part in ["skin", "shirt"]:
-		toon.set_shader_parameter("cast_shadows", 0.4)  # a soft shadow under the chin
-	if part == "hair":  # soft, or the locks would run into one black shape
-		toon.set_shader_parameter("softness", 0.25)
-		toon.set_shader_parameter("fill", 0.35)
-		toon.set_shader_parameter("cast_shadows", 0.45)
-	if part == "face":
-		_face = toon
-		_wear("biasa")
-		toon.set_shader_parameter("cast_shadows", 0.25)  # keep the face readable
-	if part in OUTLINED or mesh == "Cap":
-		var line := ShaderMaterial.new()
-		line.shader = OUTLINE
-		line.set_shader_parameter("albedo_tex", texture)
-		line.set_shader_parameter("alpha_cut", cut)
-		toon.next_pass = line
+	for i in parts.size():
+		var part: String = parts[i].name
+		var cut: float = parts[i].cut
+		var tint: Color = parts[i].tint
+		var texture: Texture2D = parts[i].texture
+		match part:
+			"shirt":
+				if guest >= 0:
+					tint = GUEST_TOPS[guest % GUEST_TOPS.size()]
+				else:
+					tint = SHIRTS[team] if place in HOME else SHIRT_WHITE
+			"shorts":
+				tint = UNIFORMS[team] if place == "sekolah" else look.shorts
+			"skirt":
+				tint = UNIFORMS[team]
+			"uniform", "cap":
+				tint = Color.WHITE
+				texture = _strip([UNIFORMS[team]] + UNIFORM_SWATCHES)
+			"campus":
+				tint = Color.WHITE
+				var colours: Array = CAMPUS[team].duplicate()
+				if guest >= 0:
+					colours[3] = GUEST_TROUSERS[guest % GUEST_TROUSERS.size()]
+				texture = _strip(colours)
+			"art":
+				tint = Color.WHITE
+				texture = JACKET_ART[team]
+				cut = 0.5
+			"hair":
+				tint = Color.WHITE
+				texture = _strip(HAIR_SWATCHES)
+			"jilbab":
+				if place == "stulo":
+					tint = VEILS[(guest if guest >= 0 else team * 3) % VEILS.size()]
+			"skin", "skin_dark", "face":
+				tint = Color(tint.r * look.skin, tint.g * look.skin, tint.b * look.skin)
+		var softness := 0.12
+		var fill := 0.0
+		var shaded := 1.0
+		if part in ["skin", "skin_dark", "face"]:
+			softness = 0.6  # a hard edge splits the face
+			fill = 0.45
+		if part in ["skin", "shirt"]:
+			shaded = 0.4  # a soft shadow under the chin
+		if part == "hair":  # soft, or the locks would run into one black shape
+			softness = 0.25
+			fill = 0.35
+			shaded = 0.45
+		if part == "face":
+			shaded = 0.25  # keep the face readable
+			pictures[i] = OVERLAY
+			_face = toon
+			_wear("biasa")
+		elif texture:
+			if texture not in textures:
+				textures.append(texture)
+				toon.set_shader_parameter("picture_%d" % textures.size(), texture)
+			pictures[i] = textures.find(texture) + 1
+		tints[i] = tint
+		looks[i] = Vector4(softness, fill, shaded, cut)
+		widths[i] = OUTLINE_WIDTH if part in OUTLINED else 0.0
+	toon.set_shader_parameter("tints", tints)
+	toon.set_shader_parameter("looks", looks)
+	toon.set_shader_parameter("pictures", pictures)
+	var line := ShaderMaterial.new()
+	line.shader = OUTLINE
+	line.set_shader_parameter("widths", widths)
+	line.set_shader_parameter("looks", looks)
+	if textures:
+		line.set_shader_parameter("picture_1", textures[0])
+	toon.next_pass = line
 	return toon
 
 

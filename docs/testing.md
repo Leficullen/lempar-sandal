@@ -102,11 +102,23 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   point: *Ringan* 174 frames a second, *Sedang* 125, *Bagus* 103, *Mantap* 78; at one
   dot to a point *Bagus* 221 and *Mantap* 121. Not tried: an ordinary laptop, a real
   phone, or *Mantap* in an online room.
+- The joined children, their simpler shadows and the 60 frame limit on phones.
+  The same 14 children and poses, before and after, on all four maps: the pictures
+  differ in single dots along the edges and about a dot at the edge of the shadows.
+  Also compared: the seven faces, the lounge's onlookers, *Ringan* and *Mantap*,
+  and a clean import. Kampung matches in headless Chrome on an M5 Mac, *Bagus*,
+  1280 x 720 at one dot to a point, the processor slowed 6 times, old and new
+  alternating: 3 vs 3 went from 394 draw calls to 298 and from 97 frames a second to
+  108-110; 7 vs 7 from 594 to 376 and from 62-76 to 78. At full speed the
+  graphics chip is the limit and nothing changed (3 vs 3 at two dots to a point: 224
+  and 227). An emulated phone ran at 412 before and holds 60 now. The first
+  download grew by about 2.3 MB compressed, to 21.5 MB. Not tried: a real phone or
+  an ordinary laptop.
 - **Not checked:** a real phone or a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.
 
-The first load downloads about 40 MB before compression.
+The first load downloads about 48 MB before compression.
 
 Since these checks, the game has also been played online with friends, whose
 feedback led to the auto pickup, the tutorial and the connection fixes.
