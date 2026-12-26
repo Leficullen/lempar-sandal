@@ -70,6 +70,9 @@ is not shipped with the game.
   either way and getting up, sitting, cheering, clapping, dismay and the things
   children do while standing about.
 
+- The singlet the boys wear at Kampung nelayan is the same T-shirt with its
+  sleeves cut off by the script. The beach, sea, boats, palms, houses and nets
+  are ours, built in code.
 - The campus clothes of the Stulo Pacil map (`scripts/jacket.py`) are ours,
   built by the script. Each jacket is one painted sheet (`jaket_white.png`,
   `jaket_blue.png`), with its seams, pockets, snaps, zips, folds and prints,
