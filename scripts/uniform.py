@@ -392,6 +392,7 @@ def make_cap(kit, rig, mat, badge_mat):
     shape.grid([inner, outer], 0, closed=False)
     front = skull(0.885, 0, 0.033)
     shape.blob(front + Vector((0, 0, 0.012)), (0.020, 0.005, 0.020), 1)
+    shape.verts = [v + kit.HEAD_SHIFT for v in shape.verts]
     return kit.head_object("Cap", rig, shape.verts, shape.faces, [mat, badge_mat], shape.mats)
 
 
@@ -411,18 +412,19 @@ def make_jilbab(kit, rig, mat):
             signed = angle if angle <= 180 else angle - 360
             low = face_edge(signed)
             f = low + (1 - low) * (r / 16) ** 1.2
-            verts.append(skull(f, signed, 0.026 + 0.006 * (1 - f)))
+            verts.append(skull(f, signed, 0.026 + 0.006 * (1 - f)) + kit.HEAD_SHIFT)
             weights.append({"head": 1.0})
     faces = grid_faces(17, n)
     start = len(verts)
-    # The drape: from just under the chin out over the shoulders and chest.
-    drape = ((CHIN + 0.020, 0.060, 0.100, 1.0, 0.0), (CHIN - 0.005, 0.075, 0.108, 0.6, 0.4),
-             (neck - 0.005, 0.118, 0.110, 0.15, 0.85), (neck - 0.055, 0.162, 0.118, 0.0, 1.0),
-             (neck - 0.100, 0.150, 0.122, 0.0, 1.0))
-    for i, (z, wide, deep, head, chest) in enumerate(drape):
+    # The drape: from inside the head part out over the shoulders, chest and back.
+    drape = ((CHIN + 0.062, 0.092, 0.055, 0.110, 1.0, 0.0), (CHIN + 0.020, 0.092, 0.078, 0.104, 0.7, 0.3),
+             (neck - 0.005, 0.118, 0.108, 0.108, 0.15, 0.85), (neck - 0.055, 0.162, 0.118, 0.140, 0.0, 1.0),
+             (neck - 0.100, 0.150, 0.122, 0.148, 0.0, 1.0))
+    for i, (z, wide, before, behind, head, chest) in enumerate(drape):
         for k in range(n):
             a = 2 * math.pi * k / n
             dip = 0.035 * max(0.0, math.cos(a)) ** 3 if i == len(drape) - 1 else 0.0
+            deep = before if math.cos(a) > 0 else behind
             verts.append(Vector((wide * math.sin(a), -0.040 - deep * math.cos(a), z - dip)))
             weights.append({"head": head, "spine_03": chest})
     faces += [tuple(v + start for v in f) for f in grid_faces(len(drape), n)]

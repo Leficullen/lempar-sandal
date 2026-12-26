@@ -203,7 +203,6 @@ cd server && go test ./...
 - [ ] Check capacity on the deployed server
 - [ ] Difficulty settings
 - [ ] Gamepad controls
-- [ ] Faces that change expression
 
 ## Makasih 🙏
 

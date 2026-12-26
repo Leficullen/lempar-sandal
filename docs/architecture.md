@@ -61,7 +61,9 @@ deploy, one domain serves the static files over HTTPS and `wss://`.
 every hair style in the same file (see [assets](assets.md)). At spawn the client
 keeps one hair style and tints the materials (`client/scripts/kid.gd`), so all
 children share one skeleton and one set of animations. Faces are painted
-textures laid over the skin colour. A two-tone shader and an outline pass
+textures laid over the skin colour, seven expressions each for boys and girls;
+`kid.gd` picks one from the movement being played, a hit or a sandal flying past,
+and makes the children blink. A two-tone shader and an outline pass
 (`client/shaders`) draw them.
 
 What a child does is decided by the client in `kid.gd`, from the snapshot and
