@@ -119,6 +119,12 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   draw words at two dots to a point instead of three. Checked in headless Chrome at
   that phone's size with touch, and by script for when *Otomatis* steps down; not yet
   on the phone again.
+- The ground painted once. Pictures against the old ground on Kampung, Sekolah and
+  Nelayan at *Bagus*, *Sedang* and *Ringan*: the same colours, pebbles and brick gaps
+  very slightly softer close up. On an M5 Mac, with enough dots that the graphics chip
+  is the limit, a frame went from 6.2 ms to 3.7. Painting it held up headless Chrome by
+  about 0.05 s at the start of a match. Also by script: changing map and level
+  quickly. Not timed on a phone.
 - **Not checked:** a phone since then, a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.

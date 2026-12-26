@@ -120,6 +120,12 @@ simpler meshes. After changing that script, delete
 enough. The sun uses two shadow layers, and the ground, lettering and ears cast no
 shadow. Phones and tablets stop at 60 frames a second (`main.gd`).
 
+The ground's pattern (`ground_pattern.gdshaderinc`) took nearly half the graphics
+chip's time when it was worked out for every dot of every frame. `art/ground_paint.gd`
+paints the part with the field on it once into a picture, 48 to 96 dots to a metre
+by level, and `ground.gdshader` shows that; the grass beyond is still worked out.
+*Mantap* does without the picture, as its light moves over the ground.
+
 `quality.gd` holds four levels of the 3D picture; menus and words stay sharp in
 all of them, though phones stop at two dots to a point (`web/boot.js`), words
 included. *Bagus* draws every dot of the screen, except that nobody draws more than 2560×1440 of them (stretched to fit), with

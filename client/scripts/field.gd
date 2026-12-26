@@ -52,6 +52,7 @@ func _ground_material(w: float, h: float, line_x: float, ring: float) -> ShaderM
 	plane.material_override = mat
 	# Ground is level, so its shadow would only stripe itself.
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plane.add_to_group("ground")
 	add_child(plane)
 	return mat
 

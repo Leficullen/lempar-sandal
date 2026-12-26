@@ -8,12 +8,14 @@ signal changed
 
 const SETTINGS := "user://graphics.cfg"
 const GoldenHour := preload("res://scripts/art/golden_hour.gd")
+const GroundPaint := preload("res://scripts/art/ground_paint.gd")
 const AUTO := "OTOMATIS"
 enum {MANTAP, BAGUS, SEDANG, RINGAN}
 # For each level, from everything to the least.
 const LEVELS := ["MANTAP", "BAGUS", "SEDANG", "RINGAN"]
 const SHARPNESS := [1.5, 1.0, 0.75, 0.6]
 const SHADOW_SIZE := [8192, 4096, 2048, 1024]
+const GROUND_DOTS := [0.0, 96.0, 64.0, 48.0]  # a metre, in the picture of the ground
 const OLD_CHOICES := [AUTO, "BAGUS", "RINGAN"]  # kept as numbers before there were five
 const MOST_DOTS := 2560.0 * 1440.0  # of 3D: a big dense screen has far more than it needs
 const MANTAP_DOTS := 1.5  # times as many
@@ -35,6 +37,7 @@ var _frames := 0
 var _slow := 0
 var _settle := 5.0  # the first seconds are slow anyway
 var _golden := GoldenHour.new()
+var _ground := GroundPaint.new()
 var _rich := {}  # a shader -> the same with Mantap's light
 var _plain := {}  # and back
 
@@ -48,6 +51,7 @@ func _ready() -> void:
 	choice = kept if kept in LEVELS else AUTO
 	level = _level_of(choice)
 	add_child(_golden)
+	add_child(_ground)
 	get_viewport().size_changed.connect(apply)
 	apply()
 
@@ -159,6 +163,9 @@ func dress() -> void:
 				material.next_pass = null
 			elif not bare and material.has_meta("outline"):
 				material.next_pass = material.get_meta("outline")
+	for ground in get_tree().get_nodes_in_group("ground"):
+		if not ground.is_queued_for_deletion():
+			_ground.lay(ground, minf(GROUND_DOTS[level], 64.0) if phone else GROUND_DOTS[level])
 	for thing in get_tree().get_nodes_in_group("extra"):
 		thing.visible = not bare
 
