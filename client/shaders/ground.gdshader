@@ -106,6 +106,13 @@ void fragment() {
 	float line = 1.0 - smoothstep(0.035, 0.06, min(min(d, throwing), circle));
 	line *= 0.55 + 0.45 * patchy(noise(p * 14.0), 0.32);
 	ALBEDO = mix(color, chalk, line);
+#ifdef MANTAP
+	// Warm light between slow clouds.
+	vec2 slant = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * p;
+	slant += (vec2(noise(p * 0.35), noise(p * 0.35 + 9.0)) - 0.5) * 3.0;
+	float sunny = smoothstep(0.34, 0.62, fbm(slant * 0.10 + vec2(TIME * 0.02, 3.0)));
+	ALBEDO *= mix(vec3(0.95, 0.94, 0.96), vec3(1.07, 1.045, 1.0), sunny);
+#endif
 }
 
 void light() {

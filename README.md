@@ -100,11 +100,14 @@ While you hold the sandal in a chase, a throw aimed close to an enemy is turned
 toward them, partly ahead of where they are running. Bots get no such help.
 
 The pause screen sets music and effects separately: on, quiet or off. The graphics
-are set there or on the main menu, beside the speaker: *Otomatis* (the default)
-starts with everything and steps down while a match runs slowly, *Bagus* keeps
-everything, and *Ringan* is for slower devices, with a softer picture, simpler
-shadows and no outlines or grass. A phone saving battery may be held to 30 frames
-a second, which *Otomatis* takes for slow; pick *Bagus* there.
+are set there or on the main menu, beside the speaker, on a board that shows a
+picture of each level: *Ringan* is for slower devices, with a softer picture,
+simpler shadows and no outlines or grass; *Sedang* has everything, a little less
+sharp; *Bagus* is sharp; and *Mantap* adds evening light, thick grass, falling
+leaves and a sunset, for strong computers. *Otomatis* (the default) starts at
+*Bagus* and steps down while a match runs slowly; it never picks *Mantap*. A phone
+saving battery may be held to 30 frames a second, which *Otomatis* takes for slow;
+pick *Bagus* there.
 
 A new match
 opens with a short scene naming the teams and your role; a tap, Space or Enter

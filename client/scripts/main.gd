@@ -153,11 +153,12 @@ func _ready() -> void:
 	_fit_device()
 	quality.scene = self
 	quality.sun = sun
+	quality.env = env
 	quality.changed.connect(func():
-		hud.show_graphics(quality.NAMES[quality.choice])
-		perf.note = "grafis %s %d, 3D %d%%" % [quality.NAMES[quality.choice].to_lower(), 3 - quality.level,
+		hud.show_graphics(quality.choice)
+		perf.note = "grafis %s (%s), 3D %d%%" % [quality.choice.to_lower(), quality.LEVELS[quality.level].to_lower(),
 			roundi(get_viewport().scaling_3d_scale * 100.0)])
-	hud.graphics_pressed.connect(quality.cycle)
+	hud.graphics_picked.connect(quality.choose)
 	add_child(quality)
 	hud.online_button.disabled = _server_url() == ""
 	_follow_invite()
@@ -284,6 +285,7 @@ func _build_field(config: Dictionary) -> void:
 		field = kind.new()
 		add_child(field)
 	field.build(config)
+	quality.place = config
 
 
 ## The map a config asks for; one this version does not know is the kampung.
@@ -611,6 +613,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if hud.help_panel.visible:
 			hud.help_panel.hide()
+		elif hud.graphics_panel.visible:
+			hud.graphics_panel.hide()
 		else:
 			hud.pause_panel.visible = not hud.pause_panel.visible
 	if hud.pause_panel.visible or hud.result.visible or hud.lesson.done_shown:

@@ -8,7 +8,7 @@ signal menu_pressed
 signal rematch_pressed
 signal sound_toggled
 signal level_pressed(which: String)  # "music" or "effects"
-signal graphics_pressed
+signal graphics_picked(choice: String)
 signal clicked  # any button, for the tap sound
 signal online_pressed
 signal lobby_pressed
@@ -21,6 +21,7 @@ const NetBadge := preload("res://scripts/net_badge.gd")
 const MenuScreen := preload("res://scripts/menu_screen.gd")
 const PauseScreen := preload("res://scripts/pause_screen.gd")
 const HelpScreen := preload("res://scripts/help_screen.gd")
+const GraphicsScreen := preload("res://scripts/graphics_screen.gd")
 const ResultScreen := preload("res://scripts/result_screen.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
 const BuildMeter := preload("res://scripts/build_meter.gd")
@@ -47,6 +48,7 @@ const SHOUTS := {
 
 var menu: MenuScreen
 var help_panel: HelpScreen
+var graphics_panel: GraphicsScreen
 var match_ui: Control
 var result: ResultScreen
 var pause_panel: PauseScreen
@@ -106,6 +108,7 @@ func _ready() -> void:
 	add_child(online)
 	online.entry_toggled.connect(_update_menu)
 	_build_help()
+	_build_graphics()
 	_build_rotate()
 	for button in find_children("*", "Button", true, false):
 		button.pressed.connect(func(): clicked.emit())
@@ -195,15 +198,16 @@ func flash(message: String, seconds := 1.8) -> void:
 	_banner.size = Vector2.ZERO  # shrink to the new text
 
 
-## The graphics choice, on the menu and the pause screen.
 func set_map(where: String) -> void:
 	map = where
 	menu.show_map(where)
 
 
+## The graphics choice, on the menu, the pause screen and its own board.
 func show_graphics(choice: String) -> void:
 	menu.show_graphics(choice)
 	pause_panel.show_graphics(choice)
+	graphics_panel.show_choice(choice)
 
 
 ## A problem to tell the player about on the menu.
@@ -389,7 +393,7 @@ func _set_icon(icon: Control, fill: Color, strap: Color) -> void:
 
 func _show_only(which: Control) -> void:
 	_current = which
-	for c in [menu, match_ui, result, pause_panel, help_panel]:
+	for c in [menu, match_ui, result, pause_panel, help_panel, graphics_panel]:
 		c.visible = c == which
 	online.close()
 	lesson.close()
@@ -403,7 +407,8 @@ func _show_only(which: Control) -> void:
 
 ## The menu's signs stay out of the way of a board opened over them.
 func _update_menu() -> void:
-	menu.visible = _current == menu and not help_panel.visible and not online.entry_open()
+	menu.visible = _current == menu and not help_panel.visible and not graphics_panel.visible \
+		and not online.entry_open()
 
 
 # --- building the screens ------------------------------------------------------
@@ -578,7 +583,7 @@ func _build_menu() -> void:
 	menu.lesson_pressed.connect(func(): lesson_pressed.emit())
 	menu.help_pressed.connect(func(): help_panel.show())
 	menu.sound_pressed.connect(func(): sound_toggled.emit())
-	menu.graphics_pressed.connect(func(): graphics_pressed.emit())
+	menu.graphics_pressed.connect(func(): graphics_panel.show())
 	menu.size_picked.connect(func(n: int): team_size = n)
 	menu.map_picked.connect(func(where: String):
 		set_map(where)
@@ -602,7 +607,7 @@ func _build_pause() -> void:
 	pause_panel.help_pressed.connect(func(): help_panel.show())
 	pause_panel.music_pressed.connect(func(): level_pressed.emit("music"))
 	pause_panel.effects_pressed.connect(func(): level_pressed.emit("effects"))
-	pause_panel.graphics_pressed.connect(func(): graphics_pressed.emit())
+	pause_panel.graphics_pressed.connect(func(): graphics_panel.show())
 	pause_panel.leave_pressed.connect(func(): menu_pressed.emit())
 
 
@@ -611,6 +616,18 @@ func _build_help() -> void:
 	add_child(help_panel)
 	help_panel.hide()
 	help_panel.visibility_changed.connect(_update_menu)
+
+
+func _build_graphics() -> void:
+	graphics_panel = GraphicsScreen.new()
+	add_child(graphics_panel)
+	graphics_panel.hide()
+	graphics_panel.picked.connect(func(choice: String): graphics_picked.emit(choice))
+	graphics_panel.visibility_changed.connect(func():
+		_update_menu()
+		# The pause board gives way too, but the match still waits.
+		pause_panel.page.visible = not graphics_panel.visible
+		pause_panel.self_modulate.a = 0.0 if graphics_panel.visible else 1.0)
 
 
 ## Two bars in a match of your own; three lines in a room, which cannot pause.
