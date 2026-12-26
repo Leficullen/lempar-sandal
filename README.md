@@ -68,7 +68,7 @@ defenders win the round by hitting every attacker, or by running out the
 - 🏫 **Or the school yard**: classrooms, a flagpole and the kantin, with Merah in
   primary school (SD) uniform and Biru in junior high (SMP). Same rules and same
   obstacles. Pick it at the bottom of the menu.
-- 💻 **Or Stulo Pacil**: the student lounge at Fasilkom UI, with Merah in the
+- 💻 **Stulo Pacil** *(on hold for now)*: the student lounge at Fasilkom UI, with Merah in the
   faculty's white jacket, Biru in the blue one, and students looking on from the
   tiered seats.
 - 🎶 **Original music** in the spirit of angklung, suling and kendang, which picks up when time runs short.

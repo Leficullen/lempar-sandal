@@ -10,6 +10,7 @@ const OnlineSession := preload("res://scripts/net/online_session.gd")
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Quality := preload("res://scripts/quality.gd")
 const AimHelp := preload("res://scripts/aim_help.gd")
+const MapPicker := preload("res://scripts/art/map_picker.gd")
 const TapMarks := preload("res://scripts/art/tap_marks.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
@@ -137,7 +138,7 @@ func _ready() -> void:
 	else:
 		hud.play_button.disabled = true
 		hud.set_status("Main sendiri hanya tersedia di versi web (lihat README).")
-	if _recall("lempar.map") in FIELDS:
+	if MapPicker.offered(_recall("lempar.map")):  # not one put on hold since
 		hud.set_map(_recall("lempar.map"))
 	hud.map_picked.connect(func(where: String):
 		_remember("lempar.map", where)
