@@ -1,14 +1,15 @@
 """The campus clothes for the Stulo Pacil map, added to the model that
 make_character.py builds: a faculty jacket, long trousers and sneakers. MERAH
-wears the white jacket and BIRU the blue one; the game picks the colours and the
-sheet of patches (client/models/jaket_white.png and jaket_blue.png, painted by
-scripts/make_jacket_art.gd).
+wears the white jacket and BIRU the blue one.
 
-The cloth shares one material, "campus", which takes its colour from a place in
-the same kind of five-colour strip as the school uniform: see CAMPUS in
-client/scripts/kid.gd. It is joined into two meshes, the jacket and everything
-below it (which onlookers wear too), and the patches into a third, so a child
-on campus costs about as much to draw as one in the kampung.
+The whole jacket has one material, "art": a painted sheet with its seams,
+pockets, snaps and prints (client/models/jaket_white.png and jaket_blue.png,
+painted by scripts/make_jacket_art.gd), each face laid on its panel. Trousers
+and sneakers share "campus", which takes its colour from a place in the same
+kind of five-colour strip as the school uniform: see CAMPUS in
+client/scripts/kid.gd. They make two meshes, the jacket and everything below it
+(which onlookers wear too), so a child on campus costs about as much to draw as
+one in the kampung.
 """
 import math
 
@@ -18,8 +19,11 @@ from mathutils import Vector
 
 import uniform
 
-# Places in the colour strip.
-JACKET, LINING, TRIM, TROUSERS, SNEAKER = range(5)
+# Places in the colour strip (the first three are not used).
+TROUSERS, SNEAKER = 3, 4
+# Spots of the jacket's sheet painted one colour, for the collar: in the corner
+# of the front panel, which no face of the body reaches (make_jacket_art.gd).
+LINING_SPOT, TRIM_SPOT = (18, 18), (58, 18)  # pixels of the 1024 sheet
 
 
 def inflate(obj, amount):
@@ -41,13 +45,13 @@ def plain(obj, mat):
     return obj
 
 
-def lay(name, rig, surface, mat, corners, rect, ray, off=0.006, steps=10):
+def lay(name, rig, surface, mat, corners, ray, off=0.006, steps=10):
     """A four-cornered piece thrown onto a surface along `ray`. corners are
     points in front of it: top left, top right, bottom left, bottom right as
-    seen; rect (x, y, w, h) is where its picture sits in the art sheet."""
+    seen."""
     tl, tr, bl, br = [Vector(c) for c in corners]
     ray = Vector(ray).normalized()
-    verts, weights, uvs = [], [], []
+    verts, weights = [], []
     for r in range(steps + 1):
         left, right = tl.lerp(bl, r / steps), tr.lerp(br, r / steps)
         for c in range(steps + 1):
@@ -58,15 +62,8 @@ def lay(name, rig, surface, mat, corners, rect, ray, off=0.006, steps=10):
             p = hit - ray * off
             verts.append(p)
             weights.append(surface.near(p))
-            x, y, w, h = rect
-            uvs.append(((x + w * c / steps) / 1024, 1 - (y + h * r / steps) / 1024))
     obj = uniform.mesh_object(name, rig, verts, uniform.grid_faces(steps + 1, steps + 1, False), mat, weights)
-    layer = obj.data.uv_layers.new(name="UVMap")
-    for poly in obj.data.polygons:
-        for loop in poly.loop_indices:
-            layer.data[loop].uv = uvs[obj.data.loops[loop].vertex_index]
-        # face out, towards where it was thrown from
-    bm = bmesh.new()
+    bm = bmesh.new()  # face out, towards where it was thrown from
     bm.from_mesh(obj.data)
     bm.normal_update()
     wrong = [f for f in bm.faces if f.normal.dot(ray) > 0]
@@ -83,24 +80,6 @@ def arm_point(rig, side, s):
     d = s * (up + low)
     point = a.lerp(b, d / up) if d < up else b.lerp(c, (d - up) / low)
     return point, ((b - a) if d < up else (c - b)).normalized()
-
-
-def on_sleeve(name, rig, surface, mat, side, s0, s1, wide, rect, off=0.005, forward=0.25):
-    """A piece on the outside of an arm, from s0 to s1 down it."""
-    out = Vector((1 if side == "l" else -1, -forward, 0)).normalized()
-    ends = []
-    for s in (s0, s1):
-        c, axis = arm_point(rig, side, s)
-        away = (out - axis * out.dot(axis)).normalized()
-        across = axis.cross(away).normalized()
-        if across.y > 0:  # left edge of the picture towards the back for one arm, the front for the other
-            across = -across
-        if side == "r":
-            across = -across
-        ends.append((c + away * 0.2, across, away))
-    corners = [ends[0][0] + ends[0][1] * wide, ends[0][0] - ends[0][1] * wide,
-               ends[1][0] + ends[1][1] * wide, ends[1][0] - ends[1][1] * wide]
-    return lay(name, rig, surface, mat, corners, rect, -ends[0][2], off, 8)
 
 
 def make_legs(rig, body, shorts, mat):
@@ -151,82 +130,115 @@ def make_stand(rig, body, mat):
     return uniform.mesh_object("Stand", rig, verts, uniform.grid_faces(3, n), mat, weights)
 
 
+HALF, ABOVE, BELOW = 0.17, 0.03, 0.02  # the panels' reach: see make_jacket_art.gd
+
+
+def paint_panels(obj, rig, top, bottom, sleeve_only=False):
+    """Lays each face on its panel of the sheet: front and back of the body
+    seen flat, each sleeve unrolled from shoulder (top) to wrist."""
+    mesh = obj.data
+    layer = mesh.uv_layers[0] if mesh.uv_layers else mesh.uv_layers.new(name="UVMap")
+    shoulder = rig.data.bones["upperarm_l"].head_local.x
+    arms = {}
+    for side in ("l", "r"):
+        samples = [(i / 100, *arm_point(rig, side, i / 100)) for i in range(101)]
+        arms[side] = samples
+
+    def on_arm(p, side):
+        t, c, axis = min(arms[side], key=lambda q: (p - q[1]).length_squared)
+        out = Vector((1 if side == "l" else -1, 0, 0))
+        out = (out - axis * out.dot(axis)).normalized()
+        right = Vector((0, 1 if side == "l" else -1, 0))
+        right = (right - axis * right.dot(axis) - out * right.dot(out)).normalized()
+        d = p - c
+        return 0.5 + math.atan2(d.dot(right), d.dot(out)) / (2 * math.pi), t
+
+    for poly in mesh.polygons:
+        x = poly.center.x
+        loops = list(poly.loop_indices)
+        points = [mesh.vertices[mesh.loops[i].vertex_index].co for i in loops]
+        if sleeve_only or abs(x) > shoulder + 0.018:
+            side = "l" if x > 0 else "r"
+            uv = [on_arm(q, side) for q in points]
+            if max(u for u, _ in uv) - min(u for u, _ in uv) > 0.5:  # round the inside of the arm
+                uv = [(1.0 if u < 0.5 else u, v) for u, v in uv]
+            x0 = 0.0 if side == "l" else 0.5
+            for i, (u, v) in zip(loops, uv):
+                layer.data[i].uv = (x0 + u * 0.5, 1 - (0.5 + v * 0.5))
+        else:
+            front = poly.normal.y < 0.0
+            for i, q in zip(loops, points):
+                u = (q.x + HALF) / (2 * HALF) if front else (HALF - q.x) / (2 * HALF)
+                v = (top - q.z) / (top - bottom)
+                u, v = min(max(u, 0.0), 1.0), min(max(v, 0.0), 1.0)
+                layer.data[i].uv = ((0.0 if front else 0.5) + u * 0.5, 1 - v * 0.5)
+
+
+def dab(obj, mat, spot):
+    """Colours a whole piece from one spot of the jacket's sheet."""
+    mesh = obj.data
+    layer = mesh.uv_layers[0] if mesh.uv_layers else mesh.uv_layers.new(name="UVMap")
+    for loop in layer.data:
+        loop.uv = (spot[0] / 1024, 1 - spot[1] / 1024)
+    mesh.materials.clear()
+    mesh.materials.append(mat)
+    for poly in mesh.polygons:
+        poly.material_index = 0
+    return obj
+
+
+def edge(name, rig, surface, mat, a, b, wide, off):
+    """A thin line stitched from a to b, (x, z) seen from the front."""
+    d = Vector((b[0] - a[0], 0, b[1] - a[1])).normalized()
+    n = Vector((-d.z, 0, d.x)) * wide / 2
+    p, q = Vector((a[0], -0.3, a[1])), Vector((b[0], -0.3, b[1]))
+    return lay(name, rig, surface, mat, [p + n, q + n, p - n, q - n], (0, 1, 0), off, 6)
+
+
 def add(kit, body, rig, meshes):
     """Adds the campus clothes. kit is make_character.py's own namespace."""
     shirt, shorts = bpy.data.objects["Shirt"], bpy.data.objects["Shorts"]
     campus, art_mat = kit.material("campus"), kit.material("art", cutout=True)
-    mats = {name: kit.material(name) for name in ("jacket", "lining", "trim", "trousers", "sneaker")}
-    mats["art"] = art_mat
+    mats = {name: kit.material(name) for name in ("lining", "trim", "trousers", "sneaker")}
     neck = rig.data.bones["neck_01"].head_local.z
     waist = uniform.waist_height(shorts)
+    top, bottom = neck + ABOVE, waist - 0.004 - BELOW
 
-    # The jacket: the shirt, looser and ending at the hips, with long sleeves.
     body_part = uniform.copy_of(shirt, "JacketBody")
     inflate(body_part, 0.007)
     kit.cut_below(body_part, waist - 0.004)
-    plain(body_part, mats["jacket"])
-    sleeves = uniform.make_sleeves(rig, body, shirt, mats["jacket"])
+    plain(body_part, art_mat)
+    sleeves = uniform.make_sleeves(rig, body, shirt, art_mat)
     inflate(sleeves, 0.007)
     name = body_part.data.uv_layers[0].name
     sleeves.data.uv_layers.new(name=name)
+    paint_panels(body_part, rig, top, bottom)
+    paint_panels(sleeves, rig, top, bottom, True)
     jacket = kit.join([body_part, sleeves])
     jacket.name = "Jacket"
 
-    band = uniform.make_belt("JacketBand", rig, jacket, shorts, mats["trim"])
+    band = uniform.make_belt("JacketBand", rig, jacket, shorts, art_mat)
     for v in band.data.vertices:  # deeper than a belt, and a touch lower
         v.co.z = (waist - 0.004) + (v.co.z - waist) * 2.1
+    band.data.update()
+    paint_panels(band, rig, top, bottom)
 
     front = (0, 1, 0)
     surface = uniform.Surface(jacket, rig)
-
-    def quad(x0, x1, z0, z1, y=-0.3):
-        return [(x0, y, z0), (x1, y, z0), (x0, y, z1), (x1, y, z1)]
-
-    SOLID = (980, 980, 20, 20)  # a white spot of the sheet, tinted by nothing
     lining, trim = mats["lining"], mats["trim"]
     collar = [make_stand(rig, body, lining)]
-    # The open neck showing the lining, then the two points of the collar.
-    collar.append(lay("Vee", rig, surface, lining,
-                      [(-0.026, -0.3, neck - 0.006), (0.026, -0.3, neck - 0.006),
-                       (-0.002, -0.3, neck - 0.085), (0.002, -0.3, neck - 0.085)], SOLID, front, 0.004))
-    for i, c in enumerate((
-            [(-0.046, -0.3, neck + 0.002), (-0.018, -0.3, neck - 0.006), (-0.056, -0.3, neck - 0.040), (-0.010, -0.3, neck - 0.066)],
-            [(0.018, -0.3, neck - 0.006), (0.046, -0.3, neck + 0.002), (0.010, -0.3, neck - 0.066), (0.056, -0.3, neck - 0.040)])):
-        collar.append(lay("Flap_%d" % i, rig, surface, lining, c, SOLID, front, 0.010))
+    edges = []
+    for i, side in enumerate((-1, 1)):
+        a, b = (side * 0.044, neck + 0.004), (side * 0.012, neck - 0.008)
+        c, d = (side * 0.060, neck - 0.038), (side * 0.020, neck - 0.058)
+        corners = [(p[0], -0.3, p[1]) for p in ((a, b, c, d) if side < 0 else (b, a, d, c))]
+        collar.append(lay("Flap_%d" % i, rig, surface, lining, corners, front, 0.011))
+        for j, (p, q) in enumerate(((a, c), (c, d), (d, b))):
+            edges.append(edge("FlapEdge_%d%d" % (i, j), rig, surface, trim, p, q, 0.0035, 0.0125))
     collar = kit.join(collar)
     collar.name = "Lining"
-
-    trims = [band, lay("Placket", rig, surface, trim, quad(-0.010, 0.010, neck - 0.082, waist), SOLID, front, 0.008)]
-    for x in (-0.070, 0.070):
-        trims.append(lay("Pocket", rig, surface, trim, quad(x - 0.034, x + 0.034, waist + 0.088, waist + 0.070),
-                         SOLID, front, 0.008, 6))
-    trims = kit.join(trims)
-    trims.name = "JacketTrim"
-
-    art = []
-    for k in range(4):  # snaps down the front
-        z = neck - 0.135 - k * (neck - 0.135 - waist - 0.012) / 3
-        art.append(lay("Snap_%d" % k, rig, surface, mats["art"], quad(-0.009, 0.009, z + 0.009, z - 0.009),
-                       (960, 620, 48, 48), front, 0.011, 3))
-    for x in (-0.070, 0.070):
-        art.append(lay("PocketSnap", rig, surface, mats["art"], quad(x - 0.009, x + 0.009, waist + 0.088, waist + 0.070),
-                       (960, 620, 48, 48), front, 0.011, 3))
-    # Chest: the racing stripes over the wearer's right shoulder, a name on that
-    # side and a patch on the other.
-    art.append(lay("Stripes", rig, surface, mats["art"], quad(-0.098, -0.056, neck + 0.004, neck - 0.064),
-                   (640, 620, 96, 128), front, 0.007))
-    art.append(lay("Name", rig, surface, mats["art"], quad(-0.108, -0.018, neck - 0.066, neck - 0.102),
-                   (0, 620, 320, 120), front, 0.009))
-    art.append(lay("Patch", rig, surface, mats["art"], quad(0.022, 0.098, neck - 0.066, neck - 0.102),
-                   (320, 620, 256, 120), front, 0.009))
-    art.append(lay("BackArt", rig, surface, mats["art"], quad(0.112, -0.112, neck - 0.014, waist + 0.040, 0.3),
-                   (0, 0, 1024, 600), (0, -1, 0), 0.007, 16))
-    art.append(on_sleeve("Number", rig, surface, mats["art"], "r", 0.18, 0.44, 0.044, (0, 760, 256, 256), forward=0.9))
-    art.append(on_sleeve("Badge", rig, surface, mats["art"], "l", 0.14, 0.34, 0.040, (256, 760, 256, 256), forward=0.55))
-    art.append(on_sleeve("Bands", rig, surface, mats["art"], "l", 0.42, 0.62, 0.046, (512, 760, 256, 256)))
-    art.append(on_sleeve("Star", rig, surface, mats["art"], "l", 0.83, 0.94, 0.028, (768, 760, 192, 192)))
-    art = kit.join(art)
-    art.name = "Art"
+    edges = kit.join(edges)
+    edges.name = "FlapEdges"
 
     trousers = uniform.copy_of(shorts, "TrousersTop")
     inflate(trousers, 0.004)
@@ -240,15 +252,14 @@ def add(kit, body, rig, meshes):
     shoes.name, socks.name = "Sneakers", "SneakerSocks"
     sneakers = kit.join([shoes, socks])
 
-    # Every piece of cloth takes its place in the strip, then they are joined.
-    for piece, place in ((jacket, JACKET), (collar, LINING), (trims, TRIM), (trousers, TROUSERS),
-                         (sneakers, SNEAKER)):
+    dab(collar, art_mat, LINING_SPOT)
+    dab(edges, art_mat, TRIM_SPOT)
+    for piece, place in ((trousers, TROUSERS), (sneakers, SNEAKER)):
         uniform.paint(piece, campus, place)
-    top = kit.join([jacket, collar, trims])
-    top.name = "Jacket"
+    jacket = kit.join([jacket, band, collar, edges])
+    jacket.name = "Jacket"
     slacks = kit.join([trousers, sneakers])
     slacks.name = "Slacks"
     for spare in mats.values():
-        if spare != art_mat:
-            bpy.data.materials.remove(spare)
-    return meshes + [top, art, slacks]
+        bpy.data.materials.remove(spare)
+    return meshes + [jacket, slacks]
