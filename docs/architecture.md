@@ -74,7 +74,7 @@ charge is not sent. `art/screen_fx.gd` washes the screen with colour on big
 moments, and `main.gd` asks the browser to vibrate.
 
 A match says which map it is played on (`map` in its config: `kampung`,
-`sekolah` or `stulo`), and only the client treats them differently: the sizes,
+`sekolah`, `nelayan` or `stulo`), and only the client treats them differently: the sizes,
 obstacles and rules are the simulation's and the same on all of them. In a room the host picks it with
 a `map` message. A map can be put on hold without removing it: `HELD` in
 `art/map_picker.gd` leaves it off the menu and the lobby (now `stulo`).
@@ -82,6 +82,12 @@ a `map` message. A map can be put on hold without removing it: `HELD` in
 dressed in the uniform pieces that `scripts/uniform.py` adds to the model. The
 small pieces are one mesh coloured from a five-colour strip, to keep draw calls
 close to the kampung's.
+
+`beach_field.gd` draws the fishing village, Kampung nelayan: the sand is the
+kampung's ground shader in other colours, the sea is one quad
+(`sea.gdshader`) and the only things that move by script are the three boats
+afloat. The children wear the kampung's clothes, but the boys swap the T-shirt
+and its print for a singlet, the same shirt cut off at the shoulders.
 
 `stulo_field.gd` draws the student lounge, Stulo Pacil. Its players wear the
 jacket, trousers and sneakers of `scripts/jacket.py`, two meshes. Its onlookers never move, so

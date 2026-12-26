@@ -26,7 +26,7 @@ const CLICK_MS := 220  # a mouse button let go sooner than this is a click
 ## The field behind the menu, laid out like a match.
 ## What draws each map, by the name the server knows it by.
 const FIELDS := {"kampung": preload("res://scripts/field.gd"), "sekolah": preload("res://scripts/school_field.gd"),
-	"stulo": preload("res://scripts/stulo_field.gd")}
+	"stulo": preload("res://scripts/stulo_field.gd"), "nelayan": preload("res://scripts/beach_field.gd")}
 const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "buildReach": 1.4, "obstacles": [
 	{"x": 3.5, "z": -4.5, "r": 0.8, "kind": "pohon"}, {"x": -2.5, "z": 5.0, "r": 0.7, "kind": "bangku"},
 	{"x": 7.0, "z": 3.5, "r": 0.5, "kind": "drum"}, {"x": -3.5, "z": -5.5, "r": 0.45, "kind": "pisang"},

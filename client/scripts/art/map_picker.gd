@@ -5,8 +5,8 @@ extends Control
 signal picked(map: String)
 
 const Signs := preload("res://scripts/art/signs.gd")
-const MAPS := ["kampung", "sekolah", "stulo"]  # as the server names them
-const NAMES := ["KAMPUNG", "SEKOLAH", "STULO"]
+const MAPS := ["kampung", "sekolah", "nelayan", "stulo"]  # as the server names them
+const NAMES := ["KAMPUNG", "SEKOLAH", "NELAYAN", "STULO"]
 const GAP := 10.0
 ## Maps on hold: still in the game, but not offered. To bring one back, take it
 ## out of this list, for example `const HELD := []`.
@@ -20,8 +20,10 @@ static func offered(map: String) -> bool:
 	return map in MAPS and map not in HELD
 
 
-func _init(sign_size: Vector2, cap: float) -> void:
+## `room` is how wide the row may be: the signs narrow to fit in it.
+func _init(sign_size: Vector2, cap: float, room := INF) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sign_size.x = minf(sign_size.x, (room - GAP * (_shown.size() - 1)) / _shown.size())
 	size = Vector2(sign_size.x * _shown.size() + GAP * (_shown.size() - 1), sign_size.y)
 	for i in _shown.size():
 		var map: String = _shown[i]

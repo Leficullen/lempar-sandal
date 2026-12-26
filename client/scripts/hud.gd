@@ -58,7 +58,7 @@ var screen_fx := ScreenFx.new()  # red when you are knocked out, and other washe
 var touch := false
 var build_reach := 1.4  # from the match config
 var team_size := 3
-var map := "kampung"  # where to play next: "kampung" or "sekolah"
+var map := "kampung"  # where to play next: see MapPicker.MAPS
 var online := OnlineScreens.new()
 var online_button: Button
 var lesson := LessonScreens.new()

@@ -35,7 +35,7 @@ var _code_shown := ""
 var _letters: Array[Signs.Baked] = []
 var _link: Label
 var _sizes: Array[Signs.Tag] = []
-var _maps := MapPicker.new(Vector2(118, 52), 15.0)
+var _maps := MapPicker.new(Vector2(118, 52), 15.0, 440.0)
 var _rows: Array[Control] = []  # each team's names
 var _switch: Signs.Sign
 var _start: Signs.Sign

@@ -49,6 +49,8 @@ const GET_UP := 1.35
 const WALK_OFF := 2.85
 
 const SHIRTS := [Color("d8432f"), Color("2f6fd1")]
+## The maps where the children come as they are, in the team's colour.
+const HOME := ["kampung", "nelayan"]
 # At school both teams wear a white shirt: MERAH as primary school (SD) pupils,
 # BIRU as junior high (SMP), told apart by cap, tie and shorts or skirt.
 const SHIRT_WHITE := Color("f6f4ee")
@@ -120,12 +122,12 @@ static var _star: ArrayMesh
 static var _strips := {}  # colours -> the strip of them
 
 
-## `place` is the map, which decides the clothes: "kampung", "sekolah" or
-## "stulo". A `guest`, numbered from 0, is one of the lounge's onlookers rather
+## `place` is the map, which decides the clothes: "kampung", "sekolah",
+## "stulo" or "nelayan". A `guest`, numbered from 0, is one of the lounge's onlookers rather
 ## than a player.
 func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
 	var look: Dictionary = LOOKS[(slot + team * 3) % LOOKS.size()]
-	var jilbab: bool = place != "kampung" and look.get("jilbab", false)
+	var jilbab: bool = place not in HOME and look.get("jilbab", false)
 	var hair: String = look.hair
 	if jilbab:
 		hair = "jilbab"
@@ -163,9 +165,14 @@ func _wears(mesh: String, hair: String, face: String, place: String, jilbab: boo
 	var school := place == "sekolah"
 	var campus := place == "stulo"
 	var shirt := school or (campus and guest)  # tucked in
+	var bare_armed := place == "nelayan" and face == "boy"
 	match mesh:
-		"Shirt", "Print", "Shorts":
-			return place == "kampung" or (school and mesh == "Shorts")
+		"Shirt", "Print":
+			return place in HOME and not bare_armed
+		"Singlet":
+			return bare_armed
+		"Shorts":
+			return place in HOME or school
 		"ShirtTucked":
 			return shirt and not jilbab
 		"ShirtLong":  # long sleeves go with the jilbab
@@ -207,7 +214,7 @@ func _cartoon(source: BaseMaterial3D, team: int, look: Dictionary, place: String
 			if guest >= 0:
 				tint = GUEST_TOPS[guest % GUEST_TOPS.size()]
 			else:
-				tint = SHIRTS[team] if place == "kampung" else SHIRT_WHITE
+				tint = SHIRTS[team] if place in HOME else SHIRT_WHITE
 		"shorts":
 			tint = UNIFORMS[team] if place == "sekolah" else look.shorts
 		"skirt":

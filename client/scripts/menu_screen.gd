@@ -15,7 +15,8 @@ const Ui := preload("res://scripts/art/ui_style.gd")
 const Signs := preload("res://scripts/art/signs.gd")
 const MapPicker := preload("res://scripts/art/map_picker.gd")
 const MOTTOS := {"kampung": "main di lapangan kampung, seperti dulu.",
-	"sekolah": "main di halaman sekolah, seperti dulu.", "stulo": "main di Stulo Pacil, sehabis kelas."}
+	"sekolah": "main di halaman sekolah, seperti dulu.", "stulo": "main di Stulo Pacil, sehabis kelas.",
+	"nelayan": "main di pantai, sampai perahu pulang."}
 const DESIGN_HEIGHT := 720.0
 
 var play_button: Signs.Press
