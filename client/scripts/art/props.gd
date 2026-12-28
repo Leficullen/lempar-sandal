@@ -16,9 +16,14 @@ const WHITE := Color("f7f3e8")
 
 # --- sandals -----------------------------------------------------------------
 
+## The patterns a footbed can be pressed with.
+const PATTERNS := ["ombak", "titik", "wajik", "garis"]
+
+
 ## A sandal jepit along +X, 0.46 long, centred on its sole, toe turned up a
-## little.
-static func sandal(parent: Node, top: Color, sole: Color, strap: Color) -> MeshInstance3D:
+## little: a foam sole in three layers, a pressed footbed worn where heel and toes
+## rest, and flat rubber straps plugged into it.
+static func sandal(parent: Node, top: Color, sole: Color, strap: Color, pattern := "ombak") -> MeshInstance3D:
 	var k := MeshKit.new()
 	# x, half width: round heel, narrow waist, broad ball, round toe.
 	var shape := [Vector2(-0.23, 0.012), Vector2(-0.222, 0.042), Vector2(-0.198, 0.061), Vector2(-0.16, 0.07),
@@ -29,11 +34,14 @@ static func sandal(parent: Node, top: Color, sole: Color, strap: Color) -> MeshI
 		outline.append(Vector2(p.x, p.y))
 	for i in range(shape.size() - 1, -1, -1):
 		outline.append(Vector2(shape[i].x, -shape[i].y))
+	var under := sole.darkened(0.35)
+	var band := WHITE if top.get_luminance() < 0.75 else sole.lerp(WHITE, 0.7)
 	# inset, height, colour, how far the normal tips upward
-	var layers := [[0.0, -0.022, sole.darkened(0.35), -1.0], [0.85, -0.022, sole.darkened(0.35), -0.9],
-		[0.98, -0.018, sole, -0.5], [1.0, -0.01, sole, 0.0], [0.99, -0.001, sole, 0.0],
-		[0.99, -0.001, top.darkened(0.12), 0.0], [1.0, 0.008, top.darkened(0.08), 0.0],
-		[0.98, 0.016, top, 0.45], [0.93, 0.021, top, 0.9], [0.6, 0.021, top, 1.0], [0.0, 0.021, top, 1.0]]
+	var layers := [[0.0, -0.024, under, -1.0], [0.85, -0.024, under, -0.9],
+		[0.98, -0.02, sole, -0.5], [1.0, -0.012, sole, 0.0], [1.0, -0.004, sole, 0.0],
+		[0.995, -0.004, band, 0.0], [0.995, 0.004, band, 0.0],
+		[1.0, 0.004, top.darkened(0.1), 0.0], [1.0, 0.012, top.darkened(0.08), 0.0],
+		[0.98, 0.019, top, 0.45], [0.94, 0.022, top, 0.9], [0.6, 0.022, top, 1.0], [0.0, 0.022, top, 1.0]]
 	var points := []
 	var normals := []
 	var colors := []
@@ -53,24 +61,113 @@ static func sandal(parent: Node, top: Color, sole: Color, strap: Color) -> MeshI
 		normals.append(row_n)
 		colors.append(layer[2])
 	k.grid(points, normals, colors)
-	# Where heel and toes have worn the foam.
-	k.blob(Vector3(-0.145, 0.02, 0), Vector3(0.048, 0.004, 0.04), top.darkened(0.06))
-	k.blob(Vector3(0.05, 0.02, 0.005), Vector3(0.05, 0.004, 0.047), top.darkened(0.04))
+	_footbed(k, shape, top.darkened(0.17), pattern)
+	# The maker's mark under the heel: LS in an oval of the straps' colour.
+	var edge := []
+	for i in 18:
+		edge.append(Vector3(-0.158 + cos(TAU * i / 18.0) * 0.026, 0.0232, sin(TAU * i / 18.0) * 0.038))
+	k.face(edge, Vector3.UP, strap)
+	var letters := band if strap.get_luminance() < 0.75 else top.darkened(0.15)
+	for line in [[[0, 0], [0, 4], [2.4, 4]], [[6.4, 0.5], [5.6, 0], [4.2, 0], [3.6, 0.7], [4.2, 1.8], [5.8, 2.2], [6.4, 3.2],
+			[5.8, 4], [4.2, 4], [3.5, 3.4]]]:
+		for i in line.size() - 1:
+			var from := Vector3(-0.158 + (2.0 - line[i][1]) * 0.0062, 0.0238, (line[i][0] - 3.2) * 0.0062)
+			var to := Vector3(-0.158 + (2.0 - line[i + 1][1]) * 0.0062, 0.0238, (line[i + 1][0] - 3.2) * 0.0062)
+			var along := (to - from).normalized() * 0.0022
+			var wide := along.cross(Vector3.UP)
+			k.face([from - along - wide, from - along + wide, to + along + wide, to + along - wide], Vector3.UP, letters)
 	var post := Vector3(0.122, 0.022, 0)
-	k.rod(post, post + Vector3(0, 0.034, 0), 0.009, strap)
+	k.lathe(post, [[0.016, 0.0, strap.darkened(0.25)], [0.015, 0.004, strap.darkened(0.25)], [0.008, 0.007, strap],
+		[0.008, 0.034, strap]], 10)
 	for side in [-1.0, 1.0]:
-		var path := []
-		var radii := []
-		var a := post + Vector3(0, 0.036, 0)
-		var b := Vector3(0.066, 0.078, side * 0.05)
-		var c := Vector3(-0.014, 0.018, side * 0.062)
-		for i in 9:
-			var t := i / 8.0
-			path.append(a.lerp(b, t).lerp(b.lerp(c, t), t))
-			radii.append(0.009 + 0.005 * sin(PI * t))
-		k.tube(path, radii, strap, 8)
-	k.blob(post + Vector3(0, 0.038, 0), Vector3(0.014, 0.009, 0.014), strap)
+		var a := post + Vector3(-0.002, 0.037, 0)
+		var b := Vector3(0.064, 0.086, side * 0.052)
+		var c := Vector3(-0.018, 0.02, side * 0.056)
+		_strap(k, a, b, c, side, strap)
+		k.lathe(c + Vector3(0, 0.001, 0), [[0.019, 0.0, strap.darkened(0.25)], [0.018, 0.005, strap.darkened(0.25)],
+			[0.0, 0.006, strap.darkened(0.25)]], 10)  # its plug
+	k.blob(post + Vector3(0, 0.038, 0), Vector3(0.015, 0.008, 0.017), strap, 0.0, 10, 6)
 	return k.node(parent, 0.004)
+
+
+## A flat strap that is widest halfway, with a groove along its middle.
+static func _strap(k: MeshKit, a: Vector3, b: Vector3, c: Vector3, side: float, color: Color) -> void:
+	var points := []
+	var normals := []
+	var colors := []
+	for i in 11:
+		var t := i / 10.0
+		var at := a.lerp(b, t).lerp(b.lerp(c, t), t)
+		var along := (b - a).lerp(c - b, t).normalized()
+		var out := along.cross(Vector3.UP).normalized() * -side
+		var up := out.cross(along).normalized()
+		if up.y < 0.0:
+			up = -up
+		up = (up + out * 0.35 * sin(PI * t)).normalized()
+		out = (out - up * out.dot(up)).normalized()
+		var wide := 0.0085 + 0.0075 * sin(PI * minf(t * 1.1, 1.0))
+		var thick := 0.0055
+		var row := PackedVector3Array()
+		var row_n := PackedVector3Array()
+		for spot in [[-1.0, 0.0], [-0.8, 1.0], [-0.22, 1.0], [0.0, 0.45], [0.22, 1.0], [0.8, 1.0], [1.0, 0.0], [0.8, -1.0], [-0.8, -1.0]]:
+			row.append(at + out * wide * spot[0] + up * thick * spot[1])
+			row_n.append((out * spot[0] + up * spot[1]).normalized())
+		points.append(row)
+		normals.append(row_n)
+		colors.append(color)
+	k.grid(points, normals, colors)
+
+
+## Presses a pattern into the footbed, except where feet have worn it smooth.
+static func _footbed(k: MeshKit, shape: Array, color: Color, pattern: String) -> void:
+	var half := func(x: float) -> float:
+		for i in shape.size() - 1:
+			if x <= shape[i + 1].x:
+				return lerpf(shape[i].y, shape[i + 1].y, (x - shape[i].x) / (shape[i + 1].x - shape[i].x)) * 0.86
+		return 0.0
+	var put := func(x: float, z: float) -> Vector3:
+		return Vector3(x, 0.0232 + _toe_rise(x), z)
+	var free := func(x: float, z: float) -> bool:  # not worn, and inside
+		return absf(z) < half.call(x) and Vector2((x + 0.158) / 0.036, z / 0.048).length() > 1.0
+	# A line of short pieces; those off the footbed are left out.
+	var stroke := func(from: Vector2, to: Vector2, wide: float) -> void:
+		var pieces := maxi(1, int(from.distance_to(to) / 0.011))
+		var across := (to - from).orthogonal().normalized() * wide / 2.0
+		for i in pieces:
+			var p := from.lerp(to, i / float(pieces))
+			var q := from.lerp(to, (i + 1) / float(pieces))
+			if free.call(p.x, p.y) and free.call(q.x, q.y):
+				k.face([put.call(p.x + across.x, p.y + across.y), put.call(q.x + across.x, q.y + across.y),
+					put.call(q.x - across.x, q.y - across.y), put.call(p.x - across.x, p.y - across.y)], Vector3.UP, color)
+	match pattern:
+		"titik":
+			for i in 21:
+				for j in 9:
+					var x := -0.21 + i * 0.021
+					var z := (j - 4.0 + (0.5 if i % 2 else 0.0)) * 0.021
+					if free.call(x, z * 1.08):
+						var dot := []
+						for n in 7:
+							dot.append(put.call(x + cos(TAU * n / 7.0) * 0.0055, z + sin(TAU * n / 7.0) * 0.0055))
+						k.face(dot, Vector3.UP, color)
+		"wajik":  # diamonds
+			for i in 17:
+				var x := -0.33 + i * 0.036
+				stroke.call(Vector2(x, -0.09), Vector2(x + 0.18, 0.09), 0.0042)
+				stroke.call(Vector2(x, 0.09), Vector2(x + 0.18, -0.09), 0.0042)
+		"garis":
+			for i in 9:
+				var z := (i - 4) * 0.018
+				stroke.call(Vector2(-0.215, z), Vector2(0.215, z), 0.0055)
+		_:  # waves across
+			for i in 20:
+				var x := -0.215 + i * 0.022
+				var last := Vector2(x, -0.09)
+				for n in range(1, 25):
+					var z := -0.09 + n * 0.0075
+					var next := Vector2(x + 0.006 * sin(z * 150.0), z)
+					stroke.call(last, next, 0.005)
+					last = next
 
 
 ## How far the sole curls up toward the toe.
@@ -208,8 +305,98 @@ static func grass(l: MeshKit, rng: RandomNumberGenerator) -> void:
 			rng.randf_range(0.2, 0.42), 0.04, GREENS[rng.randi() % 3], 0.25, 0.08, 0.25, 3)
 
 
-static func rock(s: MeshKit, size: float, color := Color("8d8275")) -> void:
-	s.blob(Vector3(0, size * 0.3, 0), Vector3(size, size * 0.6, size * 0.8), color, 0.25, 9, 6)
+## A boulder with chiselled faces, lighter on top. `moss` covers that share of
+## its upward faces.
+static func rock(s: MeshKit, size: float, color := Color("8d8275"), moss := 0.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(size * 1000.0) + int(color.r * 255.0)
+	var radii := Vector3(size, size * 0.72, size * 0.82)
+	var middle := Vector3(0, size * 0.32, 0)
+	# The shape is what is left between these cuts, spread evenly round it.
+	var cuts: Array[Plane] = []
+	for i in 15:
+		var up := 1.0 - (i + 0.5) * 2.0 / 15.0
+		var a := i * 2.4 + rng.randf_range(-0.35, 0.35)
+		var ring := sqrt(1.0 - up * up)
+		var out := Vector3(cos(a) * ring, up, sin(a) * ring)
+		var normal := (out / radii).normalized()
+		cuts.append(Plane(normal, (out * radii * rng.randf_range(0.8, 0.98)).dot(normal)))
+	for cut in cuts:
+		var side := cut.normal.cross(Vector3.UP if absf(cut.normal.y) < 0.9 else Vector3.RIGHT).normalized()
+		var along := cut.normal.cross(side)
+		var middle_of := cut.normal * cut.d
+		var corners := []
+		for pair in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			corners.append(middle_of + (side * pair.x + along * pair.y) * size * 3.0)
+		for other in cuts:
+			if other != cut:
+				corners = _cut(corners, other)
+		if corners.size() < 3:
+			continue
+		var heart := Vector3.ZERO
+		for p: Vector3 in corners:
+			heart += p / corners.size()
+		var tone := cut.normal.y * 0.13 + rng.randf_range(-0.05, 0.05)
+		s.face(corners.map(func(p): return p + middle), cut.normal,
+			color.lightened(tone) if tone > 0.0 else color.darkened(-tone * 1.3))
+		if cut.normal.y > 0.35 and rng.randf() < moss:
+			_patch(s, corners, heart, cut.normal, middle, GREENS[1].lerp(color, 0.28), rng)
+		elif size > 0.3 and absf(cut.normal.y) < 0.6 and rng.randf() < 0.6:  # a crack down from an edge
+			var from: Vector3 = corners[0].lerp(corners[1], 0.45)
+			var bend := from.lerp(heart, 0.55) + side * size * 0.07
+			var tip := heart + (heart - from) * 0.15
+			var wide := cut.normal.cross(heart - from).normalized() * size * 0.022
+			var lift := middle + cut.normal * 0.004
+			s.face([from - wide + lift, from + wide + lift, bend + wide * 0.8 + lift, tip + lift, bend - wide * 0.8 + lift],
+				cut.normal, color.darkened(0.42))
+
+
+## The rocks on the field, within the 0.7 m the game treats as solid.
+static func boulders(s: MeshKit, l: MeshKit) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var at := s.xform
+	rock(s, 0.6, Color("8d8275"), 0.8)
+	s.xform = at.translated_local(Vector3(0.4, 0, 0.3))
+	rock(s, 0.32, Color("9a8f80"), 0.4)
+	s.xform = at.translated_local(Vector3(-0.46, 0, 0.34))
+	rock(s, 0.2, Color("7d7468"))
+	for spot in [Vector3(-0.18, 0, 0.6), Vector3(0.12, 0, 0.62), Vector3(0.7, 0, 0.02)]:
+		l.xform = at.translated_local(spot)
+		grass(l, rng)
+
+
+## The part of a flat shape behind a plane.
+static func _cut(corners: Array, plane: Plane) -> Array:
+	var out := []
+	for i in corners.size():
+		var a: Vector3 = corners[i]
+		var b: Vector3 = corners[(i + 1) % corners.size()]
+		var da := plane.distance_to(a)
+		var db := plane.distance_to(b)
+		if da <= 0.0:
+			out.append(a)
+		if (da < 0.0) != (db < 0.0) and not is_equal_approx(da, db):
+			out.append(a.lerp(b, da / (da - db)))
+	return out
+
+
+## An uneven patch over most of a face.
+static func _patch(s: MeshKit, corners: Array, heart: Vector3, normal: Vector3, at: Vector3, color: Color,
+		rng: RandomNumberGenerator) -> void:
+	var points := []
+	var wander := rng.randf() * TAU
+	for i in corners.size():
+		var a: Vector3 = corners[i]
+		var b: Vector3 = corners[(i + 1) % corners.size()]
+		for n in 5:
+			wander += rng.randf_range(0.5, 1.1)
+			points.append(heart.lerp(a.lerp(b, n / 5.0), 0.8 + 0.09 * sin(wander)))
+	for layer in [[1.0, color.darkened(0.12)], [0.66, color.lightened(0.1)]]:
+		var lift: Vector3 = at + normal * (0.02 - 0.012 * layer[0])
+		for i in points.size():
+			s.face([heart + lift, heart.lerp(points[i], layer[0]) + lift,
+				heart.lerp(points[(i + 1) % points.size()], layer[0]) + lift], normal, layer[1])
 
 
 # --- buildings ----------------------------------------------------------------

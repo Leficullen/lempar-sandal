@@ -22,14 +22,16 @@ func _street(w: float, h: float) -> void:
 	var count := int(ceil((w * 2 + 6.0) / ROOM))
 	var left := -count * ROOM / 2.0
 	var first := maxi(0, int((ROOMS.size() - count) / 2.0))
+	var row := Vector3(left + ROOM / 2.0, 0, -h - 3.3)
+	var sign_at := Vector3(-1.35, 2.14, 2.2)  # forward of the eave, over the door
+	_place(func(s, l):  # all in one, as they are always seen together
+		for i in count:
+			SchoolProps.classroom(s, l, ROOMS[(first + i) % ROOMS.size()] == "RUANG GURU", i)
+			s.box(sign_at, Vector3(1.5, 0.36, 0.05), Color("1f5c44"), 0.02)
+			s.xform = s.xform.translated_local(Vector3(ROOM, 0, 0))
+			l.xform = s.xform, row, 0.0, 1.0, false)
 	for i in count:
-		var label: String = ROOMS[(first + i) % ROOMS.size()]
-		var at := Vector3(left + (i + 0.5) * ROOM, 0, -h - 3.3)
-		_place(func(s, _l): SchoolProps.classroom(s, label == "RUANG GURU"), at, 0.0, 1.0, false)
-		# The class sign hangs forward of the eave, over the door.
-		var plate := at + Vector3(-1.35, 2.14, 2.2)
-		_place(func(s, _l): s.box(Vector3.ZERO, Vector3(1.5, 0.36, 0.05), Color("1f5c44"), 0.02), plate, 0.0, 1.0, false)
-		_sign(label, plate + Vector3(0, 0, 0.04))
+		_sign(ROOMS[(first + i) % ROOMS.size()], row + sign_at + Vector3(i * ROOM, 0, 0.04))
 	# The name board on two posts in front of the roof.
 	var board := Vector3(0, 0, -h - 1.35)
 	_place(func(s, _l):
@@ -91,7 +93,7 @@ func _obstacle(o: Dictionary) -> void:
 					s.box(way * 0.55, Vector3(0.16, 0.22, 0.26), Props.RED.darkened(0.15 if i % 2 else 0.0), 0.02,
 						Basis(Vector3.UP, TAU * i / 12.0))
 				for spot in [Vector3(-0.2, 0.05, 0.12), Vector3(0.22, 0.05, 0.08), Vector3(0, 0.4, -0.08)]:
-					SchoolProps.bush(s, l, spot, 0.44, rng)
+					SchoolProps.bush(s, l, spot, 0.44, rng, spot.y > 0.1)
 			"toren":
 				SchoolProps.water_tank(s)
 			"kursi":

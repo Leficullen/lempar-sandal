@@ -221,6 +221,15 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, color
 		[PackedVector3Array([normal, normal]), PackedVector3Array([normal, normal])], [color, color], false)
 
 
+## A flat face with any number of corners, bulging nowhere inwards.
+func face(corners: Array, normal: Vector3, color: Color, sway := 0.0) -> void:
+	var first := _v.size()
+	for p: Vector3 in corners:
+		_vert(p, normal, color, sway)
+	for i in range(1, corners.size() - 1):
+		_tri(first, first + i, first + i + 1)
+
+
 func mesh() -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

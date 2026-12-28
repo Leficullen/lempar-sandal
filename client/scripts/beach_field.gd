@@ -132,9 +132,10 @@ func _obstacle(o: Dictionary) -> void:
 			_place(func(s, l): Beach.pandan(s, l), Vector3(o.x, 0, o.z))
 		"batu":
 			_place(func(s, _l):
-				Props.rock(s, 0.62, Beach.CORAL.darkened(0.12))
-				Props.rock(s, 0.3, Beach.CORAL)
-				s.xform = s.xform.translated_local(Vector3(0.34, 0, 0.26))
-				Props.rock(s, 0.34, Beach.CORAL.darkened(0.22)), Vector3(o.x, 0, o.z))
+				Props.rock(s, 0.6, Beach.CORAL.darkened(0.2))
+				s.xform = s.xform.translated_local(Vector3(0.4, 0, 0.28))
+				Props.rock(s, 0.32, Beach.CORAL.darkened(0.08))
+				s.xform = s.xform.translated_local(Vector3(-0.86, 0, 0.06))
+				Props.rock(s, 0.2, Beach.CORAL.darkened(0.28)), Vector3(o.x, 0, o.z))
 		_:
 			super(o)

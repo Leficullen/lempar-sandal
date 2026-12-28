@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	main.hud.hide()
-	main.hud.set_map("nelayan")
+	main.hud.map = "nelayan"
 	main._dress_menu()
 	# The same moment in all of them.
 	var stage: Node = main.stage

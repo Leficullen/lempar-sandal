@@ -117,10 +117,7 @@ func _obstacle(o: Dictionary) -> void:
 			"pisang":
 				Props.banana(s, l, 5)
 			"batu":
-				Props.rock(s, 0.62)
-				Props.rock(s, 0.3, Color("7d7468"))
-				s.xform = s.xform.translated_local(Vector3(0.34, 0, 0.26))
-				Props.rock(s, 0.34, Color("9a8f80"))
+				Props.boulders(s, l)
 			_:
 				Props.drum(s)
 	_place(make, Vector3(o.x, 0, o.z))
