@@ -79,7 +79,7 @@ A match ends with the best child of each team, the MVPs, and then what everyone 
   tiered seats.
 - 🎶 **Original music** in the spirit of angklung, suling and kendang, which picks up when time runs short.
 - 📣 **Comic shouts**: *SYUUT! BRAK! PLAK! MELESET!*
-- 🧒 **Your own child**: hair, skin and shorts, picked under *Anakku*. Others see it too.
+- 🧒 **Your own child**: hair, skin, shorts and one of eight sandals to throw, picked under *Anakku*. Others see it too.
 - 🤖 **Bots** that fill empty places and take over when a friend drops. Playing alone,
   your rivals are *Santai*, *Biasa* or *Jago*.
 - ⚔️ **Cari Lawan**: 3 vs 3 against strangers, six real players and no bots.

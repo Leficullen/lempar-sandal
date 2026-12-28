@@ -55,7 +55,7 @@ change `Version` there and `VERSION` in `online_session.gd` together.
   and gives them a room without a host, on a random map. People who do not answer in
   time leave the queue; the others keep their place at the front. Such a match closes
   a minute after its end. `/waiting` tells the menu how many are looking.
-- A child's look is three small numbers (hair, skin, shorts) and a phrase is a number
+- A child's look is four small numbers (hair, skin, shorts, sandal) and a phrase is a number
   from a fixed list, so nothing anyone types except a nickname reaches other players.
 
 WebSocket runs over TCP, so packet loss causes stalls that UDP would avoid.
@@ -72,6 +72,16 @@ textures laid over the skin colour, seven expressions each for boys and girls;
 `kid.gd` picks one from the movement being played, a hit or a sandal flying past,
 and makes the children blink. A two-tone shader and an outline pass
 (`client/shaders`) draw them.
+
+The body and the clothes are shaped by two scripts beside it. `scripts/skin.py` gives
+the limbs their calves, kneecaps, ankles and elbows and paints what belongs on skin:
+nails, creases, rosier knees and knuckles. `scripts/clothes.py` sews the T-shirts,
+shorts and trousers from tubes wider than the body and lets Blender's cloth physics
+hang them on it, so the gap and the folds are those of loose cloth; then it turns the
+edges in and paints the collar, seams, stitches and the shade in the folds. All these
+pictures are near white and tinted by the game. A mesh of a child has room for three.
+Under a skirt the children wear closer shorts, as wide ones come through it, and arms
+and legs under long clothes are not drawn.
 
 What a child does is decided by the client in `kid.gd`, from the snapshot and
 the match events: which movement plays, leaning into turns, following the sandal
@@ -111,6 +121,10 @@ The sandals, plants, buildings and props are meshes built in code at start-up
 them out from the match's field size and obstacles, merging what it can into few
 meshes; the bamboo grove is drawn with `MultiMesh`. `sandal_view.gd` draws the
 sandals from the simulation's state and events and never decides a hit. The
+thrown one takes the design of whoever holds it or threw it last (`looks.gd`); none
+of the eight is cream like the stack or brown like the ground, so that it can always
+be told apart and found. Their pictures on the *Anakku* board come from
+`scripts/sandal_pictures.gd`; run it again when a design changes. The
 screens are built in code too (`hud.gd`, `art/ui_style.gd`). Sounds are WAV
 files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
 
@@ -118,7 +132,7 @@ files made by `scripts/make_sounds.py`; `sounds.gd` plays them.
 and bots get none of it: a cursor over a child means that child's feet, and an aim
 within 8° of an enemy turns half way ahead of where they are running.
 
-A child has about 17,000 vertices. To keep draw calls down with 14 of them,
+A child has about 22,000 vertices. To keep draw calls down with 14 of them,
 `client/import/join_child.gd` joins the model's parts as Godot imports it: a child
 is a body, an outfit and the hair, each drawn once and outlined once. The red of a
 point's colour says which part it came from, and `toon.gdshader` looks up that

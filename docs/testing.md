@@ -145,3 +145,21 @@ The first load downloads about 48 MB before compression.
 
 Since these checks, the game has also been played online with friends, whose
 feedback led to the auto pickup, the tutorial and the connection fixes.
+- The new beach house, rocks, bushes, palms, classrooms and sandals, and choosing a
+  sandal. In headless Chrome on an M5 Mac, *Bagus*, 1280 x 720, 3 vs 3, before and
+  after: Kampung 298 and 300 draw calls, 450,000 and 453,000 triangles; Sekolah 334
+  and 318, 466,000 and 510,000; Nelayan 285 and 285, 204,000 and 262,000; 60 frames a
+  second throughout. The eight sandals beside a stack sandal on the ground of those
+  three maps, from the match camera: a brown one could hardly be seen on Kampung, so
+  it became purple. By script: choosing with the mouse and by touch at 844 x 390, the
+  choice kept after a reload, thrown in a solo match, and another player's sandal seen
+  in a private room. Not tried: a real phone.
+- The children's new bodies and loose clothes. Rendered in the game's own look: every
+  map's outfits and all 29 movements, each at one or a few moments, until no skin came
+  through the clothes. In headless Chrome on an M5 Mac, *Bagus*, 1280 x 720, 3 vs 3,
+  before and after: Kampung 300 and 302 draw calls, 453,000 and 494,000 triangles;
+  Sekolah 318, 510,000 and 549,000; Nelayan 285, 262,000 and 305,000; 60 frames a second
+  throughout. A child went from 18,400 to 22,300 vertices,
+  and the game's files grew by 0.8 MB. Choosing a child with the mouse and by touch, and
+  a solo throw, without errors. A child in a skirt shows bare knees when sitting,
+  as before. Not tried: a real phone, or 14 children at once.
