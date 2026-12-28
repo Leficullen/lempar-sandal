@@ -4,7 +4,7 @@ Target: desktop browsers, keyboard and mouse. Hosting: the owner's home server.
 
 ```
 server/game        match rules, physics, bots (pure Go, deterministic)
-server/room        online rooms and lobby
+server/room        online rooms, lobby and the queue for strangers
 server/cmd/server  web files, /ws and /healthz; one goroutine per room
 server/cmd/wasm    exposes server/game to the web page for solo play
 server/cmd/webserve  static file server for solo testing only
@@ -51,6 +51,13 @@ change `Version` there and `VERSION` in `online_session.gd` together.
 - Each player holds a token that gets the same child back after a reload or a
   dropped connection. A room with nobody in it closes after two minutes.
 
+- The queue (`server/room/queue.go`) gathers six people, asks whether they are ready
+  and gives them a room without a host, on a random map. People who do not answer in
+  time leave the queue; the others keep their place at the front. Such a match closes
+  a minute after its end. `/waiting` tells the menu how many are looking.
+- A child's look is three small numbers (hair, skin, shorts) and a phrase is a number
+  from a fixed list, so nothing anyone types except a nickname reaches other players.
+
 WebSocket runs over TCP, so packet loss causes stalls that UDP would avoid.
 WebRTC data channels are the fallback if playtests show that is a problem. To
 deploy, one domain serves the static files over HTTPS and `wss://`.
@@ -76,8 +83,9 @@ charge is not sent. `art/screen_fx.gd` washes the screen with colour on big
 moments, and `main.gd` asks the browser to vibrate.
 
 A match says which map it is played on (`map` in its config: `kampung`,
-`sekolah`, `nelayan` or `stulo`), and only the client treats them differently: the sizes,
-obstacles and rules are the simulation's and the same on all of them. In a room the host picks it with
+`sekolah`, `nelayan` or `stulo`). The client draws them; what plays differently, the
+school's extra obstacles and the beach's waves, comes from `MapConfig` in
+`server/game/config.go`. In a room the host picks it with
 a `map` message. A map can be put on hold without removing it: `HELD` in
 `art/map_picker.gd` leaves it off the menu and the lobby (now `stulo`).
 `school_field.gd` extends `field.gd`, and the children are
@@ -87,8 +95,8 @@ close to the kampung's.
 
 `beach_field.gd` draws the fishing village, Kampung nelayan: the sand is the
 kampung's ground shader in other colours, the sea is one quad
-(`sea.gdshader`) and the only things that move by script are the three boats
-afloat. The children wear the kampung's clothes, but the boys swap the T-shirt
+(`sea.gdshader`), whose edge follows the `water` in each snapshot, and the only
+other things that move by script are the three boats afloat. The children wear the kampung's clothes, but the boys swap the T-shirt
 and its print for a singlet, the same shirt cut off at the shoulders.
 
 `stulo_field.gd` draws the student lounge, Stulo Pacil. Its players wear the

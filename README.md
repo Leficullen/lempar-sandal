@@ -43,8 +43,11 @@ defenders win the round by hitting every attacker, or by running out the
 5 vs 5 or 7 vs 7**. The full rules, and where they come from, are in
 [docs/rules.md](docs/rules.md).
 
-> 🎓 **New here?** Press **Latihan** on the menu. It teaches one move at a time,
-> and you cannot lose it.
+> 🎓 **New here?** Press **Latihan** on the menu. The lesson teaches one move at a
+> time, and the training field drills throwing and dodging at three paces, with
+> your record. You cannot lose either.
+
+A match ends with the best child of each team, the MVPs, and then what everyone did.
 
 <img src="docs/readme/divider.svg" alt="" width="100%">
 
@@ -66,18 +69,22 @@ defenders win the round by hitting every attacker, or by running out the
 - 🩴 **Real sandal jepit physics**: a low arc, a skid across the dirt, a very satisfying clatter.
 - 🏘️ **A kampung to play in**: warung, bunting, a mango tree, benches and oil drums to hide behind.
 - 🏫 **Or the school yard**: classrooms, a flagpole and the kantin, with Merah in
-  primary school (SD) uniform and Biru in junior high (SMP). Same rules and same
-  obstacles. Pick it at the bottom of the menu.
+  primary school (SD) uniform and Biru in junior high (SMP). Hedges, a water
+  tank and chairs give almost twice as much to hide behind.
 - 🌊 **Or Kampung nelayan**: a fishing village beach with *jukung* boats on a
   moving sea, coconut palms, stilt houses, nets and fish drying, the boys in
-  singlets. Same rules again.
+  singlets. Every 15 seconds a wave runs up the far side and slows whoever walks in it.
 - 💻 **Stulo Pacil** *(on hold for now)*: the student lounge at Fasilkom UI, with Merah in the
   faculty's white jacket, Biru in the blue one, and students looking on from the
   tiered seats.
 - 🎶 **Original music** in the spirit of angklung, suling and kendang, which picks up when time runs short.
 - 📣 **Comic shouts**: *SYUUT! BRAK! PLAK! MELESET!*
-- 🤖 **Bots** that fill empty places and take over when a friend drops.
+- 🧒 **Your own child**: hair, skin and shorts, picked under *Anakku*. Others see it too.
+- 🤖 **Bots** that fill empty places and take over when a friend drops. Playing alone,
+  your rivals are *Santai*, *Biasa* or *Jago*.
+- ⚔️ **Cari Lawan**: 3 vs 3 against strangers, six real players and no bots.
 - 🌐 **Private rooms** with a 5-letter code. The Go server is the referee.
+- 💬 **Quick chat** online: *Oper! Awas! Ayo susun! Mantap! Maaf! Wkwkwk*.
 
 ## Controls
 
@@ -91,6 +98,7 @@ defenders win the round by hitting every attacker, or by running out the
 | Click an enemy standing still | Throw at them |
 | Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
 | Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
+| 1 to 6, or the speech bubble at the top | Say a phrase (online) |
 | Esc, or the button at the top right | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |
 | M, or the speaker on the menu | All sound on or off (remembered) |
@@ -100,7 +108,7 @@ While you hold the sandal in a chase, a throw aimed close to an enemy is turned
 toward them, partly ahead of where they are running. Bots get no such help.
 
 The pause screen sets music and effects separately: on, quiet or off. The graphics
-are set there or on the main menu, beside the speaker, on a board that shows a
+are set under *Pengaturan*, there or on the main menu, on a board that shows a
 picture of each level: *Ringan* is for slower devices, with a softer picture,
 simpler shadows and no outlines or grass; *Sedang* has everything, a little less
 sharp; *Bagus* is sharp; and *Mantap* adds evening light, thick grass, falling
@@ -130,6 +138,9 @@ Hold it sideways. Buttons appear only when they can be used.
 | SUSUN (hold) | Rebuild the stack |
 | HINDAR | Dodge |
 
+*Pengaturan*, then *Atur Tombol*, lets you drag each button where you want it and
+make it bigger or smaller. LEMPAR and HINDAR share one place.
+
 Phones vibrate when you are hit, when the stack falls and on other big moments.
 This needs a browser with the Vibration API, such as Chrome on Android. iPhone
 and iPad browsers do not have it.
@@ -138,6 +149,14 @@ Adding `?touch=1` to the address shows these on a computer, and `?fps=1` shows t
 frame rate on any device.
 
 </details>
+
+## Cari lawan ⚔️
+
+Choose **Cari Lawan** to play 3 vs 3 against whoever else is looking. Everybody in
+it is a real player, so it waits until six people are there; meanwhile you can play
+against bots, and the game calls you. Everyone then has 12 seconds to press **Siap**.
+The place is random. A bot takes over a child only if its player leaves during the
+match.
 
 ## Main bareng 👫
 
@@ -191,8 +210,8 @@ flowchart LR
 
 | Folder | What lives there |
 |---|---|
-| `server/game` | Rules, physics, bots; tuning values in `config.go`; the lesson in `lesson.go` |
-| `server/room`, `server/cmd/server` | Online rooms and lobby; the WebSocket and web server |
+| `server/game` | Rules, physics, bots; tuning values in `config.go`; the lesson in `lesson.go`; the training field in `practice.go` |
+| `server/room`, `server/cmd/server` | Online rooms, lobby and queue; the WebSocket and web server |
 | `client` | The Godot project |
 | `scripts` | Builds the web game, the character model, the music, the sounds and the art |
 | `docs` | [Rules](docs/rules.md) · [Architecture](docs/architecture.md) · [Assets](docs/assets.md) · [Testing](docs/testing.md) · [Visual plan](docs/visual-plan.md) · [Multiplayer plan](docs/multiplayer-plan.md) · [Deployment](docs/deployment.md) |
@@ -204,7 +223,6 @@ cd server && go test ./...
 ## Still to do
 
 - [ ] Check capacity on the deployed server
-- [ ] Difficulty settings
 - [ ] Gamepad controls
 
 ## Makasih 🙏

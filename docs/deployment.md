@@ -104,6 +104,7 @@ Each server flag can be set as an environment variable in Coolify.
 | Variable | Image default | Meaning |
 |---|---|---|
 | `LEMPAR_MAX_ROOMS` | 5 | Rooms open at once, lobbies included |
+| `LEMPAR_MAX_MATCHES` | 2 | Matches between strangers (Cari Lawan) at once, besides the rooms |
 | `LEMPAR_PER_ADDRESS` | 20 | Connections from one address |
 | `LEMPAR_ROOMS_PER_ADDRESS` | 2 | Rooms one address may have created |
 | `LEMPAR_CLIENT_IP_HEADER` | `CF-Connecting-IP` | Where the player's address is |

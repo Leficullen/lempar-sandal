@@ -125,6 +125,18 @@ fills a running server with players; see [capacity](deployment.md#capacity).
   is the limit, a frame went from 6.2 ms to 3.7. Painting it held up headless Chrome by
   about 0.05 s at the start of a match. Also by script: changing map and level
   quickly. Not timed on a phone.
+- Own child, rivals' levels, MVPs and numbers, the two maps' rules, the queue, phrases,
+  names of both teams, movable buttons and the training field. `go test`, also with the
+  race detector for the rooms; of matches between bots, *Santai* wins the fewest and
+  *Jago* the most. In headless Chrome on an M5 Mac: every menu board; whole solo
+  matches on Nelayan (3 vs 3) and Sekolah (7 vs 7), fast-forwarded; a match from the
+  queue with two pages, one an emulated phone, and four scripted players, to its end
+  and into the next search; not pressing *Siap*; the server stopping during a search; a
+  private room with two scripted friends, one leaving, and a reload; the lesson's
+  first two steps. On the emulated phone, buttons moved, resized and kept after a
+  reload, then four throws with the moved button, all counted. The sea on *Mantap* and
+  *Ringan* at 60 frames a second. Not tried: a real phone, six real people, waves over
+  a slow connection, or how the levels feel to a person.
 - **Not checked:** a phone since then, a phone simulator, game feel, how the sounds
   sound in play (nothing here can listen), slower computers, Chrome, Edge, Firefox or Safari, passing and dodging
   through the UI, or a throw by a defending human.

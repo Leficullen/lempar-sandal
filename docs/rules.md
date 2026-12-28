@@ -47,6 +47,37 @@ If level after 6 rounds, each team attacks once more. If still level, the lower
 total rebuild time across successful rounds wins. If that is equal too
 (including no successful rebuild by either), the match is a draw.
 
+## Places
+
+| Place | What is different |
+|---|---|
+| Kampung | Nothing: the plain rules |
+| Sekolah | Six more things to hide behind: three hedges, a water tank and two chairs |
+| Nelayan | Every 15 s a wave covers the far side of the field for about 6 s. Whoever walks in it goes at half speed; a dodge leaps over it. The stack stays dry |
+
+## Best of the team
+
+After a match the best child of each team is named, by points:
+
+| Deed | Points |
+|---|---|
+| **Kena**: an attacker knocked out | 3 |
+| **Roboh**: the stack knocked down | 3 |
+| **Susun**: a sandal put back | 2 |
+| **Umpan**: a pass whose receiver then hits someone | 2 |
+| **Hindar**: a throw dodged from close by | 1 |
+
+Level on points, more hits wins, then more sandals put back. A team in which nobody
+did anything has no best player. What a bot did while standing in for someone counts
+for that child.
+
+## Rivals
+
+In solo play the other team's bots are *Santai*, *Biasa* or *Jago*. They differ in
+how straight they throw, how long they wait and how often and how fast they dodge;
+nobody runs faster or throws harder. Your own team's bots always play as *Biasa*,
+and so do all bots online.
+
 ## Deterministic resolution
 
 The simulation runs at 60 ticks per second. Within one tick the order is: inputs,

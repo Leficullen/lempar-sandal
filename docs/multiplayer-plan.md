@@ -163,5 +163,5 @@ on the server that is not committed.
 
 ## Not in this plan
 
-Matchmaking with strangers, accounts, rankings, chat, touch and gamepad
-controls, and more than one server.
+Accounts, rankings, free-text chat, gamepad controls, and more than one server.
+(Matchmaking with strangers, quick phrases and touch controls were added later.)
