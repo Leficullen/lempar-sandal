@@ -70,6 +70,7 @@ class Lettering extends Control:
 	var value := ""
 	var cap := 60.0  # height of a capital
 	var fill := CREAM
+	var printed := false  # flat, without the shadow
 
 	func _init(text: String, height: float, color: Color) -> void:
 		value = text
@@ -118,10 +119,11 @@ class Lettering extends Control:
 		var strokes := _strokes()
 		var width := cap * WEIGHT
 		var rimmed := width + cap * RIM * 2.0
-		draw_set_transform(Vector2(0, cap * DROP))
-		for s in strokes:
-			_stroke(s, rimmed, Color(0.1, 0.05, 0.02, 0.45))
-		draw_set_transform(Vector2.ZERO)
+		if not printed:
+			draw_set_transform(Vector2(0, cap * DROP))
+			for s in strokes:
+				_stroke(s, rimmed, Color(0.1, 0.05, 0.02, 0.45))
+			draw_set_transform(Vector2.ZERO)
 		for s in strokes:
 			_stroke(s, rimmed, INK)
 		for s in strokes:

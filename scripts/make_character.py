@@ -37,6 +37,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS = os.path.join(ROOT, "client", "models")
 OUT = os.path.join(MODELS, "anak.glb")
 ANIMATIONS_GLB = os.path.join(ROOT, "assets-src", "UAL1_Standard.glb")
+SHIRT_PRINT = os.path.join(ROOT, "scripts", "shirt_print.png")
 FPS = 30
 
 SKIN = (0.77, 0.54, 0.39)  # the game tints this per child
@@ -44,7 +45,6 @@ SKIN_DARK = (0.68, 0.45, 0.32)
 HAIR = (0.060, 0.045, 0.050)
 SHORTS_COLOR = (1.0, 0.96, 0.87)
 SHIRT_COLOR = (0.75, 0.10, 0.08)  # the game overrides this with the team colour
-PRINT_TEXT = "17 AGUSTUS"
 HEAD_LIFT = 11.0  # degrees
 
 # How much of each body part's thickness to keep (1 = unchanged).
@@ -295,42 +295,11 @@ def slim(objects, rig):
             v.co += move
 
 
-def render_text(text, folder, fill):
-    """Renders white lettering on a transparent background."""
-    scene = bpy.data.scenes.new("print")
-    curve = bpy.data.curves.new("t", "FONT")
-    curve.body, curve.size = text, 1.0
-    curve.align_x, curve.align_y = "CENTER", "CENTER"
-    curve.offset = 0.022  # heavier strokes
-    obj = bpy.data.objects.new("t", curve)
-    white = bpy.data.materials.new("ink")
-    white.use_nodes = True
-    nodes = white.node_tree.nodes
-    emit = nodes.new("ShaderNodeEmission")
-    white.node_tree.links.new(emit.outputs[0], nodes["Material Output"].inputs[0])
-    curve.materials.append(white)
-    cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
-    scene.collection.objects.link(obj)
-    text_width = max(v.co.x for v in bpy.data.meshes.new_from_object(obj).vertices) * 2
-    cam.data.type, cam.data.ortho_scale = "ORTHO", text_width / fill
-    cam.location = (0, 0, 5)
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.render.film_transparent = True
-    scene.view_settings.view_transform = "Standard"
-    scene.render.resolution_x, scene.render.resolution_y = 1024, 512
-    scene.render.filepath = os.path.join(folder, "lettering.png")
-    bpy.ops.render.render(write_still=True, scene=scene.name)
-    path = scene.render.filepath
-    bpy.data.scenes.remove(scene)
-    return path
-
-
 def make_print(shirt, rig, folder):
-    """A thin copy of the chest faces carrying the lettering."""
-    z = rig.data.bones["spine_03"].head_local.z + 0.055
-    width, height = 0.42, 0.21  # the canvas; the text is 0.135 wide
+    """A thin copy of the chest faces carrying the print, which
+    scripts/make_shirt_print.gd draws."""
+    z = rig.data.bones["spine_03"].head_local.z + 0.075
+    width, height = 0.27, 0.18  # the picture's size on the shirt
     copy = shirt.copy()
     copy.data = shirt.data.copy()
     copy.name = "Print"
@@ -341,7 +310,7 @@ def make_print(shirt, rig, folder):
 
     def on_chest(face):
         c = face.calc_center_median()
-        return face.normal.y < -0.25 and c.y < 0 and abs(c.x) < 0.15 and abs(c.z - z) < 0.055
+        return face.normal.y < -0.25 and c.y < 0 and abs(c.x) < 0.13 and abs(c.z - z) < 0.09
 
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not on_chest(f)], context="FACES")
     bm.normal_update()
@@ -354,7 +323,7 @@ def make_print(shirt, rig, folder):
             loop[uv].uv = ((co.x + width / 2) / width, (co.z - z + height / 2) / height)
     bm.to_mesh(copy.data)
     bm.free()
-    image = new_image("print", load_pixels(render_text(PRINT_TEXT, folder, 0.135 / width), 1024), folder)
+    image = new_image("print", load_pixels(SHIRT_PRINT, 1024), folder)
     set_material(copy, material("print", image, cutout=True, clamp=True))
     return copy
 
