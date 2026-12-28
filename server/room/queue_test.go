@@ -60,7 +60,7 @@ func enter(q *Queue, n int) []*caller {
 	var all []*caller
 	for range n {
 		c := &caller{}
-		c.ticket = q.Enter(c, "Budi", []int{1, 2, 3})
+		c.ticket = q.Enter(c, "Budi", []int{1, 2, 3, 3})
 		all = append(all, c)
 	}
 	return all
@@ -95,7 +95,7 @@ func TestTheQueueStartsAMatchOfPeopleOnly(t *testing.T) {
 	people[0].ticket.runner.Do(func(r *Room) {
 		for _, m := range r.members {
 			teams[m.Team]++
-			if len(m.Look) != 3 {
+			if len(m.Look) != 4 {
 				t.Errorf("the look was lost: %v", m.Look)
 			}
 		}
@@ -253,15 +253,15 @@ func TestReadyMadePhrases(t *testing.T) {
 }
 
 func TestLooksReachTheOthersIfTheyCanBeDrawn(t *testing.T) {
-	r := New("ABCDE", 3)
-	for _, look := range [][]int{{7, 4, 7}, {8, 0, 0}, {0, 0}, {0, -1, 0}, nil} {
+	r := New("ABCDE", 5)
+	for _, look := range [][]int{{7, 4, 7, 7}, {8, 0, 0, 0}, {0, 0, 0, 8}, {0, 0, 0}, {0, -1, 0, 0}, nil} {
 		if _, err := r.Join(&fake{events: map[string]int{}}, "", "", "", look...); err != nil {
 			t.Fatal(err)
 		}
 	}
 	last := join(t, r, "", "")
 	for i, m := range last.room.Members {
-		if (len(m.Look) == 3) != (i == 0) {
+		if (len(m.Look) == 4) != (i == 0) {
 			t.Errorf("member %d looks like %v", i, m.Look)
 		}
 	}

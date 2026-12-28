@@ -28,8 +28,9 @@ const (
 	resultTime = 60 * game.TickRate // a match from the queue closes this long after its end
 )
 
-// What a child can look like: hair, skin and shorts, as the client numbers them.
-var lookChoices = [3]int{8, 5, 8}
+// What a child can look like: hair, skin, shorts and the sandal they throw, as
+// the client numbers them.
+var lookChoices = [4]int{8, 5, 8, 8}
 
 // Conn is one player's connection. Send must not block.
 type Conn interface {

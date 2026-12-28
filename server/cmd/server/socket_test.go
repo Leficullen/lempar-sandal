@@ -108,7 +108,7 @@ func TestTheQueueOverTheWire(t *testing.T) {
 	var all []player
 	for i := range 6 {
 		p := dial(t, server)
-		p.send(map[string]any{"t": "hello", "v": room.Version, "name": "A", "look": []int{1, 1, 1}})
+		p.send(map[string]any{"t": "hello", "v": room.Version, "name": "A", "look": []int{1, 1, 1, 1}})
 		p.send(map[string]any{"t": "queue"})
 		if i < 5 {
 			p.until("queue", nil)
