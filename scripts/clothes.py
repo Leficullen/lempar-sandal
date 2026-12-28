@@ -551,7 +551,7 @@ def paint_cloth(kit, obj, size, folder, marks):
     values = np.concatenate([first.reshape(-1, 3), hollows(obj)], axis=1)
     laid, covered = spread(obj, size, values)
     fold = np.clip(laid[..., 3] / 0.0035, -1, 1)
-    shade = 1.0 - 0.30 * np.clip(fold, 0, 1) + 0.035 * np.clip(-fold, 0, 1)
+    shade = 1.0 - 0.11 * np.clip(fold, 0, 1) + 0.035 * np.clip(-fold, 0, 1)
     dark = np.clip(marks(laid[..., 0], laid[..., 1], laid[..., 2]), 0, 1)
     shade = np.where(covered, shade * (1 - dark), 0.96)
     px = bleed(np.repeat(shade[..., None], 3, axis=2), covered)
