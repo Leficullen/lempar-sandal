@@ -13,7 +13,10 @@ import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
+
+import clothes
 
 # Places in the colour strip.
 TEAM, BLACK, COLLAR, GOLD, WHITE = range(5)
@@ -177,15 +180,6 @@ def make_belt(name, rig, shirt, under, mat):
     return mesh_object(name, rig, verts, grid_faces(4, n), mat, weights)
 
 
-def make_tucked_shirt(kit, shirt, shorts):
-    copy = shirt.copy()
-    copy.data = shirt.data.copy()
-    copy.name = "ShirtTucked"
-    bpy.context.collection.objects.link(copy)
-    kit.cut_below(copy, waist_height(shorts) - 0.006)
-    return copy
-
-
 def make_tie(rig, shirt, mat):
     surface = Surface(shirt, rig)
     neck = rig.data.bones["neck_01"].head_local.z
@@ -263,40 +257,10 @@ def make_shoes(kit, rig, body, shoe_mat, sock_mat):
     return [bpy.data.objects["Shoes"], bpy.data.objects["Socks"]]
 
 
-def make_long_shirt(kit, rig, body, shirt):
-    """The tucked shirt with long sleeves, for the children in a jilbab. It is one
-    mesh with one material, so it costs no more to draw than the short one."""
-    out = copy_of(shirt, "ShirtLong")
-    sleeves = make_sleeves(rig, body, shirt, shirt.data.materials[0])
-    uv = sleeves.data.uv_layers.new(name=out.data.uv_layers[0].name)
-    for loop in uv.data:
-        loop.uv = plain_uv(rig, shirt)  # one even spot of the shirt's folds
-    return kit.join([out, sleeves])
-
-
-def plain_uv(rig, shirt):
-    """A place on the shirt's texture as light as its short sleeves are on the
-    whole."""
-    image = next(n.image for n in shirt.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
-    width, height = image.size
-    pixels = image.pixels[:]
-    weights = Surface(shirt, rig).weights
-    layer = shirt.data.uv_layers[0].data
-    found = []
-    for loop in shirt.data.loops:
-        w = weights[loop.vertex_index]
-        if w and max(w, key=w.get).startswith("upperarm"):
-            u, v = layer[loop.index].uv
-            x, y = int(u % 1.0 * (width - 1)), int(v % 1.0 * (height - 1))
-            found.append((pixels[(y * width + x) * 4], u, v))
-    _, u, v = sorted(found)[len(found) // 2]
-    return u, v
-
-
 def make_sleeves(rig, body, shirt, mat):
-    """Long sleeves: they start inside the T-shirt's
-    short sleeve, as wide as its opening, and end at the wrist. They bend with
-    the arm's own weights, so it does not show through."""
+    """The jacket's sleeves: they start inside a T-shirt's short sleeve, as wide as
+    its opening, and end at the wrist. They bend with the arm's own weights, so it
+    does not show through."""
     skin, cloth = Surface(body, rig), Surface(shirt, rig)
 
     def of_arm(surface, side):
@@ -396,7 +360,7 @@ def make_cap(kit, rig, mat, badge_mat):
     return kit.head_object("Cap", rig, shape.verts, shape.faces, [mat, badge_mat], shape.mats)
 
 
-def make_jilbab(kit, rig, mat):
+def make_jilbab(kit, rig, mat, shirt):
     skull, CHIN = kit.skull, kit.CHIN
     neck = rig.data.bones["neck_01"].head_local.z
 
@@ -418,15 +382,35 @@ def make_jilbab(kit, rig, mat):
     start = len(verts)
     # The drape: from inside the head part out over the shoulders, chest and back.
     drape = ((CHIN + 0.062, 0.092, 0.055, 0.110, 1.0, 0.0), (CHIN + 0.020, 0.092, 0.078, 0.104, 0.7, 0.3),
-             (neck - 0.005, 0.118, 0.108, 0.108, 0.15, 0.85), (neck - 0.055, 0.162, 0.118, 0.140, 0.0, 1.0),
-             (neck - 0.100, 0.150, 0.122, 0.148, 0.0, 1.0))
+             (neck - 0.005, 0.122, 0.110, 0.112, 0.15, 0.85), (neck - 0.030, 0.158, 0.122, 0.136, 0.0, 1.0),
+             (neck - 0.055, 0.178, 0.128, 0.150, 0.0, 1.0),
+             (neck - 0.105, 0.176, 0.134, 0.160, 0.0, 1.0))
+    # It lies on the shirt and moves with it, so no shoulder comes through.
+    under = Surface(shirt, rig)
+    skin = BVHTree.FromPolygons([v.co.copy() for v in shirt.data.vertices], [list(p.vertices) for p in shirt.data.polygons])
     for i, (z, wide, before, behind, head, chest) in enumerate(drape):
+        ring = []
         for k in range(n):
             a = 2 * math.pi * k / n
             dip = 0.035 * max(0.0, math.cos(a)) ** 3 if i == len(drape) - 1 else 0.0
             deep = before if math.cos(a) > 0 else behind
-            verts.append(Vector((wide * math.sin(a), -0.040 - deep * math.cos(a), z - dip)))
-            weights.append({"head": head, "spine_03": chest})
+            p = Vector((wide * math.sin(a), -0.040 - deep * math.cos(a), z - dip))
+            if i > 1:
+                near, normal, _, _ = skin.find_nearest(p)
+                if (p - near).dot(normal) < 0.019:
+                    p = near + normal * 0.019
+                own = under.near(p)
+                total = sum(own.values()) or 1.0
+                ring.append({bone: value / total for bone, value in own.items()})
+            else:
+                ring.append({"spine_03": 1.0})
+            verts.append(p)
+        for k in range(n):  # evened out round the ring, as cloth is stiffer than skin
+            w = {"head": head}
+            for step in range(-7, 8):
+                for bone, value in ring[(k + step) % n].items():
+                    w[bone] = w.get(bone, 0.0) + chest * value / 15
+            weights.append(w)
     faces += [tuple(v + start for v in f) for f in grid_faces(len(drape), n)]
     return mesh_object("Hair_jilbab", rig, verts, faces, mat, weights)
 
@@ -441,8 +425,11 @@ def add(kit, body, rig, meshes):
     neck = rig.data.bones["neck_01"].head_local.z
     pocket = neck - 0.078
 
-    tucked = make_tucked_shirt(kit, shirt, shorts)  # the skirt and belts hug this, not the loose shirt
+    tucked = clothes.tuck(kit, rig, shirt, shorts, "ShirtTucked")  # the skirt and belts hug this, not the loose shirt
     skirt = make_skirt(rig, shorts, tucked, mats["skirt"])
+    under = bpy.data.objects["FitShorts"]  # wide shorts would come through the skirt
+    under.name = "ShortsUnder"
+    kit.set_material(under, mats["skirt"])
     belts = {"boy": make_belt("Belt_boy", rig, tucked, shorts, plain),
              "girl": make_belt("Belt_girl", rig, tucked, skirt, plain)}
     small = [(make_tie(rig, shirt, plain), TEAM)]
@@ -470,6 +457,9 @@ def add(kit, body, rig, meshes):
         bpy.data.objects.remove(piece)
 
     cap = paint(make_cap(kit, rig, plain, plain), plain, TEAM, GOLD)
-    jilbab = make_jilbab(kit, rig, mats["jilbab"])
-    long = make_long_shirt(kit, rig, body, tucked)
-    return meshes + [tucked, long, skirt] + trims + [cap, jilbab]
+    loose = bpy.data.objects["ShirtLong"]
+    long = clothes.tuck(kit, rig, loose, shorts, "ShirtLongTucked")
+    bpy.data.objects.remove(loose)
+    long.name = "ShirtLong"
+    jilbab = make_jilbab(kit, rig, mats["jilbab"], long)
+    return meshes + [tucked, long, skirt, under] + trims + [cap, jilbab]

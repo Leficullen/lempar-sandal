@@ -82,37 +82,6 @@ def arm_point(rig, side, s):
     return point, ((b - a) if d < up else (c - b)).normalized()
 
 
-def make_legs(rig, body, shorts, mat):
-    """Carries the shorts on down to the ankle."""
-    skin, cloth = uniform.Surface(body, rig), uniform.Surface(shorts, rig)
-    n, rows = 20, 14
-    verts, weights, faces = [], [], []
-    for side in ("l", "r"):
-        knee = rig.data.bones["calf_" + side].head_local.copy()
-        ankle = rig.data.bones["foot_" + side].head_local.copy()
-        x_sign = 1 if side == "l" else -1
-        mine = [p for p in skin.verts if p.x * x_sign > 0]
-        theirs = [p for p in cloth.verts if p.x * x_sign > 0]
-        top, end = knee.z + 0.045, ankle.z + 0.012
-        cx0, cy0, wide = uniform.outline_ring(theirs, knee.z - 0.005, 0.018, n, 0.001)
-        first = len(verts)
-        for r in range(rows + 1):
-            z = top + (end - top) * r / rows
-            cx, cy, radii = uniform.outline_ring(mine, z, 0.018, n, 0.014)
-            flare = max(0.0, 1 - (top - z) / 0.16)
-            for k in range(n):
-                a = 2 * math.pi * k / n
-                radius = max(radii[k], 0.043)
-                radius += max(0.0, wide[k] - radius) * flare
-                x = cx + (cx0 - cx) * flare
-                y = cy + (cy0 - cy) * flare
-                p = Vector((x + math.sin(a) * radius, y - math.cos(a) * radius, z))
-                verts.append(p)
-                weights.append(skin.near(p) if r > 3 else cloth.near(p))
-        faces += [tuple(i + first for i in f) for f in uniform.grid_faces(rows + 1, n)]
-    return uniform.mesh_object("Legs", rig, verts, faces, mat, weights)
-
-
 def make_stand(rig, body, mat):
     """The collar's stand round the neck."""
     surface = uniform.Surface(body, rig)
@@ -197,11 +166,11 @@ def edge(name, rig, surface, mat, a, b, wide, off):
 
 def add(kit, body, rig, meshes):
     """Adds the campus clothes. kit is make_character.py's own namespace."""
-    shirt, shorts = bpy.data.objects["Shirt"], bpy.data.objects["Shorts"]
+    shirt, trousers = bpy.data.objects["FitShirt"], bpy.data.objects["Trousers"]
     campus, art_mat = kit.material("campus"), kit.material("art", cutout=True)
     mats = {name: kit.material(name) for name in ("lining", "trim", "trousers", "sneaker")}
     neck = rig.data.bones["neck_01"].head_local.z
-    waist = uniform.waist_height(shorts)
+    waist = uniform.waist_height(trousers)
     top, bottom = neck + ABOVE, waist - 0.004 - BELOW
 
     body_part = uniform.copy_of(shirt, "JacketBody")
@@ -217,7 +186,7 @@ def add(kit, body, rig, meshes):
     jacket = kit.join([body_part, sleeves])
     jacket.name = "Jacket"
 
-    band = uniform.make_belt("JacketBand", rig, jacket, shorts, art_mat)
+    band = uniform.make_belt("JacketBand", rig, jacket, trousers, art_mat)
     for v in band.data.vertices:  # deeper than a belt, and a touch lower
         v.co.z = (waist - 0.004) + (v.co.z - waist) * 2.1
     band.data.update()
@@ -240,14 +209,7 @@ def add(kit, body, rig, meshes):
     edges = kit.join(edges)
     edges.name = "FlapEdges"
 
-    trousers = uniform.copy_of(shorts, "TrousersTop")
-    inflate(trousers, 0.004)
     plain(trousers, mats["trousers"])
-    legs = make_legs(rig, body, trousers, mats["trousers"])
-    legs.data.uv_layers.new(name=trousers.data.uv_layers[0].name)
-    trousers = kit.join([trousers, legs])
-    trousers.name = "Trousers"
-
     shoes, socks = uniform.make_shoes(kit, rig, body, mats["sneaker"], mats["sneaker"])
     shoes.name, socks.name = "Sneakers", "SneakerSocks"
     sneakers = kit.join([shoes, socks])
@@ -262,4 +224,5 @@ def add(kit, body, rig, meshes):
     slacks.name = "Slacks"
     for spare in mats.values():
         bpy.data.materials.remove(spare)
+    bpy.data.objects.remove(shirt)
     return meshes + [jacket, slacks]

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bb8nooaabuh1u"
-path="res://.godot/imported/anak_shirt_folds.png-2ec8f7add141c8c73f7e34cc343c52b5.ctex"
+uid="uid://cspxj2batwko3"
+path="res://.godot/imported/anak_shirtlong_cloth.png-e9173d7bdb91019dcbd3341c5643222e.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "fa5f00d7520bd541b9e60cd27d89c8b9"
+"md5": "28dbaf8a3b0ef853595b4dff574586fc"
 }
 
 [deps]
 
-source_file="res://models/anak_shirt_folds.png"
-dest_files=["res://.godot/imported/anak_shirt_folds.png-2ec8f7add141c8c73f7e34cc343c52b5.ctex"]
+source_file="res://models/anak_shirtlong_cloth.png"
+dest_files=["res://.godot/imported/anak_shirtlong_cloth.png-e9173d7bdb91019dcbd3341c5643222e.ctex"]
 
 [params]
 

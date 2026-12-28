@@ -67,6 +67,9 @@ static func _take(groups: Dictionary, field: Node3D, mesh: MeshInstance3D) -> vo
 	var material: ShaderMaterial = mesh.material_override
 	var parts := _thin(mesh.mesh)
 	for part in parts.size():
+		var tint: Color = material.get_shader_parameter("tints")[part]
+		if tint.a == 0.0:
+			continue
 		var look: Vector4 = material.get_shader_parameter("looks")[part]
 		var picture: int = material.get_shader_parameter("pictures")[part]
 		var overlay = material.get_shader_parameter("overlay") if picture == Kid.OVERLAY else null
@@ -87,7 +90,6 @@ static func _take(groups: Dictionary, field: Node3D, mesh: MeshInstance3D) -> vo
 				Mesh.ARRAY_NORMAL: PackedVector3Array(), Mesh.ARRAY_TEX_UV: PackedVector2Array(),
 				Mesh.ARRAY_COLOR: PackedColorArray(), Mesh.ARRAY_INDEX: PackedInt32Array()}
 		var group: Dictionary = groups[made_of]
-		var tint: Color = material.get_shader_parameter("tints")[part]
 		var moved := {}  # vertex here -> vertex in the group; the unused ones stay
 		for index in parts[part]:
 			var at: int = moved.get(index, -1)

@@ -30,7 +30,9 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
-import jacket  # noqa: E402  (the campus clothes, beside this file)
+import clothes  # noqa: E402  (T-shirts and shorts, beside this file)
+import jacket  # noqa: E402  (the campus clothes)
+import skin  # noqa: E402  (limbs and painted skin)
 import uniform  # noqa: E402  (the school clothes)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,11 +51,7 @@ HEAD_LIFT = 11.0  # degrees
 
 # How much of each body part's thickness to keep (1 = unchanged).
 SLIM = {"pelvis": 0.85, "spine_01": 0.81, "spine_02": 0.81, "spine_03": 0.84, "neck_01": 0.90,
-        "upperarm": 0.79, "lowerarm": 0.80, "thigh": 0.80, "calf": 0.82}
-
-# Lettering baked into the pack's outfit texture, as (left, top, right, bottom)
-# fractions of the image.
-TEXTURE_LOGOS = ((0.19, 0.11, 0.30, 0.17), (0.44, 0.12, 0.63, 0.21), (0.72, 0.15, 0.76, 0.18))
+        "upperarm": 0.82, "lowerarm": 0.83, "thigh": 0.82, "calf": 0.86}
 
 
 # --- textures and materials ------------------------------------------------
@@ -112,27 +110,6 @@ def material(name, image=None, color=(1, 1, 1), cutout=False, clamp=False):
             links.new(tex.outputs["Alpha"], clip.inputs[0])
             links.new(clip.outputs[0], shader.inputs["Alpha"])
     return mat
-
-
-def paint_out_logos(px):
-    h, w = px.shape[:2]
-    plain = np.median(px[int(h * 0.65):, :, :3], axis=(0, 1))
-    for left, top, right, bottom in TEXTURE_LOGOS:
-        # Blender stores images bottom row first.
-        px[int((1 - bottom) * h):int((1 - top) * h), int(left * w):int(right * w), :3] = plain
-    return px
-
-
-def fold_shading(px, strength):
-    """Turns a clothing texture into near-white with only its folds and seams,
-    so that it can be tinted any colour."""
-    lum = px[..., :3] @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
-    covered = lum[lum > 0.03]
-    mid = float(np.median(covered)) if covered.size else 0.5
-    shade = np.clip(1.0 + (lum - mid) / max(mid, 0.1) * strength, 0.55, 1.08)
-    out = np.ones_like(px)
-    out[..., :3] = shade[..., None]
-    return out
 
 
 def set_material(obj, mat):
@@ -203,8 +180,8 @@ def trim_body(body, rig):
             return True
         main = max(bones, key=bones.get)
         if main in torso:
-            return v.co.z < rig.data.bones["neck_01"].head_local.z - 0.035
-        return main.startswith("thigh") and v.co.z > knee + 0.07
+            return v.co.z < rig.data.bones["neck_01"].head_local.z - 0.090
+        return main.startswith("thigh") and v.co.z > knee + 0.13
 
     delete_verts(body, hidden)
 
@@ -237,8 +214,9 @@ def cut_below(obj, z):
     bm.free()
 
 
-def make_clothes(suit, rig):
-    """Splits the bundled outfit into a loose shirt and knee-length shorts."""
+def make_fitted(suit, rig):
+    """Splits the bundled outfit into a close shirt and knee-length shorts, for
+    the campus jacket to be cut from and to wear under the skirt."""
     bake_shape(suit)
     pieces = split_loose(suit)
     waist = rig.data.bones["spine_02"].head_local.z
@@ -253,7 +231,7 @@ def make_clothes(suit, rig):
     shirt_parts = [o for o in pieces if top(o) > waist and bottom(o) > knee]
     pant_parts = [o for o in pieces if o not in shirt_parts]
     shirt, shorts = join(shirt_parts), join(pant_parts)
-    shirt.name, shorts.name = "Shirt", "Shorts"
+    shirt.name, shorts.name = "FitShirt", "FitShorts"
     cut_below(shorts, knee - 0.02)
 
     for obj, base, flare in ((shirt, 0.008, 0.012), (shorts, 0.005, 0.014)):
@@ -328,26 +306,38 @@ def make_print(shirt, rig, folder):
     return copy
 
 
-def dress(body, rig, suit, folder):
+def dress(kit, body, rig, suit, folder):
     bake_shape(body)
-    trim_body(body, rig)
-    set_material(body, material("skin", color=SKIN))
+    inside = body.vertex_groups["body"].index
+    delete_verts(body, lambda v, weights: inside not in weights)  # MakeHuman's helper geometry
+    for mod in list(body.modifiers):
+        if mod.type != "ARMATURE":
+            body.modifiers.remove(mod)
+    fitted = make_fitted(suit, rig)
+    slim([body, *fitted], rig)
+    skin.shape(body, rig)
 
-    cloth = None
-    for node in suit.material_slots[0].material.node_tree.nodes:
-        if node.type == "TEX_IMAGE" and node.image and "normal" not in node.image.name:
-            cloth = paint_out_logos(load_pixels(bpy.path.abspath(node.image.filepath), 1024))
-    shirt, shorts = make_clothes(suit, rig)
-    set_material(shirt, material("shirt", new_image("shirt_folds", fold_shading(cloth, 0.35), folder), SHIRT_COLOR))
-    set_material(shorts, material("shorts", new_image("shorts_folds", fold_shading(cloth, 0.14), folder), SHORTS_COLOR))
-    slim([body, shirt, shorts], rig)
+    # The clothes are hung on the whole body; what they hide of it goes afterwards.
+    shorts = clothes.make_bottoms("Shorts", rig, body)
+    shirt = clothes.make_shirt("Shirt", rig, body, shorts)
+    long_shirt = clothes.make_shirt("ShirtLong", rig, body, shorts, True)
+    trousers = clothes.make_bottoms("Trousers", rig, body, True)
+    trim_body(body, rig)
+    skin.sink_shoulders(body, rig)
+    set_material(body, material("skin", skin.paint(kit, body, rig, 1024, folder), skin.material_colour(SKIN)))
+    skin.name_covered(body, rig)
+    for obj, size, marks, name, color in (
+            (shirt, 1024, clothes.shirt_marks(rig, False), "shirt", SHIRT_COLOR),
+            (long_shirt, 1024, clothes.shirt_marks(rig, True), "shirt_long", SHIRT_COLOR),
+            (shorts, 1024, clothes.bottoms_marks(rig, False), "shorts", SHORTS_COLOR)):
+        set_material(obj, material(name, clothes.paint_cloth(kit, obj, size, folder, marks), color))
+    trousers.data.attributes.remove(trousers.data.attributes["first"])
     printed = make_print(shirt, rig, folder)
-    meshes = [body, shirt, shorts, printed]
-    for obj in meshes:
+    for obj in fitted:
         for mod in list(obj.modifiers):
             if mod.type != "ARMATURE":
                 obj.modifiers.remove(mod)
-    return meshes
+    return [body, shirt, shorts, printed]
 
 
 def make_singlet(rig, shirt):
@@ -1615,9 +1605,10 @@ def main():
     folder = tempfile.mkdtemp(prefix="anak-")
     os.makedirs(MODELS, exist_ok=True)
     body, rig, suit = make_child()
-    meshes = dress(body, rig, suit, folder) + make_heads(rig, folder)
-    meshes = uniform.add(types.SimpleNamespace(**globals()), body, rig, meshes)
-    meshes = jacket.add(types.SimpleNamespace(**globals()), body, rig, meshes)
+    kit = types.SimpleNamespace(**globals())
+    meshes = dress(kit, body, rig, suit, folder) + make_heads(rig, folder)
+    meshes = uniform.add(kit, body, rig, meshes)
+    meshes = jacket.add(kit, body, rig, meshes)
     meshes.append(make_singlet(rig, next(m for m in meshes if m.name == "Shirt")))
     lengths = animate(rig)
     for track in rig.animation_data.nla_tracks:

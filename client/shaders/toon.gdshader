@@ -25,6 +25,9 @@ varying flat int part;
 
 void vertex() {
 	part = int(COLOR.r * 255.0 + 0.5);
+	if (tints[part].a == 0.0) {
+		VERTEX = vec3(0.0);  // skin under long clothes: all in one point, nothing to draw
+	}
 }
 
 void fragment() {

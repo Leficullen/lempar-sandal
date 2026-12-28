@@ -34,8 +34,10 @@ const Looks := preload("res://scripts/looks.gd")
 const HeadLook := preload("res://scripts/art/head_look.gd")
 const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
 	"ready", "knees", "toss"]
-const OUTLINED := ["skin", "face", "hair", "shirt", "shorts", "skirt", "jilbab", "campus", "art", "cap"]
+const OUTLINED := ["skin", "skin_arms", "skin_legs", "face", "hair", "shirt", "shirt_long", "shorts", "skirt", "jilbab", "campus", "art", "cap"]
 const OUTLINE_WIDTH := 0.004
+const LONG_SLEEVED := ["HomeVeil", "SchoolVeil", "Campus", "GuestVeil"]
+const LONG_LEGGED := ["HomeVeil", "Campus", "Guest", "GuestVeil"]
 const PARTS := 5  # at most, in one mesh; as in toon.gdshader
 const OVERLAY := 4  # the place of a face among the pictures
 ## The strip the hairstyles take their colours from: hair, hair ties, the peci
@@ -178,7 +180,7 @@ func setup(team: int, slot: int, place := "kampung", guest := -1, chosen := []) 
 		if what not in ["Body", outfit, "Hair_" + hair] or (guest >= 0 and mesh.name != what):
 			mesh.free()
 		elif mesh.name == what:  # and not only the shape of a shadow
-			mesh.material_override = _cartoon(mesh.mesh.get_meta("parts"), team, look, place, guest)
+			mesh.material_override = _cartoon(mesh.mesh.get_meta("parts"), team, look, place, guest, outfit)
 	_size = Vector3.ONE * 1.12 * look.size
 	scale = _size
 	skeleton.add_child(head_look)
@@ -218,7 +220,7 @@ static func _strip(colours: Array) -> ImageTexture:
 
 
 ## The cartoon material of a joined mesh, its parts coloured for this child.
-func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: int) -> ShaderMaterial:
+func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: int, outfit: String) -> ShaderMaterial:
 	var tints := PackedColorArray()
 	var looks := PackedVector4Array()
 	var pictures := PackedInt32Array()
@@ -236,7 +238,7 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 		var tint: Color = parts[i].tint
 		var texture: Texture2D = parts[i].texture
 		match part:
-			"shirt":
+			"shirt", "shirt_long":
 				if guest >= 0:
 					tint = GUEST_TOPS[guest % GUEST_TOPS.size()]
 				else:
@@ -268,16 +270,16 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 					tint = VEILS[3]
 				elif place == "stulo":
 					tint = VEILS[(guest if guest >= 0 else team * 3) % VEILS.size()]
-			"skin", "skin_dark", "face":
+			"skin", "skin_arms", "skin_legs", "skin_dark", "face":
 				tint = Color(tint.r * look.skin, tint.g * look.skin, tint.b * look.skin)
 		var softness := 0.12
 		var fill := 0.0
 		var shaded := 1.0
-		if part in ["skin", "skin_dark", "face"]:
+		if part.begins_with("skin") or part == "face":
 			softness = 0.6  # a hard edge splits the face
 			fill = 0.45
-		if part in ["skin", "shirt"]:
-			shaded = 0.4  # a soft shadow under the chin
+		if part in ["skin", "skin_arms", "skin_legs", "shirt", "shirt_long", "shorts"]:
+			shaded = 0.4  # a soft shadow under the chin and the shirt's hem
 		if part == "hair":  # soft, or the locks would run into one black shape
 			softness = 0.25
 			fill = 0.35
@@ -292,9 +294,12 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 				textures.append(texture)
 				toon.set_shader_parameter("picture_%d" % textures.size(), texture)
 			pictures[i] = textures.find(texture) + 1
+		var covered: bool = (part == "skin_arms" and outfit in LONG_SLEEVED) or (part == "skin_legs" and outfit in LONG_LEGGED)
+		if covered:
+			tint.a = 0.0  # left out, so that no elbow or knee comes through
 		tints[i] = tint
 		looks[i] = Vector4(softness, fill, shaded, cut)
-		widths[i] = OUTLINE_WIDTH if part in OUTLINED else 0.0
+		widths[i] = OUTLINE_WIDTH if part in OUTLINED and not covered else 0.0
 	toon.set_shader_parameter("tints", tints)
 	toon.set_shader_parameter("looks", looks)
 	toon.set_shader_parameter("pictures", pictures)
