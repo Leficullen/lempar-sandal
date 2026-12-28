@@ -4,12 +4,12 @@ import "github.com/Leficullen/lempar-sandal/server/game"
 
 // Version of the wire protocol. A page built for another version is asked to
 // reload instead of being let in.
-const Version = 4
+const Version = 5
 
 // ClientMessage is anything a browser sends. T names the kind; each kind uses
 // only some of the fields.
 type ClientMessage struct {
-	T     string `json:"t"` // hello, create, join, team, size, map, start, lobby, input, leave, ping
+	T     string `json:"t"` // hello, create, join, queue, yes, team, size, map, start, lobby, input, say, leave, ping
 	V     int    `json:"v"`
 	Name  string `json:"name"`
 	Code  string `json:"code"`
@@ -18,6 +18,8 @@ type ClientMessage struct {
 	Size  int    `json:"size"`
 	Map   string `json:"map"`
 	Team  int    `json:"team"`
+	Look  []int  `json:"look"` // hello: see cleanLook
+	Say   int    `json:"say"`  // which of the ready-made phrases
 	TS    int64  `json:"ts"`
 	Seq   int    `json:"seq"` // input: the sender's own number for it
 	game.Input
@@ -30,6 +32,7 @@ type Member struct {
 	Team   int    `json:"team"`
 	Player int    `json:"player"` // child on the field, -1 in the lobby
 	Online bool   `json:"online"`
+	Look   []int  `json:"look,omitempty"` // how they dressed their child
 }
 
 // Phases of a room.
@@ -53,6 +56,7 @@ type roomMessage struct {
 	Map     string   `json:"map"`
 	Host    int      `json:"host"`
 	Phase   string   `json:"phase"`
+	Public  bool     `json:"public,omitempty"` // made by the queue: nobody is in charge
 	Members []Member `json:"members"`
 }
 
@@ -70,6 +74,30 @@ type snapshotMessage struct {
 	// Ack is [seq, ticks]: the receiver's input the server is applying and for
 	// how many ticks it has, so that their browser knows what S includes.
 	Ack *[2]int `json:"ack,omitempty"`
+}
+
+// sayMessage is one of the phrases, said by the child on the field.
+type sayMessage struct {
+	T      string `json:"t"`
+	Player int    `json:"player"`
+	Say    int    `json:"say"`
+}
+
+// queueMessage tells someone waiting for a match how full the next one is.
+type queueMessage struct {
+	T     string `json:"t"`
+	Found int    `json:"found"`
+	Need  int    `json:"need"`
+	Busy  bool   `json:"busy,omitempty"` // enough people, but no free place on the server
+}
+
+// readyMessage asks whether everybody found is still there.
+type readyMessage struct {
+	T    string  `json:"t"`
+	Yes  int     `json:"yes"` // how many have answered
+	Need int     `json:"need"`
+	Mine bool    `json:"mine"` // whether you have
+	Left float64 `json:"left"` // seconds
 }
 
 type errorMessage struct {
@@ -98,5 +126,6 @@ var (
 	ErrNoRoom   = Error{"noRoom", "Ruang tidak ditemukan."}
 	ErrBusy     = Error{"busy", "Server sedang penuh, coba lagi nanti."}
 	ErrMyRooms  = Error{"myRooms", "Kamu sudah membuat terlalu banyak ruang. Tunggu sebentar."}
+	ErrNotReady = Error{"notReady", "Kamu belum menekan SIAP, jadi dikeluarkan dari antrean."}
 	ErrVersion  = Error{"version", "Versi game sudah berubah. Muat ulang halaman."}
 )

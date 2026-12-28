@@ -23,7 +23,13 @@ const (
 	// introTicks is how long a new match waits while the browsers show its
 	// opening scene, so that nobody throws before everyone can see.
 	introTicks = 4 * game.TickRate
+	phrases    = 6                  // that can be said
+	sayEvery   = game.TickRate      // one phrase a second
+	resultTime = 60 * game.TickRate // a match from the queue closes this long after its end
 )
+
+// What a child can look like: hair, skin and shorts, as the client numbers them.
+var lookChoices = [3]int{8, 5, 8}
 
 // Conn is one player's connection. Send must not block.
 type Conn interface {
@@ -42,6 +48,7 @@ type member struct {
 	seq, ran          int // the latest input's number, and ticks it was applied
 	age               int // ticks since the last input
 	quiet             int // ticks since any message
+	hush              int // ticks until they may say something again
 }
 
 // Room holds the people, and the match while there is one. It is not safe for
@@ -54,8 +61,10 @@ type Room struct {
 	nextID  int
 	host    int
 	match   *game.Match
-	hold    int // ticks left of the opening scene
-	empty   int // ticks with nobody connected
+	hold    int  // ticks left of the opening scene
+	empty   int  // ticks with nobody connected
+	public  bool // made by the queue: no host, no newcomers
+	over    int  // ticks since a public match ended
 
 	late, lateBefore, lateSteps int // worst late step, this second and last
 }
@@ -92,7 +101,8 @@ func (r *Room) Phase() string {
 // matches. token is the joining tab's own and wins over its old connection;
 // spare is one the browser kept from a closed tab, and never pushes out a
 // player who is still connected. During a match a newcomer takes over a bot.
-func (r *Room) Join(conn Conn, name, token, spare string) (int, error) {
+// look is how a newcomer wants their child, if they chose: see cleanLook.
+func (r *Room) Join(conn Conn, name, token, spare string, look ...int) (int, error) {
 	m := r.byToken(token)
 	if old := r.byToken(spare); m == nil && old != nil && !old.Online {
 		m = old
@@ -109,10 +119,14 @@ func (r *Room) Join(conn Conn, name, token, spare string) (int, error) {
 		r.greet(m)
 		return m.ID, nil
 	}
+	if r.public && r.match != nil {
+		return -1, ErrNoRoom // its code is nobody else's business
+	}
 	if len(r.members) >= 2*r.size {
 		return -1, ErrFull
 	}
-	m = &member{Member: Member{ID: r.nextID, Name: cleanName(name, r.nextID), Player: -1, Online: true},
+	m = &member{Member: Member{ID: r.nextID, Name: cleanName(name, r.nextID), Player: -1, Online: true,
+		Look: cleanLook(look)},
 		token: newToken(), conn: conn}
 	r.nextID++
 	if r.count(1) < r.count(0) {
@@ -148,6 +162,14 @@ func (r *Room) Handle(id int, msg ClientMessage) {
 	m.quiet = 0
 	var err error
 	switch msg.T {
+	case "team", "size", "map", "start", "lobby":
+		if r.public {
+			return // the queue has settled all of that
+		}
+	}
+	switch msg.T {
+	case "say":
+		r.say(m, msg.Say)
 	case "input":
 		r.input(m, msg.Seq, msg.Input)
 	case "team":
@@ -201,8 +223,12 @@ func (r *Room) Tick() {
 	r.empty = 0
 	for _, m := range r.members {
 		m.quiet++
+		m.hush = max(m.hush-1, 0)
 	}
 	if r.Phase() != PhaseMatch {
+		if r.public && r.match != nil {
+			r.over++
+		}
 		return
 	}
 	if r.hold > 0 {
@@ -236,8 +262,19 @@ func (r *Room) Tick() {
 	}
 }
 
-// Expired reports that the room has been empty long enough to be dropped.
-func (r *Room) Expired() bool { return r.empty >= emptyLimit }
+// Expired reports that the room has been empty long enough to be dropped, or was
+// for one match that is over.
+func (r *Room) Expired() bool { return r.empty >= emptyLimit || r.over >= resultTime }
+
+// say shows everyone one of the ready-made phrases over the child of m. There is
+// no free text, so there is nothing to moderate.
+func (r *Room) say(m *member, phrase int) {
+	if r.match == nil || m.Player < 0 || phrase < 0 || phrase >= phrases || m.hush > 0 {
+		return
+	}
+	m.hush = sayEvery
+	r.broadcast(sayMessage{"say", m.Player, phrase})
+}
 
 func (r *Room) input(m *member, seq int, in game.Input) {
 	if r.match == nil {
@@ -302,9 +339,14 @@ func (r *Room) start(host *member) error {
 		return ErrNotHost
 	}
 	r.dropOffline()
-	cfg := game.DefaultConfig(r.size)
+	r.begin()
+	return nil
+}
+
+// begin starts a match with everyone in the room.
+func (r *Room) begin() {
+	cfg := game.MapConfig(r.size, r.place)
 	cfg.Seed = uint64(mrand.Uint32())
-	cfg.Map = r.place
 	var humans []int
 	next := [2]int{0, r.size}
 	for _, m := range r.members {
@@ -320,7 +362,6 @@ func (r *Room) start(host *member) error {
 	for _, m := range r.members {
 		r.sendStart(m)
 	}
-	return nil
 }
 
 func (r *Room) backToLobby(m *member) error {
@@ -392,6 +433,9 @@ func (r *Room) dropOffline() {
 // fixHost keeps the host while they are connected, then passes the job to
 // whoever has been in the room longest.
 func (r *Room) fixHost() {
+	if r.public {
+		return // and host stays at -1
+	}
 	if m := r.byID(r.host); m != nil && m.Online {
 		return
 	}
@@ -447,7 +491,7 @@ func (r *Room) broadcastRoom() {
 	for i, m := range r.members {
 		list[i] = m.Member
 	}
-	r.broadcast(roomMessage{"room", r.Code, r.size, r.place, r.host, r.Phase(), list})
+	r.broadcast(roomMessage{"room", r.Code, r.size, r.place, r.host, r.Phase(), r.public, list})
 }
 
 func (r *Room) broadcast(msg any) {
@@ -494,4 +538,18 @@ func cleanName(name string, id int) string {
 		return fmt.Sprintf("Anak %d", id+1)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// cleanLook keeps a look the client can draw, or none at all, which leaves the
+// child as its place in the team has it.
+func cleanLook(look []int) []int {
+	if len(look) != len(lookChoices) {
+		return nil
+	}
+	for i, n := range look {
+		if n < 0 || n >= lookChoices[i] {
+			return nil
+		}
+	}
+	return look
 }

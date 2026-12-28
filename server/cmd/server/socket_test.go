@@ -102,6 +102,51 @@ func TestTwoClientsFinishAMatch(t *testing.T) {
 	}
 }
 
+// Six strangers find each other, play, and one gets back in after a dropped line.
+func TestTheQueueOverTheWire(t *testing.T) {
+	server, hub := serve(t, time.Second/30)
+	var all []player
+	for i := range 6 {
+		p := dial(t, server)
+		p.send(map[string]any{"t": "hello", "v": room.Version, "name": "A", "look": []int{1, 1, 1}})
+		p.send(map[string]any{"t": "queue"})
+		if i < 5 {
+			p.until("queue", nil)
+		}
+		all = append(all, p)
+	}
+	for _, p := range all {
+		p.until("ready", nil)
+		p.send(map[string]any{"t": "yes"})
+	}
+	welcome := all[2].until("welcome", nil)
+	child := all[2].until("start", nil).You
+	if hub.Count() != 1 {
+		t.Fatalf("%d rooms", hub.Count())
+	}
+	all[2].conn.CloseNow()
+	again := dial(t, server)
+	again.hello(map[string]any{"t": "join", "code": welcome.Code, "token": welcome.Token})
+	if got := again.until("start", nil).You; got != child {
+		t.Fatalf("child %d, had %d", got, child)
+	}
+	stranger := dial(t, server)
+	stranger.send(map[string]any{"t": "hello", "v": room.Version, "name": "B"})
+	stranger.send(map[string]any{"t": "join", "code": welcome.Code})
+	if got := stranger.until("error", nil).Code; got != "noRoom" {
+		t.Fatalf("a stranger with the code: %q", got)
+	}
+	resp, err := http.Get(server.URL + "/waiting")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var count struct{ Waiting int }
+	if err := json.NewDecoder(resp.Body).Decode(&count); err != nil || count.Waiting != 0 {
+		t.Fatalf("waiting: %+v %v", count, err)
+	}
+}
+
 func TestRejoinWithToken(t *testing.T) {
 	server, _ := serve(t, time.Second/30)
 	a, b := dial(t, server), dial(t, server)

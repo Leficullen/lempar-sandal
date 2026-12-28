@@ -29,6 +29,7 @@ const (
 // sockets serves the WebSocket endpoint.
 type sockets struct {
 	hub     *room.Hub
+	queue   *room.Queue
 	origins []string // extra hosts allowed to connect, besides the page's own
 	ipFrom  string   // header holding the player's address behind a proxy
 
@@ -41,7 +42,7 @@ type sockets struct {
 
 func newSockets(hub *room.Hub, origins []string, ipFrom string) *sockets {
 	return &sockets{
-		hub: hub, origins: origins, ipFrom: ipFrom,
+		hub: hub, queue: room.NewQueue(hub), origins: origins, ipFrom: ipFrom,
 		perAddress: perAddress, roomsPerAddress: roomsPerAddress,
 		count: map[string]int{}, rooms: map[string]int{},
 	}
@@ -95,14 +96,14 @@ func (s *sockets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(ctx, conn, room.ErrVersion)
 		return
 	}
-	runner, id, err := s.enterRoom(ctx, conn, c, hello.Name, address)
+	place, err := s.enterRoom(ctx, conn, c, hello, address)
 	if err != nil {
 		if e, ok := err.(room.Error); ok {
 			refuse(ctx, conn, e)
 		}
 		return
 	}
-	defer runner.Do(func(r *room.Room) { r.Disconnect(id, c) })
+	defer place.Leave()
 	go write(ctx, conn, c)
 
 	allowance, last := float64(messageBurst), time.Now()
@@ -117,21 +118,42 @@ func (s *sockets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if allowance < 0 {
 			return
 		}
-		if !runner.Do(func(r *room.Room) { r.Handle(id, msg) }) || msg.T == "leave" {
+		if !place.Handle(msg) || msg.T == "leave" {
 			return
 		}
 	}
 }
 
-// enterRoom reads the create or join request that follows hello.
-func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client, name, address string) (*room.Runner, int, error) {
+// place is where a connection's messages go: a room, or the queue.
+type place interface {
+	Handle(room.ClientMessage) bool // false once it is gone
+	Leave()
+}
+
+// seat is someone's place in a room.
+type seat struct {
+	runner *room.Runner
+	id     int
+	c      *client
+}
+
+func (s seat) Handle(msg room.ClientMessage) bool {
+	return s.runner.Do(func(r *room.Room) { r.Handle(s.id, msg) })
+}
+
+func (s seat) Leave() { s.runner.Do(func(r *room.Room) { r.Disconnect(s.id, s.c) }) }
+
+// enterRoom reads the create, join or queue request that follows hello.
+func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client, hello room.ClientMessage, address string) (place, error) {
 	msg, ok := read(ctx, conn, patience)
 	if !ok {
-		return nil, 0, context.Canceled
+		return nil, context.Canceled
 	}
 	var runner *room.Runner
 	var err error
 	switch msg.T {
+	case "queue":
+		return s.queue.Enter(c, hello.Name, hello.Look), nil
 	case "create":
 		runner, err = s.create(msg.Size, address)
 		if err == nil {
@@ -140,16 +162,16 @@ func (s *sockets) enterRoom(ctx context.Context, conn *websocket.Conn, c *client
 	case "join":
 		runner, err = s.hub.Find(strings.ToUpper(strings.TrimSpace(msg.Code)))
 	default:
-		return nil, 0, context.Canceled
+		return nil, context.Canceled
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	var id int
-	if !runner.Do(func(r *room.Room) { id, err = r.Join(c, name, msg.Token, msg.Spare) }) {
-		return nil, 0, room.ErrNoRoom
+	if !runner.Do(func(r *room.Room) { id, err = r.Join(c, hello.Name, msg.Token, msg.Spare, hello.Look...) }) {
+		return nil, room.ErrNoRoom
 	}
-	return runner, id, err
+	return seat{runner, id, c}, err
 }
 
 // create opens a room and counts it against the address until it closes.
@@ -157,7 +179,7 @@ func (s *sockets) create(size int, address string) (*room.Runner, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// A full server says so to everyone, whoever filled it.
-	if s.hub.Count() < s.hub.Max && s.rooms[address] >= s.roomsPerAddress {
+	if s.hub.Free() && s.rooms[address] >= s.roomsPerAddress {
 		return nil, room.ErrMyRooms
 	}
 	runner, err := s.hub.Create(size)

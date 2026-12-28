@@ -20,6 +20,12 @@ func routes(dir string, hub *room.Hub, ws *sockets) http.Handler {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "ok, %d rooms\n", hub.Count())
 	})
+	// For the menu: whether anyone is looking for opponents.
+	mux.HandleFunc("/waiting", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, "{\"waiting\":%d}\n", ws.queue.Waiting())
+	})
 	mux.Handle("/", files(dir))
 	return mux
 }
@@ -28,6 +34,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8060", "listen address; use 0.0.0.0:8060 for others on your network")
 	dir := flag.String("dir", "../build/web", "web build to serve")
 	rooms := flag.Int("max-rooms", 10, "rooms open at once")
+	matches := flag.Int("max-matches", 2, "matches between strangers at once, besides the rooms")
 	origins := flag.String("origins", "", "comma separated hosts whose pages may connect, besides this server's own")
 	ipFrom := flag.String("client-ip-header", "", "header with the player's address, only behind a proxy that sets it")
 	connections := flag.Int("per-address", perAddress, "connections open at once from one address")
@@ -40,6 +47,7 @@ func main() {
 		allowed = strings.Split(*origins, ",")
 	}
 	hub := room.NewHub(*rooms)
+	hub.MaxMatches = *matches
 	ws := newSockets(hub, allowed, *ipFrom)
 	ws.perAddress, ws.roomsPerAddress = *connections, *created
 	server := &http.Server{

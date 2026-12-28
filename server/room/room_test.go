@@ -17,6 +17,7 @@ type fake struct {
 	state  *game.Snapshot
 	events map[string]int
 	errors []string
+	said   []sayMessage
 }
 
 func (f *fake) Close() { f.closed = true }
@@ -43,6 +44,10 @@ func (f *fake) Send(b []byte) {
 		for _, e := range m.S.Events {
 			f.events[e.Type]++
 		}
+	case "say":
+		var m sayMessage
+		json.Unmarshal(b, &m)
+		f.said = append(f.said, m)
 	case "error":
 		var m errorMessage
 		json.Unmarshal(b, &m)
