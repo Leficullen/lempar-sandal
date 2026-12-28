@@ -83,3 +83,36 @@ static func bush(s, l, at: Vector3, size: float, rng: RandomNumberGenerator, flo
 			var a := rng.randf() * TAU
 			s.blob(at + Vector3(cos(a) * size * 0.75, size * rng.randf_range(0.8, 1.3), sin(a) * size * 0.75),
 				Vector3.ONE * 0.05, [Color("e8564a"), Color("f2c230"), Color("f7f3e8")][rng.randi() % 3], 0.0, 6, 5)
+
+
+## A water tank on a brick base, as wide as the game's circle (0.8 m).
+static func water_tank(s) -> void:
+	var orange := Color("e07b2c")
+	s.lathe(Vector3.ZERO, [[0.0, 0.0, Color("a7a097")], [0.8, 0.0, Color("a7a097")], [0.8, 0.5, Color("bdb6aa")],
+		[0.74, 0.56, Color("bdb6aa")], [0.0, 0.56, Color("bdb6aa")]], 24)
+	var wall := [[0.0, 0.56, orange], [0.66, 0.56, orange]]
+	for i in 5:  # ribbed, as they are
+		var y := 0.66 + i * 0.26
+		wall.append_array([[0.7, y, orange], [0.7, y + 0.14, orange], [0.65, y + 0.2, orange.darkened(0.18)]])
+	wall.append_array([[0.66, 1.98, orange], [0.3, 2.2, orange], [0.27, 2.21, orange.darkened(0.25)],
+		[0.27, 2.32, orange.darkened(0.25)], [0.0, 2.34, orange.darkened(0.25)]])
+	s.lathe(Vector3.ZERO, wall, 24)
+	s.rod(Vector3(0.1, 0.72, 0.68), Vector3(0.1, 0.72, 0.92), 0.035, Color("8a9299"))  # the tap
+	s.rod(Vector3(0.1, 0.74, 0.88), Vector3(0.1, 0.6, 0.88), 0.03, Color("8a9299"))
+
+
+## Class chairs out of use, one upon the other.
+static func chair_pile(s) -> void:
+	var seat := Color("b9793f")
+	var steel := Color("39424a")
+	for i in 4:
+		var turn := Basis(Vector3.UP, [0.1, 0.22, -0.05, 0.14][i])
+		var y := 0.42 + i * 0.2
+		var lean := Vector3(0.02 * i, 0, 0)
+		s.box(lean + Vector3(0, y, 0), Vector3(0.6, 0.06, 0.56), seat.darkened(0.08 * (i % 2)), 0.02, turn)
+		s.box(lean + turn * Vector3(0, y + 0.38, -0.27), Vector3(0.6, 0.2, 0.05), seat, 0.02, turn)
+		for x in [-0.27, 0.27]:
+			s.rod(lean + turn * Vector3(x, y, -0.27), lean + turn * Vector3(x, y + 0.46, -0.28), 0.022, steel)
+			for z in [-0.25, 0.25]:
+				var foot := 0.0 if i == 0 else y - 0.17
+				s.rod(lean + turn * Vector3(x, y, z), lean + turn * Vector3(x, foot, z), 0.022, steel)

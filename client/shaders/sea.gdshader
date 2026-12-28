@@ -3,7 +3,8 @@ shader_type spatial;
 // from the shore, foam that runs in and out, and the wet sand it leaves.
 render_mode specular_disabled, fog_disabled;
 
-uniform float shore = -12.0;  // the z the water rests at
+uniform float shore = -12.0;  // the z the water is at
+uniform float sway = 1.0;  // how far its edge wanders from there
 uniform vec3 wet_sand : source_color = vec3(0.66, 0.53, 0.35);
 uniform vec3 shallow : source_color = vec3(0.36, 0.72, 0.72);
 uniform vec3 middle : source_color = vec3(0.18, 0.58, 0.68);
@@ -27,7 +28,7 @@ void fragment() {
 	float x = world.x;
 	// The water's edge wanders, and runs up the sand and back.
 	float tide = sin(TIME * 0.9) * 0.28 + sin(TIME * 0.9 + x * 0.21) * 0.12;
-	float edge = shore + sin(x * 0.34) * 0.3 + sin(x * 0.93 + 1.7) * 0.12 + tide;
+	float edge = shore + (sin(x * 0.34) * 0.3 + sin(x * 0.93 + 1.7) * 0.12 + tide) * sway;
 	float out_to_sea = edge - world.z;  // metres past the water's edge
 	if (out_to_sea < -1.1) {
 		discard;

@@ -27,6 +27,7 @@ const EFFECTS := {
 	"click": [preload("res://sounds/click.wav")],
 	"tick": [preload("res://sounds/tick.wav")],
 	"count": [preload("res://sounds/count.wav")],
+	"wave": [preload("res://sounds/wave.wav")],
 	"whistle": [preload("res://sounds/whistle.wav")],
 }
 ## Thumps and swishes are never pitched quite the same; tunes are left alone.

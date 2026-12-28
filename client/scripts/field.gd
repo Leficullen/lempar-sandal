@@ -33,6 +33,11 @@ func build(cfg: Dictionary) -> void:
 	_grove(w, h, rng)
 
 
+## Moves the water's edge to `z`, on a map that has any: see beach_field.gd.
+func set_water(_z: float) -> void:
+	pass
+
+
 ## The whole ground, chalk lines included, is one quad drawn by a shader.
 func _ground(w: float, h: float, line_x: float, ring: float) -> void:
 	_ground_material(w, h, line_x, ring)

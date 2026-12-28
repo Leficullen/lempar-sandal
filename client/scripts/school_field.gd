@@ -85,6 +85,17 @@ func _obstacle(o: Dictionary) -> void:
 					[0.45, 0.52, Color("c87a4e")], [0.36, 0.52, Color("5b3a26")], [0.0, 0.5, Color("5b3a26")]], 18)
 				s.rod(Vector3(0, 0.5, 0), Vector3(0, 1.05, 0), 0.07, Color("7a5537"))
 				SchoolProps.bush(s, l, Vector3(0, 0.75, 0), 0.48, rng)
+			"semak":  # a thick bush in a ring of bricks
+				for i in 12:
+					var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0)
+					s.box(way * 0.55, Vector3(0.16, 0.22, 0.26), Props.RED.darkened(0.15 if i % 2 else 0.0), 0.02,
+						Basis(Vector3.UP, TAU * i / 12.0))
+				for spot in [Vector3(-0.2, 0.05, 0.12), Vector3(0.22, 0.05, 0.08), Vector3(0, 0.4, -0.08)]:
+					SchoolProps.bush(s, l, spot, 0.44, rng)
+			"toren":
+				SchoolProps.water_tank(s)
+			"kursi":
+				SchoolProps.chair_pile(s)
 			_:  # a flower planter
 				s.box(Vector3(0, 0.2, 0), Vector3(1.25, 0.4, 0.8), Color("c9c2b4"), 0.06)
 				s.box(Vector3(0, 0.3, 0), Vector3(1.29, 0.1, 0.84), Props.RED, 0.03)

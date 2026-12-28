@@ -178,6 +178,15 @@ def shout(kids, start, seconds, fall):
     return top(fade(biquad(part, "high", 180), 0.08, fall))
 
 
+def surf(seconds=4.2):
+    """A wave running up the beach: a rush that swells, breaks and hisses away."""
+    rise = 1.5  # seconds until it breaks
+    swell = lambda t: min(1.0, (t / rise) ** 2) if t < rise else math.exp(-(t - rise) / 0.95)
+    low = biquad(noise(seconds), "low", lambda t: 240 + 900 * swell(t), 0.6)
+    hiss = biquad(noise(seconds), "band", lambda t: 1500 + 2200 * swell(t), 0.6)
+    return top(fade([(a + 0.55 * b) * swell(i / RATE) for i, (a, b) in enumerate(zip(low, hiss))], 0.05, 0.5), 0.7)
+
+
 def chirp(base):
     """A small bird: a whistle that bends and trills, never twice the same."""
     out = silence(0.02)
@@ -240,6 +249,9 @@ def main():
     save("yell", shout(kids, 24.3, 0.9, 0.35))
     random.seed(3)
     save("ambience", ambience(kids), edges=False)
+
+    random.seed(11)
+    save("wave", surf())
 
 
 if __name__ == "__main__":

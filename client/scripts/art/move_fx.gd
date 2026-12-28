@@ -8,10 +8,13 @@ signal dodged(id: int)
 const CAPACITY := 160
 const STEP_GAP := 0.19  # seconds between puffs behind a running child
 const LINE_TIME := 0.24
+const SPRAY := Color(0.93, 0.98, 1.0)
 const DUST := Color(0.97, 0.85, 0.66)
 ## Speed lines: height, sideways offset, width.
 const LINES := [[0.25, -0.26, 0.09], [0.7, 0.05, 0.14], [1.1, 0.26, 0.09]]
 const TINTS := [Color("ffd6c8"), Color("cfe0ff")]  # a little of each team's colour
+
+var water := -INF  # the z of the water's edge: feet beyond it splash
 
 var _many := MultiMesh.new()
 var _puffs: Array[Dictionary] = []  # a ring buffer as long as the MultiMesh
@@ -107,7 +110,10 @@ func clear() -> void:
 
 func _puff(at: Vector3, velocity: Vector3, size: float, life: float, alpha: float) -> void:
 	_puffs[_next] = {"at": Vector3(at.x, 0.09, at.z), "v": velocity, "size": size, "life": life,
-		"alpha": alpha, "age": 0.0}
+		"alpha": alpha, "age": 0.0, "wet": at.z < water}
+	if at.z < water:  # up rather than along the ground
+		_puffs[_next].v = velocity * 0.7 + Vector3.UP * 1.6
+		_puffs[_next].alpha = 0.9
 	_next = (_next + 1) % CAPACITY
 
 
@@ -131,7 +137,7 @@ func _step_puffs(delta: float) -> void:
 		puff.at += puff.v * delta
 		var size: float = puff.size * (0.65 + t * 1.1)
 		_many.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(size, size * 0.7, size)), puff.at))
-		_many.set_instance_color(i, Color(DUST, puff.alpha * (1.0 - t)))
+		_many.set_instance_color(i, Color(SPRAY if puff.wet else DUST, puff.alpha * (1.0 - t)))
 
 
 func _draw_lines() -> void:

@@ -6,10 +6,13 @@ extends "res://scripts/field.gd"
 const SEA := preload("res://shaders/sea.gdshader")
 const Beach := preload("res://scripts/art/beach_props.gd")
 const SHORE := 3.5  # how far behind the field the water rests
+const DEEP := 46.0  # metres of sea drawn, so that some is left when it runs up
 const PAINTS := [Color("d5352c"), Color("2f6fd1"), Color("e0a92c"), Color("2f8f62")]
 
 var _afloat: Array[Node3D] = []
 var _clock := 0.0
+var _sea: MeshInstance3D
+var _rest := 0.0  # where the water's edge is between waves
 
 
 func _ground(w: float, h: float, line_x: float, ring: float) -> void:
@@ -19,15 +22,26 @@ func _ground(w: float, h: float, line_x: float, ring: float) -> void:
 		mat.set_shader_parameter(pair[0], Color(pair[1]))
 	var sea := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(130, 30)
+	plane.size = Vector2(130, DEEP)
 	sea.mesh = plane
 	var water := ShaderMaterial.new()
 	water.shader = SEA
-	water.set_shader_parameter("shore", -h - SHORE)
 	sea.material_override = water
-	sea.position = Vector3(0, 0.02, -h - SHORE - 13.0)
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
+	_sea = sea
+	_rest = -h - SHORE
+	set_water(_rest)
+
+
+## The waves are the simulation's: whoever is behind `z` walks slowly.
+func set_water(z: float) -> void:
+	# Near its edge the sea is no more than drawn sand, and the sheet ends there.
+	_sea.position = Vector3(0, 0.02, z + 2.0 - DEEP / 2.0)
+	var material: ShaderMaterial = _sea.material_override
+	material.set_shader_parameter("shore", z)
+	# Out on the field the edge keeps still enough to tell who stands in it.
+	material.set_shader_parameter("sway", lerpf(1.0, 0.4, clampf((z - _rest) / 4.0, 0.0, 1.0)))
 
 
 ## The far side: boats on the water and two pulled up, and the sea's edge.
