@@ -12,6 +12,7 @@ extends EditorScenePostImport
 const BODY := ["Human", "Head", "Neck"]
 const OUTFITS := {
 	"Home": ["Shirt", "Print", "Shorts"],
+	"HomeVeil": ["ShirtLong", "Slacks"],
 	"Beach": ["Singlet", "Shorts"],
 	"SchoolBoy": ["ShirtTucked", "Shorts", "Trim_boy", "Cap"],
 	"SchoolGirl": ["ShirtTucked", "Shorts", "Skirt", "Trim_girl", "Cap"],

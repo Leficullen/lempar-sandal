@@ -30,6 +30,7 @@ const SCARE_REACH := 2.6
 const SCARE_SPEED := 7.0
 const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/child_outline.gdshader")
+const Looks := preload("res://scripts/looks.gd")
 const HeadLook := preload("res://scripts/art/head_look.gd")
 const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
 	"ready", "knees", "toss"]
@@ -150,10 +151,11 @@ static var _painted := {}  # "boy" or "girl" -> mood -> picture
 
 ## `place` is the map, which decides the clothes: "kampung", "sekolah",
 ## "stulo" or "nelayan". A `guest`, numbered from 0, is one of the lounge's onlookers rather
-## than a player.
-func setup(team: int, slot: int, place := "kampung", guest := -1) -> void:
-	var look: Dictionary = LOOKS[(slot + team * 3) % LOOKS.size()]
-	var jilbab: bool = place not in HOME and look.get("jilbab", false)
+## than a player. `chosen` is how a player wants their child: see looks.gd.
+func setup(team: int, slot: int, place := "kampung", guest := -1, chosen := []) -> void:
+	var look: Dictionary = LOOKS[(slot + team * 3) % LOOKS.size()] if chosen.is_empty() else Looks.dress(chosen)
+	# A child who chose a jilbab wears it at home too.
+	var jilbab: bool = look.get("jilbab", false) and (place not in HOME or look.has("chosen"))
 	var hair: String = look.hair
 	if jilbab:
 		hair = "jilbab"
@@ -190,6 +192,8 @@ func _outfit(face: String, place: String, jilbab: bool, guest: bool) -> String:
 		return ("GuestVeil" if jilbab else "Guest") if guest else "Campus"
 	if place == "sekolah":  # long sleeves go with the jilbab
 		return "SchoolBoy" if face == "boy" else ("SchoolVeil" if jilbab else "SchoolGirl")
+	if jilbab:  # long sleeves and trousers
+		return "HomeVeil"
 	return "Beach" if place == "nelayan" and face == "boy" else "Home"
 
 
@@ -247,6 +251,8 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 			"campus":
 				tint = Color.WHITE
 				var colours: Array = CAMPUS[team].duplicate()
+				if place in HOME:
+					colours[3] = look.shorts
 				if guest >= 0:
 					colours[3] = GUEST_TROUSERS[guest % GUEST_TROUSERS.size()]
 				texture = _strip(colours)
@@ -258,7 +264,9 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 				tint = Color.WHITE
 				texture = _strip(HAIR_SWATCHES)
 			"jilbab":
-				if place == "stulo":
+				if look.has("chosen") and place in HOME:
+					tint = VEILS[3]
+				elif place == "stulo":
 					tint = VEILS[(guest if guest >= 0 else team * 3) % VEILS.size()]
 			"skin", "skin_dark", "face":
 				tint = Color(tint.r * look.skin, tint.g * look.skin, tint.b * look.skin)
