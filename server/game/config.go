@@ -4,8 +4,8 @@ package game
 // TickRate is the number of simulation steps per second.
 const TickRate = 60
 
-// The places a match can be played. They share the field's size and obstacles,
-// so only the client tells them apart.
+// The places a match can be played. They share the field's size, and differ in
+// what is on it: see MapConfig.
 const (
 	Kampung = "kampung"
 	School  = "sekolah"
@@ -19,6 +19,52 @@ func MapName(name string) string {
 		return name
 	}
 	return Kampung
+}
+
+// How well the rivals' bots play in a solo match.
+const (
+	Easy   = "santai"
+	Normal = "biasa"
+	Hard   = "jago"
+)
+
+// Wave is a swell that keeps running up the field from the far side (-Z) and
+// slows whoever walks in it. Times are seconds, distances metres.
+type Wave struct {
+	Every float64 `json:"every"` // from one wave to the next
+	Rise  float64 `json:"rise"`
+	Hold  float64 `json:"hold"`
+	Fall  float64 `json:"fall"`
+	Rest  float64 `json:"rest"`  // z of the water's edge between waves
+	Reach float64 `json:"reach"` // and at the top of one
+	Slow  float64 `json:"slow"`  // the share of walking speed left in the water
+}
+
+// since is how long ago, in seconds, the latest wave started; below zero before
+// this one's turn.
+func (w *Wave) since(tick int) float64 {
+	every := int(w.Every * TickRate)
+	return float64(tick%every)*dt - (w.Every - w.Rise - w.Hold - w.Fall)
+}
+
+// starts reports the tick at which the water begins to rise. No wave, no start.
+func (w *Wave) starts(tick int) bool {
+	return w != nil && w.since(tick) >= 0 && w.since(tick) < dt
+}
+
+// Edge is the z that the water reaches at a tick.
+func (w *Wave) Edge(tick int) float64 {
+	t, up := w.since(tick), 0.0
+	switch {
+	case t <= 0:
+	case t < w.Rise:
+		up = t / w.Rise
+	case t < w.Rise+w.Hold:
+		up = 1
+	default:
+		up = 1 - (t-w.Rise-w.Hold)/w.Fall
+	}
+	return w.Rest + (w.Reach-w.Rest)*up*up*(3-2*up)
 }
 
 // Config holds prototype tuning values. Distances are metres, times seconds.
@@ -56,6 +102,11 @@ type Config struct {
 	StackRadius   float64 `json:"stackRadius"`
 
 	Obstacles []Obstacle `json:"obstacles"`
+	Wave      *Wave      `json:"wave,omitempty"` // only by the sea
+
+	// BotLevel is how well team 1's bots play, for solo matches: Easy, Normal
+	// or Hard. Team 0's always play as Normal.
+	BotLevel string `json:"botLevel,omitempty"`
 }
 
 // Obstacle is a round, solid prop. Kind only affects how the client draws it.
@@ -99,4 +150,26 @@ func DefaultConfig(teamSize int) Config {
 			{X: 8, Z: -2.5, R: 0.7, Kind: "bangku"},
 		},
 	}
+}
+
+// MapConfig returns DefaultConfig with what makes the place its own: more to
+// hide behind in the school yard, waves on the beach.
+func MapConfig(teamSize int, place string) Config {
+	c := DefaultConfig(teamSize)
+	c.Map = MapName(place)
+	switch c.Map {
+	case School:
+		c.Obstacles = append(c.Obstacles,
+			Obstacle{X: -0.4, Z: -4.3, R: 0.6, Kind: "semak"},
+			Obstacle{X: 5.2, Z: 0.8, R: 0.8, Kind: "toren"},
+			Obstacle{X: -5.8, Z: -3, R: 0.6, Kind: "semak"},
+			Obstacle{X: -0.2, Z: 7.2, R: 0.5, Kind: "kursi"},
+			Obstacle{X: 5, Z: 6, R: 0.6, Kind: "semak"},
+			Obstacle{X: 6.4, Z: -6, R: 0.5, Kind: "kursi"},
+		)
+	case Beach:
+		// The far half is under water a third of the time. The stack is dry.
+		c.Wave = &Wave{Every: 15, Rise: 1.6, Hold: 2.6, Fall: 2, Rest: -c.FieldHalfH - 3.5, Reach: -1.7, Slow: 0.5}
+	}
+	return c
 }

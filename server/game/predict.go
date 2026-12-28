@@ -22,6 +22,7 @@ type Predictor struct {
 	phase              string
 	attacking, holding bool
 	from               int // first recorded tick that base does not include
+	tick               int // the server's tick of base
 	known              bool
 
 	offX, offZ float64 // what is left of the latest corrections, still shown
@@ -33,6 +34,7 @@ type Correction struct {
 	AttackTeam int    `json:"attackTeam"`
 	Holder     int    `json:"holder"`
 	You        Player `json:"you"`
+	Tick       int    `json:"tick"`
 	// Seq is the number sent with the input the server is applying, and Ran
 	// the ticks it has applied it for.
 	Seq int `json:"seq"`
@@ -77,7 +79,7 @@ func (p *Predictor) Correct(c Correction) {
 	}
 	p.base, p.phase, p.known = b, c.Phase, true
 	p.attacking, p.holding = b.Team == c.AttackTeam, c.Holder == b.ID
-	p.from = c.Seq + c.Ran
+	p.from, p.tick = c.Seq+c.Ran, c.Tick
 }
 
 // Predict returns the child after the last recorded tick and after the one
@@ -91,7 +93,7 @@ func (p *Predictor) Predict() (now, before Player, ok bool) {
 	}
 	for t := max(p.from, p.next-maxReplay, 1); t < p.next; t++ {
 		before = now
-		p.cfg.stride(&now, p.past[t%remembered], p.attacking, p.holding, p.phase)
+		p.cfg.stride(&now, p.past[t%remembered], p.attacking, p.holding, p.phase, p.tick+1+t-p.from)
 	}
 	return now, before, true
 }

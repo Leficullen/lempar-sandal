@@ -46,9 +46,10 @@ type LessonState struct {
 	Index  int    `json:"index"`
 	Total  int    `json:"total"` // steps to do, "done" not counted
 	Solved bool   `json:"solved"`
-	Tip    string `json:"tip"`    // "", "missed", "hit", "useDodge", "usePass", "aimFriend"
-	Cast   []int  `json:"cast"`   // the children on the field in this step
-	Target *Point `json:"target"` // where to look, if anywhere
+	Tip    string `json:"tip"`             // "", "missed", "hit", "useDodge", "usePass", "aimFriend"
+	Cast   []int  `json:"cast"`            // the children on the field in this step
+	Target *Point `json:"target"`          // where to look, if anywhere
+	Drill  *Drill `json:"drill,omitempty"` // only on the training field
 }
 
 // Lesson is a guided practice for one player: one action per step, nothing to

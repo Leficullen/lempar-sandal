@@ -90,7 +90,7 @@ func walkOnline(t *testing.T, delay, jitter int, dodge bool) (mean, worst float6
 				guess = game.NewPredictor(head.Config)
 			case "snapshot":
 				s := f.state
-				guess.Correct(game.Correction{Phase: s.Phase, AttackTeam: s.AttackTeam, Holder: s.Sandal.Holder,
+				guess.Correct(game.Correction{Phase: s.Phase, Tick: s.Tick, AttackTeam: s.AttackTeam, Holder: s.Sandal.Holder,
 					You: *s.Players[f.you], Seq: head.Ack[0], Ran: head.Ack[1]})
 			}
 		}

@@ -21,7 +21,11 @@ type Snapshot struct {
 	Players    []*Player `json:"players"`
 	Sandal     Sandal    `json:"sandal"`
 	Events     []Event   `json:"events"`
-	// Lesson is set only in the practice lesson.
+	// Water is the z the sea reaches now, on a map with waves.
+	Water *float64 `json:"water,omitempty"`
+	// Summary is set only once the match is over.
+	Summary *Summary `json:"summary,omitempty"`
+	// Lesson is set only in the practice lesson and on the training field.
 	Lesson *LessonState `json:"lesson,omitempty"`
 }
 
@@ -30,7 +34,13 @@ func (m *Match) Snapshot(events []Event) Snapshot {
 	if events == nil {
 		events = []Event{}
 	}
+	var water *float64
+	if m.Cfg.Wave != nil {
+		edge := round3(m.Cfg.Wave.Edge(m.Tick))
+		water = &edge
+	}
 	return Snapshot{
+		Water: water, Summary: m.summary(),
 		Tick: m.Tick, Phase: m.Phase, Round: m.Round, Rounds: m.Cfg.Rounds,
 		AttackTeam: m.AttackTeam, Score: m.Score, Winner: m.Winner, RoundWon: m.RoundWon,
 		Timer: m.Timer, Thrower: m.Thrower, Attempts: m.Attempts, Placed: m.Placed,

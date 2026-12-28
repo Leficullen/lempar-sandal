@@ -16,6 +16,32 @@ type brain struct {
 	dodges    bool // whether this bot reacts to the current shot
 }
 
+// skill is how good a bot is. Angles are radians, times seconds.
+type skill struct {
+	stackNoise   float64 // spread of its throws at the stack
+	hitNoise     float64 // and at a child
+	wait, wander float64 // before throwing at a child: at least, and up to this much more
+	lead         float64 // how much of a target's run it allows for
+	dodge        float64 // the chance that it reacts to a throw at all
+	reaction     float64 // and how long that takes
+	wary         float64 // it leaves the stack when the sandal is this near
+}
+
+// How often the rivals beat a team of Normal bots: see TestBotLevels.
+var skills = map[string]skill{
+	Easy:   {stackNoise: 0.11, hitNoise: 0.08, wait: 0.6, wander: 0.6, lead: 0.8, dodge: 0.25, reaction: 0.2, wary: 4.5},
+	Normal: {stackNoise: 0.09, hitNoise: 0.05, wait: 0.35, wander: 0.5, lead: 1, dodge: 0.4, reaction: 0.15, wary: 4.5},
+	Hard:   {stackNoise: 0.06, hitNoise: 0.035, wait: 0.22, wander: 0.38, lead: 1, dodge: 0.62, reaction: 0.09, wary: 4.5},
+}
+
+// skill is the bot's own: only the rivals of a solo player differ.
+func (m *Match) skill(p *Player) skill {
+	if s, known := skills[m.Cfg.BotLevel]; known && p.Team == 1 {
+		return s
+	}
+	return skills[Normal]
+}
+
 func (m *Match) think(p *Player) Input {
 	if !p.Alive {
 		return Input{}
@@ -90,7 +116,7 @@ func (m *Match) thinkThrow(p *Player) Input {
 		return Input{Aim: aim}
 	}
 	b.wait = 0
-	return Input{Aim: aim + m.rng.NormFloat64()*0.09, Power: 0.45 + m.rng.Float64()*0.25, Throw: true}
+	return Input{Aim: aim + m.rng.NormFloat64()*m.skill(p).stackNoise, Power: 0.45 + m.rng.Float64()*0.25, Throw: true}
 }
 
 // builderID is the living bot-or-human attacker nearest the stack.
@@ -110,17 +136,17 @@ func (m *Match) builderID() int {
 }
 
 func (m *Match) thinkAttack(p *Player) Input {
-	s := &m.Sandal
+	s, able := &m.Sandal, m.skill(p)
 	// Dodge a shot that is heading this way.
 	if s.State == SandalShot {
 		rx, rz := p.X-s.X, p.Z-s.Z
 		sp := math.Hypot(s.vx, s.vz)
 		if sp > 0 && (rx*s.vx+rz*s.vz) > 0 && math.Abs(rx*s.vz-rz*s.vx)/sp < 1 && math.Hypot(rx, rz) < 5 {
 			if p.brain.threatAge == 0 {
-				p.brain.dodges = m.rng.Float64() < 0.4
+				p.brain.dodges = m.rng.Float64() < able.dodge
 			}
 			p.brain.threatAge += dt
-			if p.brain.dodges && p.brain.threatAge > 0.15 {
+			if p.brain.dodges && p.brain.threatAge > able.reaction {
 				sign := 1.0
 				if rx*s.vz-rz*s.vx > 0 {
 					sign = -1
@@ -136,7 +162,7 @@ func (m *Match) thinkAttack(p *Player) Input {
 		holder = m.Players[s.Holder]
 	}
 	if p.ID == m.builderID() {
-		danger := holder != nil && math.Hypot(holder.X-p.X, holder.Z-p.Z) < 4.5
+		danger := holder != nil && math.Hypot(holder.X-p.X, holder.Z-p.Z) < able.wary
 		if !danger {
 			in := m.goTo(p, 0, 0, m.Cfg.BuildReach*0.8)
 			in.Interact = in.MX == 0 && in.MZ == 0
@@ -192,17 +218,18 @@ func (m *Match) thinkHolder(p *Player) Input {
 	if target == nil {
 		return Input{}
 	}
+	able := m.skill(p)
 	dist := math.Hypot(target.X-p.X, target.Z-p.Z)
 	// Lead a moving target by its expected travel while the sandal flies.
 	tx, tz := target.X, target.Z
 	if target.Moving {
-		lead := m.Cfg.AttackerSpeed * dist / 13
+		lead := able.lead * m.Cfg.AttackerSpeed * dist / 13
 		tx, tz = tx+math.Cos(target.Yaw)*lead, tz+math.Sin(target.Yaw)*lead
 	}
 	aim := math.Atan2(tz-p.Z, tx-p.X)
 	b := &p.brain
 	if b.wait == 0 {
-		b.wait = 0.35 + m.rng.Float64()*0.5
+		b.wait = able.wait + m.rng.Float64()*able.wander
 	}
 	if b.wait -= dt; b.wait > 0 {
 		return Input{Aim: aim}
@@ -215,5 +242,5 @@ func (m *Match) thinkHolder(p *Player) Input {
 			}
 		}
 	}
-	return Input{Aim: aim + m.rng.NormFloat64()*0.05, Power: clamp(dist/9, 0.4, 1), Throw: true}
+	return Input{Aim: aim + m.rng.NormFloat64()*able.hitNoise, Power: clamp(dist/9, 0.4, 1), Throw: true}
 }

@@ -98,6 +98,11 @@ type Match struct {
 	builder int
 	events  []Event
 	rng     *rand.Rand
+
+	stats  []Stat // by player id
+	dodged []bool // who has dodged the shot now in the air
+	by     int    // who last let go of the sandal, or -1
+	feeder int    // who passed it to its holder, or -1
 }
 
 // New creates a match in the throw phase. Players listed in humans are not bots;
@@ -109,6 +114,7 @@ func New(cfg Config, humans ...int) *Match {
 			m.Players = append(m.Players, &Player{ID: t*cfg.TeamSize + s, Team: t, Slot: s, Bot: true})
 		}
 	}
+	m.stats, m.dodged = make([]Stat, len(m.Players)), make([]bool, len(m.Players))
 	for _, id := range humans {
 		m.SetBot(id, false)
 	}
@@ -135,6 +141,8 @@ func (m *Match) startRound() {
 	c := m.Cfg
 	m.Phase, m.Timer = PhaseThrow, c.ThrowTimeLimit
 	m.Standing, m.Placed, m.Progress, m.builder = true, 0, 0, -1
+	m.by, m.feeder = -1, -1
+	clear(m.dodged)
 	n := float64(c.TeamSize)
 	for _, p := range m.Players {
 		p.Alive, p.Building, p.Moving, p.Dodging = true, false, false, false
@@ -167,6 +175,9 @@ func (m *Match) Step(inputs map[int]Input) []Event {
 		return nil
 	}
 	m.Tick++
+	if m.Cfg.Wave.starts(m.Tick) {
+		m.emit("wave", -1)
+	}
 	if m.Phase == PhaseRoundEnd {
 		if m.Timer -= dt; m.Timer <= 0 {
 			m.nextRound()
@@ -189,6 +200,7 @@ func (m *Match) Step(inputs map[int]Input) []Event {
 		return m.events
 	}
 	m.stepSandal()
+	m.watchDodges()
 	m.stepPickup()
 	m.stepRebuild(cmds)
 	m.stepRoundEnd()
@@ -211,7 +223,7 @@ func sanitize(in Input) Input {
 
 func (m *Match) act(p *Player, in Input) {
 	holding := m.Sandal.Holder == p.ID
-	m.Cfg.stride(p, in, p.Team == m.AttackTeam, holding, m.Phase)
+	m.Cfg.stride(p, in, p.Team == m.AttackTeam, holding, m.Phase, m.Tick)
 	if !p.Alive || !holding {
 		return
 	}
@@ -224,8 +236,8 @@ func (m *Match) act(p *Player, in Input) {
 }
 
 // stride is one tick of a child's own movement. Predictor runs the very same,
-// so that a browser can tell where its child will be.
-func (c Config) stride(p *Player, in Input, attacking, holding bool, phase string) {
+// so that a browser can tell where its child will be; tick tells it the tide.
+func (c Config) stride(p *Player, in Input, attacking, holding bool, phase string, tick int) {
 	p.Moving = false
 	if !p.Alive {
 		return
@@ -238,6 +250,9 @@ func (c Config) stride(p *Player, in Input, attacking, holding bool, phase strin
 	speed := c.AttackerSpeed
 	if !attacking {
 		speed = c.DefenderSpeed
+	}
+	if c.Wave != nil && p.Z < c.Wave.Edge(tick) {
+		speed *= c.Wave.Slow // a dodge leaps over the water, below
 	}
 	mx, mz := in.MX, in.MZ
 	if in.Dodge && p.DodgeCool == 0 && phase == PhaseChase && (mx != 0 || mz != 0) {
@@ -284,6 +299,8 @@ func (m *Match) confine(p *Player) {
 func (m *Match) launch(p *Player, aim, speed, vy float64, state string, target int) {
 	s := &m.Sandal
 	s.State, s.Holder, s.target, s.idle = state, -1, target, 0
+	m.by = p.ID
+	clear(m.dodged)
 	s.X, s.Y, s.Z = p.X+math.Cos(aim)*0.45, 1, p.Z+math.Sin(aim)*0.45
 	s.vx, s.vz, s.vy = math.Cos(aim)*speed, math.Sin(aim)*speed, vy
 	kind := "throw"
@@ -404,6 +421,7 @@ func (m *Match) knockDown() {
 	s := &m.Sandal
 	s.State = SandalLoose // the knocking sandal can no longer eliminate
 	s.vx, s.vz = s.vx*0.5, s.vz*0.5
+	m.stats[m.Thrower].Knocks++
 	m.emit("knockdown", m.Thrower)
 }
 
@@ -428,6 +446,7 @@ func (m *Match) stepSandal() {
 		q := m.Players[s.target]
 		if s.Y < 1.6 && math.Hypot(s.X-q.X, s.Z-q.Z) < 0.8 {
 			m.hold(q.ID)
+			m.feeder = m.by
 		}
 	case SandalLoose:
 		if s.idle += dt; s.idle >= m.Cfg.StaleTime {
@@ -449,6 +468,12 @@ func (m *Match) checkHit() {
 		p.Alive, p.Moving, p.Dodging = false, false, false
 		if m.builder == p.ID {
 			m.stopBuilding()
+		}
+		if m.by >= 0 {
+			m.stats[m.by].Hits++
+			if m.feeder >= 0 && m.feeder != m.by {
+				m.stats[m.feeder].Assists++
+			}
 		}
 		s.State = SandalLoose
 		s.vx, s.vz, s.vy = -s.vx*0.2, -s.vz*0.2, 1.5
@@ -481,6 +506,7 @@ func (m *Match) stepPickup() {
 	}
 	if best >= 0 {
 		m.hold(best)
+		m.feeder = -1
 	}
 }
 
@@ -514,6 +540,7 @@ func (m *Match) stepRebuild(cmds []Input) {
 	m.Progress += dt / m.Cfg.PlaceTime
 	if m.Progress >= 1-1e-9 {
 		m.Placed++
+		m.stats[m.builder].Placed++
 		m.Progress = 0
 		m.emit("place", m.builder)
 	}

@@ -11,10 +11,19 @@ import (
 	"github.com/Leficullen/lempar-sandal/server/game"
 )
 
+// lone is something one player does alone, with no clock and no score: the
+// practice lesson or the training field.
+type lone interface {
+	Advance(game.Input) []game.Event
+	Snapshot([]game.Event) game.Snapshot
+	Config() game.Config
+	Skip()
+}
+
 // One of the two is running at a time.
 var (
 	match  *game.Match
-	lesson *game.Lesson
+	lesson lone
 	human  int
 )
 
@@ -26,11 +35,13 @@ func toJSON(v any) string {
 	return string(b)
 }
 
-// lsNew(teamSize, seed, map) starts a match with the caller as player 0.
+// lsNew(teamSize, seed, map, botLevel) starts a match with the caller as player 0.
 func newMatch(_ js.Value, args []js.Value) any {
-	cfg := game.DefaultConfig(args[0].Int())
+	cfg := game.MapConfig(args[0].Int(), args[2].String())
 	cfg.Seed = uint64(args[1].Int())
-	cfg.Map = game.MapName(args[2].String())
+	if len(args) > 3 {
+		cfg.BotLevel = args[3].String()
+	}
 	human = 0
 	match, lesson = game.New(cfg, human), nil
 	return toJSON(map[string]any{"config": cfg, "you": human, "state": match.Snapshot(nil)})
@@ -38,8 +49,17 @@ func newMatch(_ js.Value, args []js.Value) any {
 
 // lsLesson() starts the practice lesson with the caller as player 0.
 func newLesson(js.Value, []js.Value) any {
+	return alone(game.NewLesson())
+}
+
+// lsPractice(drill, pace, seed) opens the training field.
+func newPractice(_ js.Value, args []js.Value) any {
+	return alone(game.NewPractice(args[0].String(), args[1].Int(), uint64(args[2].Int())))
+}
+
+func alone(what lone) any {
 	human = 0
-	match, lesson = nil, game.NewLesson()
+	match, lesson = nil, what
 	return toJSON(map[string]any{"config": lesson.Config(), "you": human, "state": lesson.Snapshot(nil)})
 }
 
@@ -103,7 +123,7 @@ func predictCorrect(_ js.Value, args []js.Value) any {
 	if guess == nil || json.Unmarshal([]byte(args[0].String()), &msg) != nil || child >= len(msg.S.Players) {
 		return nil
 	}
-	guess.Correct(game.Correction{Phase: msg.S.Phase, AttackTeam: msg.S.AttackTeam, Holder: msg.S.Sandal.Holder,
+	guess.Correct(game.Correction{Phase: msg.S.Phase, Tick: msg.S.Tick, AttackTeam: msg.S.AttackTeam, Holder: msg.S.Sandal.Holder,
 		You: *msg.S.Players[child], Seq: msg.Ack[0], Ran: msg.Ack[1]})
 	return nil
 }
@@ -138,6 +158,7 @@ func main() {
 	js.Global().Set("lsPredictDraw", js.FuncOf(predictDraw))
 	js.Global().Set("lsNew", js.FuncOf(newMatch))
 	js.Global().Set("lsLesson", js.FuncOf(newLesson))
+	js.Global().Set("lsPractice", js.FuncOf(newPractice))
 	js.Global().Set("lsSkip", js.FuncOf(skip))
 	js.Global().Set("lsStep", js.FuncOf(step))
 	select {}
