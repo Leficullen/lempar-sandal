@@ -5,6 +5,7 @@ extends Node3D
 
 const Props := preload("res://scripts/art/props.gd")
 const Fx := preload("res://scripts/art/sandal_fx.gd")
+const Looks := preload("res://scripts/looks.gd")
 const CREAM := Color("fff3d6")
 const LOOP := 6.2  # seconds
 const MENU_WIDTH := 560.0  # of the screen, on the left, that the signs cover
@@ -41,7 +42,7 @@ func _ready() -> void:
 		Props.sandal(one, CREAM, STRAPS[i], STRAPS[i])
 		_stack.append(one)
 	add_child(_thrown)
-	Props.sandal(_thrown, Color("ffd23f"), STRAPS[0], STRAPS[0])
+	Looks.make_sandal(_thrown, Looks.sandal_of(_look))
 
 
 ## The four children, each at their place and watching the thrown sandal.
@@ -75,6 +76,9 @@ func wear(look: Array) -> void:
 	if look == _look:
 		return
 	_look = look
+	for old in _thrown.get_children():
+		old.queue_free()
+	Looks.make_sandal(_thrown, Looks.sandal_of(look))
 	if _poser:
 		pose(true)
 	else:
@@ -87,7 +91,7 @@ func pose(on: bool) -> void:
 	if _poser:
 		_poser.queue_free()
 		_poser = null
-	for part in _stack + [_thrown]:
+	for part in _stack:
 		part.visible = not on
 	if not on:
 		_cast()
@@ -99,7 +103,7 @@ func pose(on: bool) -> void:
 	_poser.setup(0, 0, "kampung", -1, _look)
 	_poser.position = POSE
 	_poser.rotation.y = -PI / 2 + 0.15
-	_act(_poser, "idle")
+	_act(_poser, "hold")  # showing the sandal they throw
 
 
 ## Shows or hides the show, taking the view with it.
@@ -167,6 +171,7 @@ func _go(kid: Kid, home: Vector3, to: Vector3, out_from: float, out_to: float, b
 func _process(delta: float) -> void:
 	_time = fmod(_time + delta, LOOP)
 	if _poser:
+		_thrown.transform = SandalView.held_pose(_poser)
 		return
 	var thrower := _kids[0]
 	var builder := _kids[1]

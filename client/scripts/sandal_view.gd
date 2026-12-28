@@ -6,6 +6,7 @@ extends Node3D
 signal landed
 
 const Props := preload("res://scripts/art/props.gd")
+const Looks := preload("res://scripts/looks.gd")
 const Fx := preload("res://scripts/art/sandal_fx.gd")
 
 # The model is 0.46 m long; a child is about 1.6 m tall.
@@ -20,6 +21,7 @@ var travel := Vector3.ZERO  # how the loose sandal is moving, metres a second
 var flying: Node3D
 var stack: Array[Node3D] = []
 
+var _made := {}  # the sandals thrown so far, by their place in Looks.SANDALS
 var _fx := Fx.new()
 var _shadow: MeshInstance3D
 var _stack_shadows: Array[MeshInstance3D] = []
@@ -43,7 +45,7 @@ func _ready() -> void:
 	add_child(_fx)
 	flying = Node3D.new()
 	add_child(flying)
-	Props.sandal(flying, Color("ffe680"), Color("f2b21d"), Color("c8372b"))
+	show_design(0)
 	_shadow = _fx.shadow()
 	for strap in [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]:
 		var holder := Node3D.new()
@@ -51,6 +53,14 @@ func _ready() -> void:
 		Props.sandal(holder, Color("f4efe2"), strap, strap)
 		stack.append(holder)
 		_stack_shadows.append(_fx.shadow())
+
+
+## The one sandal in play looks like that of whoever holds it or last threw it.
+func show_design(which: int) -> void:
+	if not _made.has(which):
+		_made[which] = Looks.make_sandal(flying, which)
+	for other in _made:
+		_made[other].visible = other == which
 
 
 ## A sandal held by the heel: it carries on from the fingers, flat on the palm.
@@ -123,6 +133,7 @@ func _update_flying(state: Dictionary, kids: Array[Kid], delta: float) -> void:
 			_catch = CATCH_UP
 			_last = flying.position
 	elif held:
+		show_design(Looks.sandal_of(kids[s.holder].get_meta("look")))
 		flying.transform = held_pose(kids[s.holder])
 		var lift: float = kids[s.holder].toss_lift()
 		if lift > 0.0:  # tossed up for fun, and caught again
