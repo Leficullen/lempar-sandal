@@ -192,6 +192,11 @@ func _process(delta: float) -> void:
 		apply()
 
 
+## Judges nothing for a while.
+func settle(seconds := 4.0) -> void:
+	_start_over(seconds)
+
+
 func _start_over(settle: float) -> void:
 	_time = 0.0
 	_frames = 0

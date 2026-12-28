@@ -163,3 +163,10 @@ feedback led to the auto pickup, the tutorial and the connection fixes.
   and the game's files grew by 0.8 MB. Choosing a child with the mouse and by touch, and
   a solo throw, without errors. A child in a skirt shows bare knees when sitting,
   as before. Not tried: a real phone, or 14 children at once.
+- The warm-up at start (`?fps=1`, headless Chrome on an M5 Mac, 1280 x 720, *Bagus*,
+  3 vs 3, one run each). Slowest frame at the start of the first match, before and
+  after: Kampung 140 and 120 ms, Sekolah 141 and 128, Nelayan 97 and 83; the two
+  hitches after it, 25-42 ms before, became one of 34-58 ms and then 18 ms. A second match on the same page still
+  had a 92 ms frame, so that one comes from building the match, not from shaders.
+  The menu came 1.0 to 1.6 s later. Not tried: a phone or iPad, where the gain may
+  be larger or smaller.

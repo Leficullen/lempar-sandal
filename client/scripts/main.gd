@@ -17,6 +17,7 @@ const ResultStage := preload("res://scripts/result_stage.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const Looks := preload("res://scripts/looks.gd")
+const WarmUp := preload("res://scripts/warm_up.gd")
 const SoloScreen := preload("res://scripts/solo_screen.gd")
 ## What the bots are called in the result, by whether they look like a boy.
 const BOYS := ["Ujang", "Asep", "Budi", "Joko", "Bayu", "Dika", "Rian", "Tono", "Fajar",
@@ -111,6 +112,7 @@ var _buzzing_until := 0
 var quality := Quality.new()
 var sun: DirectionalLight3D
 var perf := PerfOverlay.new()
+var _warming := false
 
 
 func _ready() -> void:
@@ -197,6 +199,7 @@ func _ready() -> void:
 			roundi(get_viewport().scaling_3d_scale * 100.0)])
 	hud.graphics_picked.connect(quality.choose)
 	add_child(quality)
+	_warm_up()
 	for one in [hud.menu.online_button, hud.menu.queue_button]:
 		one.disabled = _server_url() == ""
 	_ask_waiting = HTTPRequest.new()
@@ -209,6 +212,22 @@ func _ready() -> void:
 	# A first visitor is offered the lesson, unless a friend's link brought them.
 	if js and _wanted_code == "" and _recall("lempar.lesson") == "":
 		hud.lesson.offer()
+
+
+## Everything is drawn once before the menu shows: see warm_up.gd.
+func _warm_up() -> void:
+	_warming = true
+	var warm := WarmUp.new()
+	warm.main = self
+	warm.done.connect(func():
+		_warming = false
+		if playing:
+			camera.make_current()
+		else:
+			_show_stage(true)
+		if js:
+			js.lsWarm = true)
+	add_child(warm)
 
 
 ## What was chosen on an earlier visit, as far as it still makes sense.
@@ -449,6 +468,7 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 	_build_field(cfg)
 	_spawn(state)
 	quality.dress()
+	quality.settle()  # a match's first seconds say little about the machine
 	playing = true
 	charge = -1.0
 	_swung_at = -SWUNG_FOR
@@ -1074,6 +1094,8 @@ func _throw_angle() -> float:
 func _process(delta: float) -> void:
 	quality.watching = playing and not (_in_intro or hud.pause_panel.visible or hud.result.visible)
 	_count_waiting(delta)
+	if _warming:
+		return
 	if stage.visible == playing:
 		_show_stage(not playing)
 	if (playing and hud.result.visible) != cheer.visible:

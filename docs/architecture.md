@@ -165,5 +165,8 @@ pictures on the graphics board (`graphics_screen.gd`) come from
 starts at *Bagus*, or *Sedang* on a phone, and goes down a level after two 2 s
 stretches of a match below 45 frames a second (52 on a phone), and does not go back
 up during that visit.
+A browser gets a shader ready only when it first draws with it, so before the menu
+shows, `warm_up.gd` draws every offered map, the children and the effects once behind
+a loading screen. Something new that only appears during a match belongs in it too.
 Skinned animation was far slower under macOS's native OpenGL than under ANGLE, so
 measure performance in a browser or with `--rendering-driver opengl3_angle`.
