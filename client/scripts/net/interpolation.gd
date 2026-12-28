@@ -113,6 +113,8 @@ func _between(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 		ball.y = maxf(lerpf(s.y, u.y, t), 0.0)  # a guess must not sink into the ground
 		ball.z = lerpf(s.z, u.z, t)
 	out.sandal = ball
+	if a.has("water") and b.has("water"):
+		out.water = lerpf(a.water, b.water, t)
 	if b.phase == a.phase:
 		out.timer = lerpf(a.timer, b.timer, t)
 	return out

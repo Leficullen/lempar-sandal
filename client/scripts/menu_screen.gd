@@ -1,25 +1,25 @@
 extends Control
 ## The main menu: a village signpost down the left of the screen, with the
-## children playing beside it (menu_stage.gd).
+## children playing beside it (menu_stage.gd). What there is to choose for each
+## way to play is on that way's own board.
 
-signal play_pressed
+signal solo_pressed
+signal queue_pressed
 signal online_pressed
-signal lesson_pressed
-signal help_pressed
+signal learn_pressed
+signal child_pressed
+signal settings_pressed
 signal sound_pressed
-signal graphics_pressed
-signal size_picked(team_size: int)
-signal map_picked(map: String)
 
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Signs := preload("res://scripts/art/signs.gd")
-const MapPicker := preload("res://scripts/art/map_picker.gd")
 const MOTTOS := {"kampung": "main di lapangan kampung, seperti dulu.",
 	"sekolah": "main di halaman sekolah, seperti dulu.", "stulo": "main di Stulo Pacil, sehabis kelas.",
 	"nelayan": "main di pantai, sampai perahu pulang."}
 const DESIGN_HEIGHT := 720.0
 
-var play_button: Signs.Press
+var solo_button: Signs.Press
+var queue_button: Signs.Press
 var online_button: Signs.Press
 var status: Label
 
@@ -27,8 +27,7 @@ var _post := Control.new()  # everything on the signpost, centred by height
 var _title := Control.new()
 var _hanging: Array[Control] = []  # what drops into place when the menu opens
 var _speaker := Signs.Speaker.new()
-var _graphics: Signs.Sign
-var _maps := MapPicker.new(Vector2(136, 58), 17.0)
+var _others: Label  # how many are looking for opponents
 var _time := 0.0
 var _motto: Label
 
@@ -41,12 +40,10 @@ func _ready() -> void:
 	# The post the signs are nailed to, long enough for a tall window.
 	Signs.plank(_post, Rect2(268, 150, 34, 1400), Color("7c5230"), 0.0, 0.0, 3, false)
 	_build_title()
-	_build_sizes()
 	_build_signs()
 	_build_status()
 	_build_sound()
-	_build_graphics()
-	_build_maps()
+	_build_settings()
 	resized.connect(_place)
 	visibility_changed.connect(func():
 		if visible:
@@ -107,37 +104,35 @@ func _build_title() -> void:
 	_motto.rotation = -0.012
 
 
-func _build_sizes() -> void:
-	var group := ButtonGroup.new()
-	for i in 3:
-		var n: int = [3, 5, 7][i]
-		var tag := Signs.Tag.new(Vector2(170 + 116 * i, 343), 31.0, "%d vs %d" % [n, n], 16)
-		tag.button_group = group
-		tag.button_pressed = n == 3
-		tag.light(n == 3)
-		_post.add_child(tag)
-		tag.toggled.connect(func(on: bool):
-			if on:
-				size_picked.emit(n))
-		_hanging.append(tag)
-
-
 func _build_signs() -> void:
-	play_button = Signs.sign_button(_post, Rect2(70, 388, 412, 82), "MAIN SENDIRI", 34, Signs.RED, -0.022, 40.0, 21)
-	play_button.pressed.connect(func(): play_pressed.emit())
-	online_button = Signs.sign_button(_post, Rect2(92, 484, 388, 76), "MAIN BARENG", 30, Signs.BLUE, 0.018, 36.0, 22)
+	solo_button = Signs.sign_button(_post, Rect2(66, 318, 420, 82), "MAIN SENDIRI", 34, Signs.RED, -0.018, 40.0, 21)
+	solo_button.pressed.connect(func(): solo_pressed.emit())
+	queue_button = Signs.sign_button(_post, Rect2(88, 412, 396, 78), "CARI LAWAN", 32, Signs.BLUE, 0.014, 38.0, 22)
+	queue_button.pressed.connect(func(): queue_pressed.emit())
+	online_button = Signs.sign_button(_post, Rect2(66, 502, 402, 74), "MAIN BARENG", 29, Signs.GREEN, -0.012, 36.0, 26)
 	online_button.pressed.connect(func(): online_pressed.emit())
-	var lesson := Signs.sign_button(_post, Rect2(62, 576, 204, 62), "LATIHAN", 21, Signs.GOLD, 0.02, 0.0, 23)
-	lesson.pressed.connect(func(): lesson_pressed.emit())
-	var help := Signs.sign_button(_post, Rect2(284, 572, 248, 62), "CARA BERMAIN", 17, Signs.TAN, -0.025, 0.0, 24)
-	help.pressed.connect(func(): help_pressed.emit())
-	_hanging.append_array([play_button, online_button, lesson, help])
+	var learn := Signs.sign_button(_post, Rect2(62, 590, 214, 64), "LATIHAN", 22, Signs.GOLD, 0.02, 0.0, 23)
+	learn.pressed.connect(func(): learn_pressed.emit())
+	var child := Signs.sign_button(_post, Rect2(292, 586, 214, 64), "ANAKKU", 23, Signs.TAN, -0.022, 0.0, 24)
+	child.pressed.connect(func(): child_pressed.emit())
+	_hanging.append_array([solo_button, queue_button, online_button, learn, child])
+	# Tacked to the sign's end, only when somebody is there.
+	var note := Signs.card(_post, Rect2(500, 430, 176, 40), Ui.YELLOW)
+	_others = Ui.label(note, "", 15)
+	_others.size = Vector2(176, 40)
+	note.hide()
+
+
+## Tells who opens the menu that others are looking for opponents right now.
+func show_waiting(people: int) -> void:
+	_others.text = "%d orang menunggu!" % people
+	_others.get_parent().visible = people > 0
 
 
 func _build_status() -> void:
 	var slate := PanelContainer.new()
 	slate.add_theme_stylebox_override("panel", Ui.box(Color("2f4439"), 8, 3, 4))
-	slate.position = Vector2(62, 650)
+	slate.position = Vector2(62, 662)
 	slate.hide()
 	_post.add_child(slate)
 	status = Ui.label(slate, "", 15, Color("ffd9c2"))
@@ -167,41 +162,22 @@ func _build_sound() -> void:
 
 
 ## Beside the speaker, with the other things that are about the machine.
-func _build_graphics() -> void:
+func _build_settings() -> void:
 	var corner := Control.new()
 	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(corner)
 	corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	corner.offset_left = -348
+	corner.offset_left = -318
 	corner.offset_top = 20
 	corner.offset_right = -96
 	corner.offset_bottom = 76
-	_graphics = Signs.sign_button(corner, Rect2(0, 0, 252, 56), "GRAFIS: OTOMATIS", 17, Signs.GOLD, -0.012, 0.0, 25)
-	_graphics.pressed.connect(func(): graphics_pressed.emit())
-	_hanging.append(_graphics)
-
-
-## Where to play, on the ground at the bottom right, clear of the children.
-func _build_maps() -> void:
-	var corner := Control.new()
-	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(corner)
-	corner.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	corner.offset_left = -_maps.size.x - 28.0
-	corner.offset_top = -_maps.size.y - 28.0
-	Signs.card(corner, Rect2(_maps.size.x / 2.0 - 90.0, -44.0, 180, 32), Signs.SLATE, "TEMPAT MAIN", 16)
-	corner.add_child(_maps)
-	_maps.picked.connect(func(map: String): map_picked.emit(map))
-	_hanging.append(corner)
+	var settings := Signs.sign_button(corner, Rect2(0, 0, 222, 56), "PENGATURAN", 18, Signs.GOLD, -0.012, 0.0, 25)
+	settings.pressed.connect(func(): settings_pressed.emit())
+	_hanging.append(settings)
 
 
 func show_map(map: String) -> void:
-	_maps.choose(map)
 	_motto.text = MOTTOS.get(map, MOTTOS.kampung)
-
-
-func show_graphics(choice: String) -> void:
-	_graphics.write("GRAFIS: " + choice)
 
 
 func show_sound(on: bool) -> void:

@@ -2,8 +2,14 @@ class_name Hud
 extends CanvasLayer
 ## Menus, help, in-match status, shouts and results. Indonesian UI text.
 
-signal play_pressed(team_size: int)
-signal map_picked(map: String)
+signal play_pressed
+signal choices_changed  # of the size, map or level to play next
+signal drill_pressed(kind: String, pace: int)
+signal look_changed(look: Array)
+signal name_written(nickname: String)
+signal child_toggled(shown: bool)  # the board to dress your own child
+signal queue_pressed
+signal layout_saved(layout: Dictionary)
 signal menu_pressed
 signal rematch_pressed
 signal sound_toggled
@@ -28,11 +34,20 @@ const BuildMeter := preload("res://scripts/build_meter.gd")
 const BuildPrompt := preload("res://scripts/build_prompt.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const Signs := preload("res://scripts/art/signs.gd")
+const SoloScreen := preload("res://scripts/solo_screen.gd")
+const LearnScreen := preload("res://scripts/learn_screen.gd")
+const ChildScreen := preload("res://scripts/child_screen.gd")
+const SettingsScreen := preload("res://scripts/settings_screen.gd")
+const LayoutScreen := preload("res://scripts/layout_screen.gd")
+const QueueScreen := preload("res://scripts/queue_screen.gd")
+const QuickChat := preload("res://scripts/quick_chat.gd")
+const DrillPanel := preload("res://scripts/drill_panel.gd")
 const ScreenFx := preload("res://scripts/art/screen_fx.gd")
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 const STACK_COLORS := [Color("d94a36"), Color("2a78c8"), Color("3d9a52")]
 const FADED := Color("b5a58a")
+const TAG_COLORS := [Color("ffc2b5"), Color("bfe0ff")]  # names over children, by team
 ## Shouts: size, burst colour, text colour, tilt. Kept small, so that they
 ## never hide the sandal.
 const SHOUTS := {
@@ -44,6 +59,7 @@ const SHOUTS := {
 	"jadi": [21, Ui.GREEN, Ui.PAPER, -0.06],
 	"meleset": [16, Ui.PAPER_DARK, Ui.INK, 0.05],
 	"awas": [20, Ui.RED, Ui.PAPER, -0.06],
+	"ombak": [22, Ui.BLUE, Ui.PAPER, -0.06],
 }
 
 var menu: MenuScreen
@@ -52,7 +68,14 @@ var graphics_panel: GraphicsScreen
 var match_ui: Control
 var result: ResultScreen
 var pause_panel: PauseScreen
-var play_button: Button
+var solo := SoloScreen.new()
+var learn := LearnScreen.new()
+var child := ChildScreen.new()
+var settings := SettingsScreen.new()
+var layout := LayoutScreen.new()
+var queue := QueueScreen.new()
+var chat := QuickChat.new()
+var drill := DrillPanel.new()
 var charge_bar: ProgressBar
 var intro := IntroScreen.new()
 var controls := TouchControls.new()  # thumbs, on a touch screen
@@ -61,8 +84,8 @@ var touch := false
 var build_reach := 1.4  # from the match config
 var team_size := 3
 var map := "kampung"  # where to play next: see MapPicker.MAPS
+var level := "biasa"  # how good the bots across are: see SoloScreen.LEVELS
 var online := OnlineScreens.new()
-var online_button: Button
 var lesson := LessonScreens.new()
 
 var _score: Array[Label] = []
@@ -107,8 +130,11 @@ func _ready() -> void:
 	_build_pause()
 	add_child(online)
 	online.entry_toggled.connect(_update_menu)
+	_build_boards()
 	_build_help()
+	_build_settings()
 	_build_graphics()
+	_build_queue()
 	_build_rotate()
 	for button in find_children("*", "Button", true, false):
 		button.pressed.connect(func(): clicked.emit())
@@ -127,6 +153,8 @@ func set_online(value: bool) -> void:
 	if not value:
 		_net.hide()
 		set_tags([])
+	chat.clear()
+	chat.visible = value
 
 
 func show_lobby(room: Dictionary, me: int, link: String) -> void:
@@ -140,7 +168,7 @@ func set_net(ping: int, jitter: int, server_late: int) -> void:
 	_net.update(ping, jitter, server_late, int(Engine.get_frames_per_second()))
 
 
-## Names over other people's children: [screen position, name] pairs.
+## Names over other people's children: [screen position, name, team] each.
 func set_tags(tags: Array) -> void:
 	while _tags.get_child_count() < tags.size():
 		var label := Ui.label(_tags, "", 15, Ui.PAPER, 6)
@@ -151,6 +179,7 @@ func set_tags(tags: Array) -> void:
 		label.visible = i < tags.size()
 		if label.visible:
 			label.text = tags[i][1]
+			label.add_theme_color_override("font_color", TAG_COLORS[tags[i][2]])
 			label.position = tags[i][0] - Vector2(80, 22)
 
 
@@ -161,6 +190,11 @@ func set_touch(value: bool) -> void:
 	lesson.touch = value
 	help_panel.touch = value
 	online.touch = value
+	chat.touch = value
+	drill.touch = value
+	settings.touch = value
+	for box in [child.nickname, queue.nickname]:
+		box.touch = value
 	_hint_text.add_theme_font_size_override("font_size", 23 if value else 17)
 	_hint.size = Vector2.ZERO
 	if not value:
@@ -180,16 +214,13 @@ func show_match() -> void:
 	_show_only(match_ui)
 
 
-## Offline the player may always play again; in a room only the host decides.
-func result_buttons(in_room: bool, host: bool) -> void:
-	result.buttons(in_room, host)
-
-
-func show_result(state: Dictionary) -> void:
+## `people` is as in ResultScreen.announce.
+func show_result(state: Dictionary, people: Array) -> void:
 	match_ui.hide()  # the board takes the whole screen
 	screen_fx.clear()
 	intro.stop()
-	result.announce(int(state.winner), state.score)
+	result.announce(int(state.winner), state.score, people)
+	_update_menu()
 
 
 func flash(message: String, seconds := 1.8) -> void:
@@ -198,15 +229,17 @@ func flash(message: String, seconds := 1.8) -> void:
 	_banner.size = Vector2.ZERO  # shrink to the new text
 
 
-func set_map(where: String) -> void:
+func set_choices(size: int, where: String, rivals: String) -> void:
+	team_size = size
 	map = where
+	level = rivals
 	menu.show_map(where)
+	solo.show_choices(size, where, rivals)
 
 
-## The graphics choice, on the menu, the pause screen and its own board.
+## The graphics choice, in the settings and on its own board.
 func show_graphics(choice: String) -> void:
-	menu.show_graphics(choice)
-	pause_panel.show_graphics(choice)
+	settings.show_graphics(choice)
 	graphics_panel.show_choice(choice)
 
 
@@ -217,7 +250,7 @@ func set_status(message: String) -> void:
 
 func show_sound(on: bool, music: String, effects: String) -> void:
 	menu.show_sound(on)
-	pause_panel.show_levels(music if on else "MATI", effects if on else "MATI")
+	settings.show_levels(music if on else "MATI", effects if on else "MATI")
 
 
 ## A comic burst at a point on the screen.
@@ -311,6 +344,8 @@ func set_lesson(value: bool) -> void:
 	for part in [_score[0].get_parent(), _score[1].get_parent(), _timer_chip, _round.get_parent(),
 			_stack_title.get_parent(), _side_title.get_parent(), _hint]:
 		part.visible = not value
+	drill.hide()
+	_banner.offset_top = 138
 	_dodge_card.visible = false
 	_meter.hide()
 	_prompt.hide()
@@ -322,13 +357,16 @@ func update_lesson(state: Dictionary, you: Dictionary, delta: float) -> void:
 	_banner.visible = _banner_time > 0.0
 	var step: String = state.lesson.step
 	lesson.update(state.lesson)
+	if state.lesson.has("drill"):
+		drill.update(step, state.lesson.drill)
+		_banner.offset_top = 172  # under the drill's own card
 	_stack_title.get_parent().visible = step == "build"
 	_stack_title.text = "SUSUNAN  %d/3" % state.placed
 	for i in 3:
 		var built: bool = state.standing or i < state.placed
 		_set_icon(_stack_icons[i], Ui.PAPER if built else Ui.PAPER_DARK, STACK_COLORS[i] if built else FADED)
 	_update_build(state, you, delta)
-	_update_dodge(step == "dodge" and you.alive, false, float(you.get("dodgeCool", 0.0)))
+	_update_dodge(step in ["dodge", "drillDodge"] and you.alive, false, float(you.get("dodgeCool", 0.0)))
 
 
 ## Whether `you` could be putting a sandal back right now, standing still.
@@ -393,8 +431,9 @@ func _set_icon(icon: Control, fill: Color, strap: Color) -> void:
 
 func _show_only(which: Control) -> void:
 	_current = which
-	for c in [menu, match_ui, result, pause_panel, help_panel, graphics_panel]:
+	for c in [menu, match_ui, result, pause_panel, help_panel, graphics_panel, solo, learn, child, settings, layout]:
 		c.visible = c == which
+	queue.minimize()
 	online.close()
 	lesson.close()
 	intro.stop()
@@ -407,8 +446,27 @@ func _show_only(which: Control) -> void:
 
 ## The menu's signs stay out of the way of a board opened over them.
 func _update_menu() -> void:
-	menu.visible = _current == menu and not help_panel.visible and not graphics_panel.visible \
-		and not online.entry_open()
+	# In the order they lie on each other; only the topmost is seen.
+	var boards := [pause_panel, solo, learn, settings, help_panel, graphics_panel, layout]
+	var top: Control = null
+	for board in boards:
+		if board.visible:
+			top = board
+	for board in [pause_panel, learn, settings]:
+		board.page.visible = board == top
+		board.self_modulate.a = 1.0 if board == top else 0.0
+	var alone: bool = top == null and not child.visible and not online.entry_open() and not queue.board_open()
+	menu.visible = _current == menu and alone
+	queue.place(alone and not result.visible, _current == menu)
+
+
+## Closes the topmost board over a match, or opens the pause board: Esc.
+func back() -> void:
+	for board in [layout, graphics_panel, help_panel, settings]:
+		if board.visible:
+			board.hide()
+			return
+	pause_panel.visible = not pause_panel.visible
 
 
 # --- building the screens ------------------------------------------------------
@@ -530,6 +588,7 @@ func _build_match() -> void:
 	for part in _marker.get_children():
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	match_ui.add_child(_prompt)
+	match_ui.add_child(drill)
 	_tags = Ui.full(match_ui)
 	_shouts = Ui.full(match_ui)
 	_net = NetBadge.new()
@@ -538,6 +597,8 @@ func _build_match() -> void:
 	_net.hide()
 	match_ui.add_child(controls)
 	_build_pause_button()
+	match_ui.add_child(chat)
+	controls.keep_off = [chat.button, chat.tray, _pause_button]
 
 
 ## Esc does the same, but nobody would guess it.
@@ -578,19 +639,13 @@ func _place_rotate() -> void:
 func _build_menu() -> void:
 	menu = MenuScreen.new()
 	add_child(menu)
-	menu.play_pressed.connect(func(): play_pressed.emit(team_size))
+	menu.solo_pressed.connect(func(): solo.show())
+	menu.queue_pressed.connect(func(): queue.open())
 	menu.online_pressed.connect(func(): online_pressed.emit())
-	menu.lesson_pressed.connect(func(): lesson_pressed.emit())
-	menu.help_pressed.connect(func(): help_panel.show())
+	menu.learn_pressed.connect(func(): learn.show())
+	menu.child_pressed.connect(func(): child.show())
+	menu.settings_pressed.connect(func(): settings.show())
 	menu.sound_pressed.connect(func(): sound_toggled.emit())
-	menu.graphics_pressed.connect(func(): graphics_panel.show())
-	menu.size_picked.connect(func(n: int): team_size = n)
-	menu.map_picked.connect(func(where: String):
-		set_map(where)
-		map_picked.emit(where))
-	set_map(map)
-	play_button = menu.play_button
-	online_button = menu.online_button
 
 
 func _build_result() -> void:
@@ -605,10 +660,59 @@ func _build_pause() -> void:
 	pause_panel = PauseScreen.new()
 	add_child(pause_panel)
 	pause_panel.help_pressed.connect(func(): help_panel.show())
-	pause_panel.music_pressed.connect(func(): level_pressed.emit("music"))
-	pause_panel.effects_pressed.connect(func(): level_pressed.emit("effects"))
-	pause_panel.graphics_pressed.connect(func(): graphics_panel.show())
+	pause_panel.settings_pressed.connect(func(): settings.show())
 	pause_panel.leave_pressed.connect(func(): menu_pressed.emit())
+	pause_panel.visibility_changed.connect(_update_menu)
+
+
+## The boards that open over the menu.
+func _build_boards() -> void:
+	for board in [solo, learn, child]:
+		add_child(board)
+		board.hide()
+		board.visibility_changed.connect(_update_menu)
+	solo.play_pressed.connect(func(): play_pressed.emit())
+	solo.size_picked.connect(func(n: int): _choose(n, map, level))
+	solo.map_picked.connect(func(where: String): _choose(team_size, where, level))
+	solo.level_picked.connect(func(rivals: String): _choose(team_size, map, rivals))
+	set_choices(team_size, map, level)
+	learn.lesson_pressed.connect(func(): lesson_pressed.emit())
+	learn.drill_pressed.connect(func(kind: String): drill_pressed.emit(kind, 0))
+	learn.help_pressed.connect(func(): help_panel.show())
+	drill.chosen.connect(func(kind: String, pace: int): drill_pressed.emit(kind, pace))
+	child.changed.connect(func(look: Array): look_changed.emit(look))
+	child.name_written.connect(func(nickname: String): name_written.emit(nickname))
+	child.visibility_changed.connect(func(): child_toggled.emit(child.visible))
+
+
+func _choose(size: int, where: String, rivals: String) -> void:
+	set_choices(size, where, rivals)
+	choices_changed.emit()
+
+
+func _build_settings() -> void:
+	add_child(settings)
+	settings.hide()
+	settings.visibility_changed.connect(_update_menu)
+	settings.music_pressed.connect(func(): level_pressed.emit("music"))
+	settings.effects_pressed.connect(func(): level_pressed.emit("effects"))
+	settings.graphics_pressed.connect(func(): graphics_panel.show())
+	settings.layout_pressed.connect(func(): layout.open(controls.layout.duplicate(true)))
+	add_child(layout)
+	layout.visibility_changed.connect(_update_menu)
+	layout.saved.connect(func(places: Dictionary):
+		controls.set_layout(places)
+		layout_saved.emit(places))
+
+
+func _build_queue() -> void:
+	add_child(queue)
+	queue.toggled.connect(_update_menu)
+	queue.search_pressed.connect(func(): queue_pressed.emit())
+	queue.play_pressed.connect(func():
+		queue.minimize()
+		if _current == menu:
+			solo.show())
 
 
 func _build_help() -> void:
@@ -623,11 +727,7 @@ func _build_graphics() -> void:
 	add_child(graphics_panel)
 	graphics_panel.hide()
 	graphics_panel.picked.connect(func(choice: String): graphics_picked.emit(choice))
-	graphics_panel.visibility_changed.connect(func():
-		_update_menu()
-		# The pause board gives way too, but the match still waits.
-		pause_panel.page.visible = not graphics_panel.visible
-		pause_panel.self_modulate.a = 0.0 if graphics_panel.visible else 1.0)
+	graphics_panel.visibility_changed.connect(_update_menu)
 
 
 ## Two bars in a match of your own; three lines in a room, which cannot pause.

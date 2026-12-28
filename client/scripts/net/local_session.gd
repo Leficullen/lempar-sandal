@@ -14,13 +14,18 @@ func _init(window) -> void:
 
 
 ## Returns {config, you, state}.
-func start(team_size: int, map := "kampung") -> Dictionary:
-	return _opened(js.lsNew(team_size, randi() % 1000000, map))
+func start(team_size: int, map := "kampung", level := "biasa") -> Dictionary:
+	return _opened(js.lsNew(team_size, randi() % 1000000, map, level))
 
 
 ## The practice lesson; its state comes with a `lesson` entry.
 func start_lesson() -> Dictionary:
 	return _opened(js.lsLesson())
+
+
+## The training field, for "drillThrow" or "drillDodge" at a pace of 0 to 2.
+func start_drill(kind: String, pace: int) -> Dictionary:
+	return _opened(js.lsPractice(kind, pace, randi() % 1000000))
 
 
 func skip_step() -> void:

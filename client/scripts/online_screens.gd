@@ -14,6 +14,7 @@ signal entry_toggled  # the join screen opened or closed
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Signs := preload("res://scripts/art/signs.gd")
 const MapPicker := preload("res://scripts/art/map_picker.gd")
+const TextBox := preload("res://scripts/art/text_box.gd")
 const PALE_RED := Color("ffd9c2")  # a problem, chalked on a slate
 const TEAMS := ["MERAH", "BIRU"]
 const TEAM_COLORS := [Ui.RED, Ui.BLUE]
@@ -21,16 +22,14 @@ const TEAM_COLORS := [Ui.RED, Ui.BLUE]
 var _entry: Signs.Screen
 var _lobby: Signs.Screen
 var _lost: Control
-## On a phone the fields are filled in with the browser's own box: the game has
-## no keyboard of its own there.
 var touch := false:
 	set(value):
 		touch = value
 		for one in [_name, _code]:
 			if one:
-				one.editable = not value
-var _name: LineEdit
-var _code: LineEdit
+				one.touch = value
+var _name: TextBox
+var _code: TextBox
 var _code_shown := ""
 var _letters: Array[Signs.Baked] = []
 var _link: Label
@@ -161,45 +160,23 @@ func _message_slate(page: Control, rect: Rect2) -> void:
 	_messages.append(label)
 
 
-func _field(page: Control, placeholder: String, length: int, rect: Rect2) -> LineEdit:
-	var out := Ui.field(page, placeholder, length, rect.size)
-	out.add_theme_stylebox_override("normal", Ui.box(Signs.CREAM, 10, 4, 5))
-	out.position = rect.position
-	out.size = rect.size
-	out.add_theme_stylebox_override("read_only", Ui.box(Signs.CREAM, 10, 4, 5))
-	out.add_theme_color_override("font_uneditable_color", Ui.INK)
-	out.gui_input.connect(func(event: InputEvent):
-		if touch and event is InputEventMouseButton and not event.pressed:
-			_ask(out, placeholder))
-	return out
-
-
-func _ask(field: LineEdit, placeholder: String) -> void:
-	var window = JavaScriptBridge.get_interface("window")
-	if window == null:
-		return
-	var value = window.prompt("Kode ruang (5 huruf)" if field == _code else "Nama panggilanmu", field.text)
-	if value != null:
-		field.text = str(value).strip_edges().left(field.max_length)
-		if field == _code:
-			field.text = field.text.to_upper()
-
-
 func _build_entry() -> void:
 	_entry = Signs.Screen.new(0.45)
 	add_child(_entry)
 	_entry.visibility_changed.connect(func(): entry_toggled.emit())
 	var page := _entry.page
 	Signs.board(page, Rect2(360, 56, 560, 632))
-	Signs.title(page, "MAIN BARENG", Vector2(640, 116), 44)
+	Signs.title(page, "MAIN BARENG", Vector2(640, 116), 44, Ui.YELLOW)
 	Ui.label(page, "Nama panggilanmu", 18, Signs.CREAM, 5).position = Vector2(556, 164)
-	_name = _field(page, "misalnya: Budi", 12, Rect2(440, 200, 400, 60))
+	_name = TextBox.new(Rect2(440, 200, 400, 60), "misalnya: Budi", 12, "Nama panggilanmu")
+	page.add_child(_name)
 	Signs.sign_button(page, Rect2(420, 286, 440, 80), "BUAT RUANG BARU", 27, Signs.RED, -0.012, 0.0, 51).pressed.connect(
 		func(): create_pressed.emit(_name.text))
 	Signs.card(page, Rect2(420, 396, 440, 36), Signs.SLATE, "atau gabung dengan kode dari teman")
-	_code = _field(page, "KODE", 5, Rect2(420, 456, 236, 68))
+	_code = TextBox.new(Rect2(420, 456, 236, 68), "KODE", 5, "Kode ruang (5 huruf)")
+	page.add_child(_code)
 	_code.add_theme_font_size_override("font_size", 26)
-	_code.text_changed.connect(func(text: String):
+	_code.written.connect(func(text: String):
 		var caret := _code.caret_column
 		_code.text = text.to_upper()
 		_code.caret_column = caret)

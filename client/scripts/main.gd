@@ -16,6 +16,13 @@ const MenuStage := preload("res://scripts/menu_stage.gd")
 const ResultStage := preload("res://scripts/result_stage.gd")
 const IntroScreen := preload("res://scripts/intro_screen.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
+const Looks := preload("res://scripts/looks.gd")
+const SoloScreen := preload("res://scripts/solo_screen.gd")
+## What the bots are called in the result, by whether they look like a boy.
+const BOYS := ["Ujang", "Asep", "Budi", "Joko", "Bayu", "Dika", "Rian", "Tono", "Fajar",
+	"Agus", "Wahyu", "Eko", "Galih", "Hendra", "Iwan", "Yusuf", "Reza"]
+const GIRLS := ["Siti", "Ayu", "Dewi", "Rina", "Putri", "Nisa", "Lestari", "Wulan", "Intan",
+	"Maya", "Sari", "Citra", "Ratna", "Fitri", "Laras", "Mira", "Yanti"]
 const FORESHORTEN := 0.74  # how much the camera squashes distances up the screen
 const PHONE_FPS := 60
 const TOUCH_ZOOM := 0.72  # children are small on a phone: stand a little closer
@@ -52,6 +59,15 @@ var sandals: SandalView
 var sounds := Sounds.new()
 var session  # where the match comes from: LocalSession or OnlineSession
 var online: Node  # the OnlineSession while in a room, else null
+var seeker: Node  # the OnlineSession waiting in the queue, else null
+var _public := false  # the match is, or was, between strangers
+var _result_people := []  # see _people
+var _ending := false  # the match is over, but its numbers are not in yet
+var _look := []  # your own child's: see looks.gd
+var _records := {}  # the best streak in each drill
+var _ask_waiting: HTTPRequest  # how many are looking for opponents
+var _ask_wait := 0.0
+var _page_title := ""
 var _nickname := ""
 var _wanted_code := ""
 var _step_wait := 0.0
@@ -109,12 +125,18 @@ func _ready() -> void:
 		sounds.cycle(which)
 		_show_sound())
 	hud.clicked.connect(func(): sounds.play("click"))
-	hud.play_pressed.connect(func(team_size: int):
+	hud.play_pressed.connect(func():
 		_go_fullscreen()
-		start_match(team_size))
+		start_match(hud.team_size))
+	hud.drill_pressed.connect(func(kind: String, pace: int):
+		_go_fullscreen()
+		start_drill(kind, pace))
 	hud.rematch_pressed.connect(func():
 		_go_fullscreen()
-		if online:
+		if _public:
+			_to_menu()
+			_search(_recall("lempar.name"))
+		elif online:
 			online.send({"t": "start"})
 		else:
 			start_match(cfg.teamSize))
@@ -128,6 +150,17 @@ func _ready() -> void:
 	hud.lesson.play_pressed.connect(func(): start_match(hud.team_size))
 	hud.lesson.menu_pressed.connect(_to_menu)
 	_connect_online_screens()
+	_connect_queue()
+	hud.look_changed.connect(func(look: Array):
+		_look = look
+		_remember("lempar.look", JSON.stringify(look))
+		stage.wear(look))
+	hud.name_written.connect(func(nickname: String): _remember("lempar.name", nickname.strip_edges()))
+	hud.child_toggled.connect(_dress_child)
+	hud.layout_saved.connect(func(places: Dictionary): _remember("lempar.buttons", JSON.stringify(places)))
+	hud.chat.said.connect(func(phrase: int):
+		if online:
+			online.send({"t": "say", "say": phrase}))
 	hud.controls.throw_released.connect(_touch_throw)
 	hud.controls.throw_cancelled.connect(func(): hud.flash("Geser tombol LEMPAR untuk membidik.", 1.6))
 	hud.controls.pass_pressed.connect(_touch_pass)
@@ -136,14 +169,17 @@ func _ready() -> void:
 	hud.intro.counted.connect(func(number: int): sounds.play("count", -2.0, pow(2.0, (3 - number) * 2.0 / 12.0)))
 	if OS.has_feature("web"):
 		js = JavaScriptBridge.get_interface("window")
+		_page_title = str(js.document.title)
 	else:
-		hud.play_button.disabled = true
+		hud.menu.solo_button.disabled = true
 		hud.set_status("Main sendiri hanya tersedia di versi web (lihat README).")
-	if MapPicker.offered(_recall("lempar.map")):  # not one put on hold since
-		hud.set_map(_recall("lempar.map"))
-	hud.map_picked.connect(func(where: String):
-		_remember("lempar.map", where)
+	_recall_choices()
+	hud.choices_changed.connect(func():
+		_remember("lempar.map", hud.map)
+		_remember("lempar.level", hud.level)
+		_remember("lempar.size", str(hud.team_size))
 		_dress_menu())
+	stage.wear(_look)
 	_show_stage(true)
 	# A match aims its camera every frame; the menu's only when the window changes.
 	get_viewport().size_changed.connect(func():
@@ -161,11 +197,56 @@ func _ready() -> void:
 			roundi(get_viewport().scaling_3d_scale * 100.0)])
 	hud.graphics_picked.connect(quality.choose)
 	add_child(quality)
-	hud.online_button.disabled = _server_url() == ""
+	for one in [hud.menu.online_button, hud.menu.queue_button]:
+		one.disabled = _server_url() == ""
+	_ask_waiting = HTTPRequest.new()
+	_ask_waiting.timeout = 5.0
+	add_child(_ask_waiting)
+	_ask_waiting.request_completed.connect(func(_result: int, status: int, _headers: PackedStringArray, body: PackedByteArray):
+		var answer = JSON.parse_string(body.get_string_from_utf8()) if status == 200 else null
+		hud.menu.show_waiting(int(answer.get("waiting", 0)) if answer is Dictionary and seeker == null else 0))
 	_follow_invite()
 	# A first visitor is offered the lesson, unless a friend's link brought them.
 	if js and _wanted_code == "" and _recall("lempar.lesson") == "":
 		hud.lesson.offer()
+
+
+## What was chosen on an earlier visit, as far as it still makes sense.
+func _recall_choices() -> void:
+	var size := int(_recall("lempar.size"))
+	var where := _recall("lempar.map")
+	var rivals := _recall("lempar.level")
+	hud.set_choices(size if size in [3, 5, 7] else hud.team_size,
+		where if MapPicker.offered(where) else hud.map,  # not one put on hold since
+		rivals if SoloScreen.LEVELS.has(rivals) else hud.level)
+	_look = Looks.clean(_recall_json("lempar.look"))
+	hud.controls.set_layout(_recall_json("lempar.buttons"))
+	var records = _recall_json("lempar.drill")
+	_records = records if records is Dictionary else {}
+
+
+## Asks now and then, while the menu is up, whether anyone is looking for
+## opponents.
+func _count_waiting(delta: float) -> void:
+	_ask_wait -= delta
+	if _ask_wait > 0.0 or hud.menu.queue_button.disabled or seeker or not hud.menu.visible:
+		return
+	_ask_wait = 12.0
+	_ask_waiting.request(_server_url().replace("ws", "http").trim_suffix("/http") + "/waiting")
+
+
+## The board to dress your own child: they step forward beside it.
+func _dress_child(shown: bool) -> void:
+	if shown:
+		hud.child.nickname.text = _recall("lempar.name")
+		if _look.is_empty():
+			_look = Looks.DEFAULT.duplicate()
+			_remember("lempar.look", JSON.stringify(_look))
+		hud.child.show_look(_look)
+		stage.wear(_look)
+	if stage.visible:
+		stage.pose(shown)
+		stage.frame(get_viewport().get_visible_rect().size, env)
 
 
 ## Phones and tablets get thumb controls. `?touch=1` in
@@ -302,7 +383,11 @@ func _show_cheer(on: bool) -> void:
 	cheer.set_shown(on)
 	actors.visible = not on and playing
 	if on:
-		cheer.celebrate(int(state.winner), _place_of(cfg))
+		var best := [null, null]
+		for one in _result_people:
+			if one.best:
+				best[one.team] = one
+		cheer.celebrate(int(state.winner), _place_of(cfg), best)
 		cheer.frame(get_viewport().get_visible_rect().size, env)
 	elif playing:
 		camera.make_current()
@@ -328,7 +413,7 @@ func start_match(team_size: int) -> void:
 		hud.set_status("Simulasi belum siap. %s" % (js.lsError if js else ""))
 		return
 	session = LocalSession.new(js)
-	var data: Dictionary = session.start(team_size, hud.map)
+	var data: Dictionary = session.start(team_size, hud.map, hud.level)
 	_begin(data.config, data.you, data.state, IntroScreen.LENGTH)
 
 
@@ -342,12 +427,25 @@ func start_lesson() -> void:
 	_begin(data.config, data.you, data.state)
 
 
+## The training field: see drill_panel.gd.
+func start_drill(kind: String, pace: int) -> void:
+	if js == null or not js.lsReady:
+		hud.set_status("Simulasi belum siap. %s" % (js.lsError if js else ""))
+		return
+	session = LocalSession.new(js)
+	hud.drill.record = int(_records.get("%s%d" % [kind, pace], 0))
+	var data: Dictionary = session.start_drill(kind, pace)
+	_begin(data.config, data.you, data.state)
+
+
 ## Shows a match that the current session has just started or rejoined, after
 ## `intro` seconds of opening scene.
 func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) -> void:
 	cfg = config
 	you = player
 	state = first
+	_public = online != null and online.room.get("public", false)
+	_ending = false
 	_build_field(cfg)
 	_spawn(state)
 	quality.dress()
@@ -362,7 +460,7 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 	_held_before = false
 	hud.show_match()
 	hud.set_online(online != null)
-	hud.result_buttons(online != null, online != null and online.is_host())
+	hud.result.buttons(online != null, online != null and online.is_host(), _public)
 	shown_round = state.round
 	lesson_step = ""
 	hud.set_lesson(state.has("lesson"))
@@ -377,15 +475,89 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 
 func _to_menu() -> void:
 	if online:
-		_close_room()
-		_remember_tab("")
-		_set_address("")
-		_wanted_code = ""
+		_forget_room()
 	playing = false
 	lesson_step = ""
 	hud.set_online(false)
 	hud.show_menu()
 	_dress_menu()
+
+
+# --- finding opponents ----------------------------------------------------------
+
+func _connect_queue() -> void:
+	var queue := hud.queue
+	queue.nickname.text = _recall("lempar.name")
+	queue.toggled.connect(func():
+		if queue.board_open() and not queue.searching:
+			queue.nickname.text = _recall("lempar.name"))
+	queue.nickname.written.connect(func(value: String): _remember("lempar.name", value.strip_edges()))
+	hud.queue_pressed.connect(func(): _search(queue.nickname.text))
+	queue.cancel_pressed.connect(_stop_search)
+	queue.ready_pressed.connect(func():
+		if seeker:
+			seeker.send({"t": "yes"}))
+
+
+## Waits in the queue. The menu and matches against bots go on meanwhile.
+func _search(nickname: String) -> void:
+	_go_fullscreen()
+	_stop_search()
+	_nickname = nickname
+	seeker = OnlineSession.new()
+	seeker.js = js
+	seeker.look = _look
+	add_child(seeker)
+	seeker.queued.connect(func(found: int, busy: bool):
+		_call_back(false)
+		hud.queue.found(found, busy))
+	seeker.asked.connect(func(yes: int, need: int, mine: bool, left: float):
+		if not hud.queue.asking:
+			_call_back(true)
+		hud.queue.ask(yes, need, mine, left))
+	seeker.started.connect(_on_opponents)
+	seeker.lost.connect(func(): hud.queue.found(0, false))
+	seeker.refused.connect(func(message: String):
+		_stop_search()
+		hud.queue.finish(message))
+	hud.menu.show_waiting(0)
+	hud.queue.begin()
+	seeker.open(_server_url(), nickname, {"t": "queue"})
+
+
+func _stop_search() -> void:
+	_call_back(false)
+	if seeker:
+		seeker.leave()
+		seeker.queue_free()
+		seeker = null
+	hud.queue.finish()
+
+
+## Makes sure the player notices, even in another tab, that everybody is there.
+func _call_back(on: bool) -> void:
+	if on:
+		charge = -1.0
+		sounds.play("whistle")
+		sounds.play("count", 0.0, 1.3)
+		_buzz([200, 100, 200, 100, 400])
+	if js:
+		js.document.title = "LAWAN DITEMUKAN!" if on else _page_title
+
+
+## Everybody was ready: from here on it is a match in a room.
+func _on_opponents(config: Dictionary, player: int, first: Dictionary, intro: float) -> void:
+	_call_back(false)
+	hud.queue.finish()
+	online = seeker
+	seeker = null
+	session = online
+	for signal_ in [online.queued, online.asked, online.started, online.lost, online.refused]:
+		for link in signal_.get_connections():
+			signal_.disconnect(link.callable)
+	_listen(online)
+	_on_room(online.room)
+	_begin(config, player, first, intro)
 
 
 # --- rooms ----------------------------------------------------------------------
@@ -410,6 +582,7 @@ func _connect_online_screens() -> void:
 
 func _enter_room(request: Dictionary, nickname: String) -> void:
 	_go_fullscreen()
+	_stop_search()
 	_close_room()
 	_nickname = nickname
 	_remember("lempar.name", nickname)
@@ -423,16 +596,33 @@ func _enter_room(request: Dictionary, nickname: String) -> void:
 			request.spare = saved.token
 	online = OnlineSession.new()
 	online.js = js
+	online.look = _look
 	session = online
 	add_child(online)
-	online.room_changed.connect(_on_room)
-	online.started.connect(_begin)
-	online.refused.connect(_on_refused)
-	online.refused_action.connect(func(message: String): hud.online.set_message(message))
-	online.lost.connect(func(): hud.online.show_lost(true))
-	online.restored.connect(func(): hud.online.show_lost(false))
+	_listen(online)
 	hud.online.set_message("Menyambung...")
 	online.open(_server_url(), nickname, request)
+
+
+func _listen(room: Node) -> void:
+	room.room_changed.connect(_on_room)
+	room.started.connect(_begin)
+	room.refused.connect(_on_refused)
+	room.refused_action.connect(func(message: String): hud.online.set_message(message))
+	room.lost.connect(func(): hud.online.show_lost(true))
+	room.restored.connect(func(): hud.online.show_lost(false))
+	room.said.connect(func(player: int, phrase: int):
+		if playing and player >= 0 and player < kids.size() and not hud.result.visible:
+			hud.chat.bubble(player, phrase, int(state.players[player].team))
+			sounds.play("click", -6.0, 1.3, _on_screen(kids[player].position)))
+
+
+## Leaves the room for good, and does not come back to it after a reload.
+func _forget_room() -> void:
+	_close_room()
+	_remember_tab("")
+	_set_address("")
+	_wanted_code = ""
 
 
 func _close_room() -> void:
@@ -448,9 +638,14 @@ func _on_room(room: Dictionary) -> void:
 	_remember_tab(JSON.stringify({"code": online.code, "token": online.token}))
 	_remember("lempar.room", JSON.stringify({"code": online.code, "token": online.token}))
 	_set_address(online.code)
-	hud.result_buttons(true, online.is_host())
+	hud.result.buttons(true, online.is_host(), room.get("public", false))
+	if playing:
+		_dress_people()
 	# A newcomer who arrives between matches waits with the lobby card.
-	if room.phase == "lobby" or (room.phase == "result" and not playing):
+	if room.get("public", false):
+		if room.phase == "result" and not playing:  # reloaded after the end
+			_to_menu()
+	elif room.phase == "lobby" or (room.phase == "result" and not playing):
 		playing = false
 		hud.show_lobby(room, online.id, _invite_link())
 		_dress_menu()
@@ -508,6 +703,11 @@ func _remember(key: String, value: String) -> void:
 		js.localStorage.setItem(key, value)
 
 
+func _recall_json(key: String) -> Variant:
+	var value := _recall(key)
+	return JSON.parse_string(value) if value != "" else null
+
+
 func _recall(key: String) -> String:
 	if js == null:
 		return ""
@@ -536,11 +736,7 @@ func _spawn(s: Dictionary) -> void:
 	kids.clear()
 	hud.screen_fx.clear()
 	for p in s.players:
-		var kid := Kid.new()
-		kid.setup(int(p.team), int(p.slot), _place_of(cfg))
-		kid.position = Vector3(p.x, 0, p.z)
-		actors.add_child(kid)
-		kids.append(kid)
+		kids.append(_new_kid(p, _look_of(p.id)))
 	sandals = SandalView.new()
 	sandals.landed.connect(func(): sounds.play("land", -4.0, 1.0, _on_screen(sandals.flying.position)))
 	actors.add_child(sandals)
@@ -576,12 +772,45 @@ func _spawn(s: Dictionary) -> void:
 	move_fx = MoveFx.new()
 	move_fx.dodged.connect(func(id: int): sounds.play("dodge", -3.0 if id == you else -12.0, 1.0, _on_screen(kids[id].position)))
 	actors.add_child(move_fx)
-	for kid in kids:
-		kid.fell.connect(func(at: Vector3): move_fx.burst(at, 9, 1.3))
 	_bench.clear()
 	_passer = -1
 	_thrower = -1
 	_quake = 0.0
+
+
+func _new_kid(p: Dictionary, look: Array) -> Kid:
+	var kid := Kid.new()
+	kid.setup(int(p.team), int(p.slot), _place_of(cfg), -1, look)
+	kid.position = Vector3(p.x, 0, p.z)
+	kid.rotation.y = -p.yaw
+	kid.set_meta("look", look)
+	kid.fell.connect(func(at: Vector3): move_fx.burst(at, 9, 1.3))
+	actors.add_child(kid)
+	return kid
+
+
+## How the person playing a child dressed them; [] for a bot, or no choice.
+func _look_of(player: int) -> Array:
+	if online:
+		for member in online.room.get("members", []):
+			if member.player == player:
+				return member.look
+		return []
+	return _look if player == you else []
+
+
+## Somebody came or went during a match: their child changes with them.
+func _dress_people() -> void:
+	for i in kids.size():
+		var look := _look_of(i)
+		if kids[i].get_meta("look") == look or kids[i].knocked_out():
+			continue  # one lying down keeps their clothes until the next round
+		var old := kids[i]
+		var kid := _new_kid(state.players[i], look)
+		kid.position = old.position
+		kid.rotation = old.rotation
+		kids[i] = kid
+		old.queue_free()
 
 
 func _toggle_sound() -> void:
@@ -611,15 +840,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("mute"):
 		_toggle_sound()
-	if not playing or _in_intro:
+	if not playing or _in_intro or hud.queue.asking:
 		return
-	if event.is_action_pressed("pause"):
-		if hud.help_panel.visible:
-			hud.help_panel.hide()
-		elif hud.graphics_panel.visible:
-			hud.graphics_panel.hide()
-		else:
-			hud.pause_panel.visible = not hud.pause_panel.visible
+	if event.is_action_pressed("pause") and not hud.result.visible:
+		hud.back()
 	if hud.pause_panel.visible or hud.result.visible or hud.lesson.done_shown:
 		return
 	# A finger also arrives as a mouse click; the thumb controls deal with it.
@@ -676,7 +900,7 @@ func _default_aim() -> float:
 
 ## What the thumbs are offered, and where they are aiming.
 func _update_touch() -> void:
-	var on := touch_mode and not (_in_intro or hud.pause_panel.visible or hud.help_panel.visible
+	var on := touch_mode and not (_in_intro or hud.queue.asking or hud.pause_panel.visible or hud.help_panel.visible
 		or hud.result.visible or hud.lesson.done_shown)
 	hud.controls.enabled = on
 	var me: Dictionary = state.players[you]
@@ -687,8 +911,9 @@ func _update_touch() -> void:
 	if on:
 		var chase: bool = state.phase == "chase"
 		var learning: Dictionary = state.get("lesson", {})  # it brings in one thing at a time
-		var may_dodge: bool = chase and me.alive and not holding and learning.get("step", "dodge") == "dodge"
-		hud.controls.offer(holding and me.alive, holding and chase, may_dodge,
+		var may_dodge: bool = chase and me.alive and not holding \
+			and learning.get("step", "dodge") in ["dodge", "drillDodge", "drillThrow"]
+		hud.controls.offer(holding and me.alive, holding and chase and not learning.has("drill"), may_dodge,
 			hud.can_build(state, me), float(me.get("dodgeCool", 0.0)) / cfg.dodgeCooldown)
 	if hud.controls.aiming:
 		_dragging = true
@@ -782,7 +1007,7 @@ func _mark_taps() -> void:
 	var me: Dictionary = state.players[you]
 	if state.phase == "chase" and state.sandal.holder == you and me.alive and not _swung() and not _in_intro:
 		for p: Dictionary in state.players:
-			if p.id == you or not p.alive:
+			if p.id == you or not p.alive or not kids[p.id].visible:
 				continue
 			if p.team == me.team:
 				marks.append(["pass", kids[p.id].position])
@@ -848,6 +1073,7 @@ func _throw_angle() -> float:
 
 func _process(delta: float) -> void:
 	quality.watching = playing and not (_in_intro or hud.pause_panel.visible or hud.result.visible)
+	_count_waiting(delta)
 	if stage.visible == playing:
 		_show_stage(not playing)
 	if (playing and hud.result.visible) != cheer.visible:
@@ -871,14 +1097,14 @@ func _process(delta: float) -> void:
 			charge = -1.0
 	var events := []
 	var sandal_was: String = state.sandal.state
-	var held_back: bool = _in_intro or hud.pause_panel.visible
+	var held_back: bool = _in_intro or hud.pause_panel.visible or hud.queue.asking
 	var paused: bool = online == null and held_back  # only solo play can pause
 	var move := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if hud.controls.move != Vector2.ZERO:
 		move = hud.controls.move
 	if touch_mode and pending.dodge and move == Vector2.ZERO:  # dodge the way you face
 		move = Vector2.from_angle(state.players[you].yaw)
-	var out: Dictionary = session.advance({
+	var out: Dictionary = {} if session == null else session.advance({
 		"mx": move.x, "mz": move.y, "aim": _aim_angle() if pending["pass"] else _throw_angle(), "power": pending.power,
 		"throw": pending.throw, "pass": pending["pass"], "dodge": pending.dodge,
 		"interact": Input.is_action_pressed("interact") or hud.controls.building,
@@ -904,6 +1130,12 @@ func _process(delta: float) -> void:
 		if ev.type == "pickup" and sandal_was == "pass":
 			_catch(int(ev.player))
 		_on_event(ev.type, int(ev.player))
+	if _ending and state.has("summary"):
+		_ending = false
+		_finish_match()
+	if state.has("water"):
+		field.set_water(state.water)
+		move_fx.water = state.water
 	_draw(delta)
 	_mark_taps()
 	move_fx.update(kids, state.players, 0.0 if paused else delta)
@@ -1026,6 +1258,11 @@ func _follow_lesson() -> void:
 		_line_up()
 		if lesson_step == "done":
 			sounds.play("win")
+	if lesson.has("drill"):
+		var key := "%s%d" % [lesson.step, int(lesson.drill.pace)]
+		if int(lesson.drill.best) > int(_records.get(key, 0)):
+			_records[key] = int(lesson.drill.best)
+			_remember("lempar.drill", JSON.stringify(_records))
 	if lesson.solved and not _praised:
 		sounds.play("place3")
 	_praised = lesson.solved
@@ -1097,7 +1334,11 @@ func _draw(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	camera.position += Vector3(sin(now * 0.087), cos(now * 0.111), 0) * jolt
 	hud.place_marker(camera.unproject_position(me.position + Vector3(0, 1.85, 0)))
-	_name_friends()
+	_name_people()
+	hud.chat.follow(func(player: int) -> Vector2:
+		# Clear of the name, or of the arrow over your own child.
+		return camera.unproject_position(kids[player].position + Vector3(0, 1.9, 0)) \
+			- Vector2(0, 56 if player == you else 24), delta)
 
 
 ## The opening scene: low around the stack, then back up to the playing view.
@@ -1109,15 +1350,16 @@ func _circle_camera() -> void:
 	camera.look_at(Vector3(0, 0.7, 0).lerp(focus, blend))
 
 
-## Nicknames over your teammates who are people.
-func _name_friends() -> void:
+## Nicknames over everybody who is a person, friend or rival.
+func _name_people() -> void:
 	if online == null:
 		return
 	var tags := []
 	for member in online.room.get("members", []):
 		var i: int = member.player
-		if i >= 0 and i != you and i < kids.size() and int(state.players[i].team) == int(state.players[you].team):
-			tags.append([camera.unproject_position(kids[i].position + Vector3(0, 1.9, 0)), member.name])
+		if i >= 0 and i != you and i < kids.size():
+			tags.append([camera.unproject_position(kids[i].position + Vector3(0, 1.9, 0)), member.name,
+				int(state.players[i].team)])
 	hud.set_tags(tags)
 	hud.set_net(online.ping_now(), online.jitter_ms(), online.server_late_ms)
 
@@ -1219,7 +1461,7 @@ func _on_event(type: String, player: int) -> void:
 			sounds.play("hit", 0.0, 1.0, _on_screen(kid.position))
 			_shout("PLAK!", "plak", kid.position)
 			_knock_out(player)
-			if not mine:  # yours is told by the screen itself
+			if not mine and not state.get("lesson", {}).has("drill"):  # yours is told by the screen itself
 				hud.flash("Kena! Lawan tereliminasi." if _thrower == you else "Kena!", 1.6)
 		"place":
 			if state.placed >= 3:
@@ -1234,6 +1476,9 @@ func _on_event(type: String, player: int) -> void:
 		"miss":
 			sounds.play("miss", -4.0, 1.0, _on_screen(kid.position))
 			_shout("MELESET!", "meleset", kid.position)
+		"wave":
+			sounds.play("wave", -5.0)
+			_shout("OMBAK!", "ombak", Vector3(-3, 0, -cfg.fieldHalfH * 0.35))
 		"roundEnd":
 			var won: bool = state.roundWon == state.players[you].team
 			hud.screen_fx.flash(Ui.GREEN if won else Ui.RED, 0.3)
@@ -1248,8 +1493,42 @@ func _on_event(type: String, player: int) -> void:
 		"matchEnd":
 			if hud.result.visible:  # told again after being away
 				return
-			_result_sound(state.winner)
-			hud.show_result(state)
+			_ending = true
+
+
+## The match is over and its numbers are in: the result takes the screen.
+func _finish_match() -> void:
+	_result_sound(state.winner)
+	_result_people = _people()
+	hud.show_result(state, _result_people)
+	if _public:  # nothing is left to do in there, and others may want the place
+		_forget_room()
+		hud.set_online(false)
+		hud.result.buttons(false, false, true)
+
+
+## Everybody in the match with what they did, for the result.
+func _people() -> Array:
+	var names := {}
+	if online:
+		for member in online.room.get("members", []):
+			names[member.player] = member.name
+	elif _recall("lempar.name") != "":
+		names[you] = _recall("lempar.name")
+	else:
+		names[you] = "Kamu"
+	var out := []
+	# No bot is called what a person here is called.
+	var boys := BOYS.filter(func(one: String) -> bool: return one not in names.values())
+	var girls := GIRLS.filter(func(one: String) -> bool: return one not in names.values())
+	for p in state.players:
+		if not names.has(p.id):
+			var boy: bool = Kid.LOOKS[(int(p.slot) + int(p.team) * 3) % Kid.LOOKS.size()].face == "boy"
+			names[p.id] = (boys if boy else girls).pop_front()
+		out.append({"name": names[p.id], "team": int(p.team), "slot": int(p.slot), "you": p.id == you,
+			"best": state.summary.mvp[int(p.team)] == p.id, "look": kids[p.id].get_meta("look"),
+			"stats": state.summary.stats[p.id]})
+	return out
 
 
 func _shout(value: String, kind: String, at: Vector3) -> void:

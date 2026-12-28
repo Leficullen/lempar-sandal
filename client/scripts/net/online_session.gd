@@ -10,10 +10,14 @@ signal refused(message: String)  # the room cannot be entered; nothing to retry
 signal lost  # the connection dropped; retrying
 signal restored
 signal refused_action(message: String)  # in the room, but not allowed
+signal said(player: int, phrase: int)  # one of the ready-made phrases
+signal queued(found: int, busy: bool)  # still looking for opponents
+signal asked(yes: int, need: int, mine: bool, left: float)  # found: are you ready?
 
 const Snapshots := preload("res://scripts/net/snapshots.gd")
+const Looks := preload("res://scripts/looks.gd")
 const Interpolation := preload("res://scripts/net/interpolation.gd")
-const VERSION := 4  # must match room.Version on the server
+const VERSION := 5  # must match room.Version on the server
 const TICK := Snapshots.TICK
 const RETRY_EVERY := 2.0
 const GIVE_UP := 60.0
@@ -26,12 +30,14 @@ var id := -1
 var room := {}
 var ping_ms := -1
 var server_late_ms := 0
+var look := []  # how your child is dressed, or [] for the place's own: see looks.gd
 var js  # browser window object, for predicting; null outside a browser
 
 var _peer: WebSocketPeer
 var _name := ""
 var _request := {}
 var _greeted := false
+var _in_line := false  # waiting in the queue
 var _lost_for := -1.0  # seconds since the connection dropped, or -1
 var _wait := 0.0
 var _trying := 0.0
@@ -48,7 +54,8 @@ func _ready() -> void:
 	process_priority = -1
 
 
-## `request` is {"t": "create", "size": n} or {"t": "join", "code": c}.
+## `request` is {"t": "create", "size": n}, {"t": "join", "code": c} or
+## {"t": "queue"}, which waits for opponents until a match starts.
 func open(address: String, nickname: String, request: Dictionary) -> void:
 	url = address
 	_name = nickname
@@ -146,7 +153,7 @@ func _process(delta: float) -> void:
 	if _lost_for >= 0.0:
 		_lost_for += delta
 		if _lost_for > GIVE_UP:
-			_fail("Tidak bisa tersambung lagi ke ruang.")
+			_fail("Tidak bisa tersambung lagi ke server.")
 			return
 	if _peer == null:
 		_wait -= delta
@@ -172,7 +179,10 @@ func _process(delta: float) -> void:
 		WebSocketPeer.STATE_OPEN:
 			if not _greeted:
 				_greeted = true
-				send({"t": "hello", "v": VERSION, "name": _name})
+				var hello := {"t": "hello", "v": VERSION, "name": _name}
+				if not look.is_empty():
+					hello.look = look
+				send(hello)
 				send(_request)
 			_silent += delta
 			_ping_wait -= delta
@@ -183,14 +193,16 @@ func _process(delta: float) -> void:
 			_drop()
 
 
-## The connection is gone. Once in a room, keep trying to get back into it.
+## The connection is gone. Once in a room or the queue, keep trying to get back
+## into it; the queue then starts from its end.
 func _drop() -> void:
 	_peer = null
 	_wait = RETRY_EVERY
-	if code == "":
+	if code == "" and not _in_line:
 		_wait = 0.0
 		return
-	_request = {"t": "join", "code": code, "token": token}
+	if code != "":
+		_request = {"t": "join", "code": code, "token": token}
 	if _lost_for < 0.0:
 		_lost_for = 0.0
 		lost.emit()
@@ -207,6 +219,7 @@ func _receive(message: Dictionary, text: String) -> void:
 			id = int(message.id)
 			token = message.token
 			code = message.code
+			_in_line = false
 			if _lost_for >= 0.0:
 				_lost_for = -1.0
 				restored.emit()
@@ -216,8 +229,19 @@ func _receive(message: Dictionary, text: String) -> void:
 				member.id = int(member.id)
 				member.team = int(member.team)
 				member.player = int(member.player)
+				member.look = Looks.clean(member.get("look"))
 			room.size = int(room.size)
 			room_changed.emit(room)
+		"queue":
+			_in_line = true
+			if _lost_for >= 0.0:
+				_lost_for = -1.0
+				restored.emit()
+			queued.emit(int(message.found), message.get("busy", false))
+		"ready":
+			asked.emit(int(message.yes), int(message.need), bool(message.mine), float(message.left))
+		"say":
+			said.emit(int(message.player), int(message.say))
 		"start":
 			var config: Dictionary = message.config
 			config.teamSize = int(config.teamSize)

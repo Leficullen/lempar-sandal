@@ -10,6 +10,7 @@ const LOOP := 6.2  # seconds
 const MENU_WIDTH := 560.0  # of the screen, on the left, that the signs cover
 const MIDDLE := 1.4  # where along the field the children are gathered
 const STACK := Vector3(1.9, 0, 0.9)
+const POSE := Vector3(MIDDLE, 0, 2.2)  # where your child stands to be dressed
 const LANDING := Vector3(3.0, 0.03, 1.7)
 const SCATTER := [Vector3(1.35, 0.03, 1.5), Vector3(2.45, 0.03, 1.45), Vector3(2.25, 0.03, 0.2)]
 const STRAPS := [Color("d8432f"), Color("2f6fd1"), Color("3d9a52")]
@@ -26,6 +27,8 @@ var _stack: Array[Node3D] = []
 var _thrown := Node3D.new()
 var _time := 0.0
 var _place := "kampung"
+var _look := []  # your own child's, who is the thrower
+var _poser: Kid  # your child alone, while you dress them
 
 
 func _ready() -> void:
@@ -49,10 +52,11 @@ func _cast() -> void:
 	for who in [THROWER, BUILDER, FETCHER, WATCHER]:
 		var kid := Kid.new()
 		add_child(kid)
-		kid.setup(who[0], who[1], _place)
+		kid.setup(who[0], who[1], _place, -1, _look if who == THROWER else [])
 		kid.position = who[2]
 		kid.head_look.target = _thrown
 		_kids.append(kid)
+		kid.visible = _poser == null
 	_face(_kids[0], STACK)
 	_face(_kids[1], STACK)
 	_face(_kids[2], _kids[0].position + Vector3(0, 0, 2.0))
@@ -61,10 +65,41 @@ func _cast() -> void:
 
 ## Puts them in the clothes of the map: see Kid.setup.
 func dress(place: String) -> void:
-	if place == _place:
+	if place != _place:
+		_place = place
+		_cast()
+
+
+## How your own child looks, or [] for no choice.
+func wear(look: Array) -> void:
+	if look == _look:
 		return
-	_place = place
-	_cast()
+	_look = look
+	if _poser:
+		pose(true)
+	else:
+		_cast()
+
+
+## Your child alone and close by, in their own clothes, or all of them playing
+## again. Call frame() after it.
+func pose(on: bool) -> void:
+	if _poser:
+		_poser.queue_free()
+		_poser = null
+	for part in _stack + [_thrown]:
+		part.visible = not on
+	if not on:
+		_cast()
+		return
+	for kid in _kids:
+		kid.hide()
+	_poser = Kid.new()
+	add_child(_poser)
+	_poser.setup(0, 0, "kampung", -1, _look)
+	_poser.position = POSE
+	_poser.rotation.y = -PI / 2 + 0.15
+	_act(_poser, "idle")
 
 
 ## Shows or hides the show, taking the view with it.
@@ -82,6 +117,10 @@ func frame(view: Vector2, env: Environment) -> void:
 	var offset := Vector3(0, 3.2, 10.6) * back
 	var per_metre := view.y / 2.0 / (offset.length() * tan(deg_to_rad(camera.fov / 2.0)))
 	var target := Vector3(MIDDLE - MENU_WIDTH / 2.0 / per_metre, 0.7, 0)
+	if _poser:  # to the left of the board, and larger
+		offset *= 0.52
+		per_metre /= 0.52
+		target = POSE + Vector3(330.0 / per_metre, 0.78, 0)
 	camera.position = target + offset
 	camera.look_at(target)
 	env.fog_depth_begin = offset.length() + 15.0
@@ -127,6 +166,8 @@ func _go(kid: Kid, home: Vector3, to: Vector3, out_from: float, out_to: float, b
 
 func _process(delta: float) -> void:
 	_time = fmod(_time + delta, LOOP)
+	if _poser:
+		return
 	var thrower := _kids[0]
 	var builder := _kids[1]
 	var fetcher := _kids[2]
