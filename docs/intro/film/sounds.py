@@ -1,6 +1,7 @@
 """The sound of the opening film: a score played on the instruments of
-scripts/make_music.py, hens and drums made here, and the game's own effects.
-Nothing in it is recorded for the film."""
+scripts/make_music.py, recordings from scripts/sound_sources (docs/assets.md says
+whose), the game's own effects, and what is made here. Nothing in it is recorded
+for the film."""
 import math
 import random
 import subprocess
@@ -16,17 +17,28 @@ import make_music as m  # noqa: E402
 import make_sounds as s  # noqa: E402
 
 RATE = s.RATE
+ECHO = 0.16  # how much of everything comes back from the houses
 
-# What is heard in each cut: seconds into it, sound, how loud, for how long.
+# What is heard in each cut: seconds into it, sound, how loud, and how:
+#   long   seconds until it is faded out
+#   pan    where, from -1 left to 1 right; or (from, to, seconds) if it moves
+#   far    0 beside us to 1 at the other end of the yard: duller, and more of the
+#          houses' echo than of the thing itself
+#   pitch  above 1 higher and quicker, below 1 lower and slower
 CUES = {
-    "01": [(.0, "wind", .35), (.25, "cluck2", .45), (.6, "cluck3", .35), (1.0, "cloth", .30), (1.35, "cluck1", .35), (2.3, "cluck2", .20), (3.0, "breath", .25, .5), (3.84, "place3", 1.1), (3.85, "shing", .32), (4.35, "breath", .30), (4.72, "cheer2", .28, .6), (5.02, "whoosh3", .55)],
-    "04": [(.0, "whoosh1", 1.2), (.06, "throw2", .9), (.12, "whoosh3", .7)],
-    "05": [(.02, "whoosh2", .7), (.22, "smack", 1.5), (.22, "knockdown1", 1.2), (.23, "knockdown2", .8), (.22, "boom", 1.2), (.30, "slow", .8), (.95, "whoosh3", .5), (1.02, "cloth", .5), (1.00, "squawk1", .85), (1.04, "flap", .8), (1.40, "land2", .8), (1.52, "land1", .6), (1.68, "land1", .5), (1.45, "skid", .35, .3), (1.95, "dizzy", .22)],
-    "06": [(.42, "breath", .35), (.42, "boom", .6), (.64, "step1", .5), (.80, "step3", .5), (1.22, "heart", .5)],
-    "07": [(.02, "thud", .8), (.32, "thud", .9), (.62, "thud", 1.0), (.92, "thud", 1.0), (1.22, "thud", .9)],
-    "08": [(.0, "whoosh2", .5), (.12, "thud", .7), (.42, "thud", .7), (.72, "thud", .8), (1.0, "thud", .7), (1.2, "thud", .8)],
-    "09": [(.0, "pass1", .6), (.10, "cloth", .3), (.24, "shing", .45), (.50, "catch", .8)],
-    "10": [(.10, "breath", .3, .3), (.34, "whoosh1", .9), (.42, "smack", .7), (.42, "boom", .9), (.48, "yell", .5, .6)],
+    "01": [(.10, "rooster", .30, {"pan": -.75, "far": .9}), (.35, "clucks", .34, {"pan": -.55, "far": .25}), (1.15, "hens", .22, {"pan": .75, "far": .6}), (.62, "cloth2", .30, {"pan": -.2}), (.96, "leather", .55, {"pan": -.15}),
+           (1.55, "giggle1", .30, {"pan": .35, "far": .35}), (2.30, "clucks", .13, {"pan": -.7, "far": .5, "long": .8}), (2.45, "cloth4", .35, {"pan": .3}), (3.58, "leather2", .40),
+           (3.85, "tok", .62), (3.85, "place3", .34), (4.62, "giggle2", .34, {"pan": -.1, "far": .15, "long": .62}), (5.30, "cluck", .20, {"pan": -.7, "far": .5})],
+    "04": [(.04, "spin", 1.15, {"pan": (-.15, .05, .78)})],
+    "05": [(.22, "slap", 1.65), (.22, "slap_low", 1.15), (.22, "punch", 1.15), (.22, "boom", .85), (.24, "knockdown1", .75, {"far": .1}), (.30, "yell", .50, {"far": .15, "long": 1.0}), (.62, "grit", .30, {"pan": (-.5, .5, .5)}),
+           (.96, "alarm", .46, {"pan": (-.55, .75, 1.1)}), (.98, "wings", .40, {"pan": (-.5, .8, .6)}), (1.40, "drop1", .42, {"pan": -.7}), (1.53, "drop2", .36, {"pan": .45}), (1.69, "drop3", .28, {"pan": .65}), (1.98, "dizzy", .13, {"pan": .1})],
+    "06": [(.10, "cloth4", .16, {"pan": -.2}), (.45, "heart", .55), (.85, "cluck", .12, {"pan": .8, "far": .8}), (1.22, "heart", .65)],
+    "07": [(.02, "sand1", .34, {"pan": .6}), (.02, "heel", .37, {"pan": .5}), (.32, "sand2", .37, {"pan": .4}), (.32, "heel", .43, {"pan": .3}), (.62, "sand3", .40, {"pan": -.5}), (.62, "heel", .50, {"pan": -.4}), (.70, "sand5", .22, {"pan": .7}),
+           (.92, "sand4", .46, {"pan": .3}), (.92, "heel", .56, {"pan": .2}), (1.02, "sand6", .28, {"pan": -.8}), (1.22, "sand2", .53, {"pan": -.2}), (1.22, "heel", .62, {"pan": -.1})],
+    "08": [(.12, "sand1", .19, {"pan": -.3, "far": .45}), (.12, "heel", .34, {"far": .4}), (.20, "sand4", .12, {"pan": .5, "far": .5}), (.42, "sand3", .20, {"pan": .3, "far": .4}), (.42, "heel", .38, {"far": .35}), (.52, "sand5", .14, {"pan": -.6, "far": .5}),
+           (.72, "sand6", .25, {"pan": -.2, "far": .3}), (.72, "heel", .45, {"far": .25}), (.80, "sand2", .15, {"pan": .6, "far": .4}), (1.02, "sand1", .30, {"pan": .2, "far": .2}), (1.02, "heel", .51, {"far": .2}), (1.32, "sand3", .36, {"far": .1}), (1.32, "heel", .59, {"far": .1})],
+    "09": [(.0, "flick", .40, {"pan": -.3}), (.50, "catch", .55, {"pan": -.2}), (.50, "tap", .30, {"pan": -.2})],
+    "10": [(.32, "thrust", .60, {"pan": (.3, -.3, .2)}), (.42, "snap", .50), (.42, "boom", .42), (.47, "yell", .36, {"pitch": .84, "long": .65})],
     "11": [(.08, "breath", .3, .2), (.20, "yell", .55), (.20, "pop", .7), (.32, "squawk2", .75), (.34, "flap", .7), (.52, "squawk1", .5), (.54, "flap", .5), (.40, "patter", .8), (.92, "squawk3", .45), (.96, "flap", .4), (1.30, "patter", .8, .9), (1.28, "whoosh2", .8), (1.31, "throw1", .9)],
     "13": [(.0, "patter", 1.0), (.0, "whoosh3", .5), (.18, "pant", .45), (.52, "yell", .35, .5)],
     "14": [(.10, "cloth", .5), (.20, "whoosh1", 1.0), (.36, "throw3", 1.0), (.34, "smack", .35)],
@@ -54,8 +66,52 @@ CUES = {
     "38": [(.0, "breath", .5, .16), (.18, "thud", .9), (.20, "whoosh2", .7), (.21, "cloth", .4)],
     "39": [(.0, "boom", 1.5), (.0, "smack", .6), (.04, "slow", 1.0), (.10, "cloth", .5), (.8, "wind", .5), (1.25, "shing", .45), (2.90, "whoosh2", .8), (3.10, "whoosh1", .9), (3.32, "boom", 1.2), (3.32, "smack", .8), (3.32, "knockdown2", .7), (3.32, "place3", .7), (3.60, "cheer1", .50), (3.9, "cheer2", .35), (4.2, "wind", .35)],
 }
+# How much of the village is heard: cut, seconds into it, how loud. It holds its breath
+# with them, and is gone when the sandal lands.
+AIR = [("01", 0.0, .95), ("01", 2.2, .75), ("01", 3.6, .30), ("01", 4.5, .42), ("01", 5.05, .30), ("01", 5.35, .05), ("05", .22, .02), ("05", 1.2, .06), ("06", .0, .20), ("07", .0, .18), ("10", 1.2, .10), ("11", .0, .50)]
 # Where the music draws back: cut, from, to.
 HUSH = [("15", .34, 1.16), ("28", .1, 1.15), ("29", .15, 1.5), ("42", .1, 1.75)]
+
+
+# Recordings: file in scripts/sound_sources, from and to in seconds, played at what speed.
+TAKES = {
+    "rooster": ("hens/Medium_rooster_crowing.ogg", 2.88, 5.45, 1.0), "hens": ("hens/Chickens_demanding_food.ogg", 5.55, 7.85, 1.0), "clucks": ("hens/Hen_announcing_shes_lain_an_egg.ogg", .02, 1.80, 1.0),
+    "cluck": ("hens/Hen_announcing_shes_lain_an_egg.ogg", 2.98, 3.30, 1.0), "alarm": ("hens/Hen_announcing_shes_lain_an_egg.ogg", 4.40, 5.68, 1.06), "wings": ("hens/Hens_leaving_coop.ogg", 6.90, 7.50, 1.15),
+    "giggle1": ("group_giggling.ogg", 2.20, 4.30, 1.12), "giggle2": ("group_giggling.ogg", .10, 1.10, 1.15),
+    "cloth1": ("foley/cloth1.ogg", 0, .66, 1.0), "cloth2": ("foley/cloth2.ogg", 0, .42, 1.0), "cloth4": ("foley/cloth4.ogg", 0, .38, 1.0),
+    "leather": ("foley/dropLeather.ogg", 0, .42, 1.1), "leather2": ("foley/handleSmallLeather2.ogg", 0, .31, 1.0), "tok": ("foley/bookPlace2.ogg", .03, .35, 1.12),
+    "slap": ("thwack/thwack-01.wav", 0, .31, .86), "slap_low": ("thwack/thwack-05.wav", 0, .33, .90), "punch": ("hits/hit21.flac", .205, .70, .92), "heel": ("thwack/thwack-03.wav", 0, .16, .80), "tap": ("thwack/thwack-02.wav", 0, .21, 1.1),
+    "snap": ("thwack/thwack-06.wav", 0, .36, 1.0), "drop1": ("thwack/thwack-08.wav", .01, .50, 1.05), "drop2": ("foley/bookPlace3.ogg", 0, .26, .85), "drop3": ("foley/bookPlace1.ogg", .04, .28, .95),
+    "flick": ("swishes/swish-10.wav", 0, .12, .55), "thrust": ("swishes/swish-4.wav", 0, .15, .55), "grit": ("steps/Fantozzi-SandR2.flac", 0, .34, .55),
+} | {f"sand{i + 1}": (f"steps/Fantozzi-Sand{step}.flac", 0, .30, .82) for i, step in enumerate(["R1", "L1", "R2", "L2", "R3", "L3"])}
+
+
+def take(name):
+    file, start, end, rate = TAKES[name]
+    x = s.load(s.SOURCES / file)[int(start * RATE):int(end * RATE)]
+    if file.startswith("hens"):  # the wind in the microphone
+        x = s.biquad(x, "high", 320)
+    return s.top(s.fade(s.speed(x, rate), 0.004, 0.05), 0.85)
+
+
+def spin():
+    """A sandal turning over and over in the air, coming at us: a beat of air for
+    every turn, closer together and sharper as it comes."""
+    out = s.silence(0.80)
+    wind = s.biquad(s.noise(0.80), "band", lambda t: 520 + 1500 * (t / 0.8) ** 2, 1.1)
+    at = 0.0
+    for turn in [10, 7, 12, 9, 10, 8, 12, 13, 10, 12, 13, 10, 12, 13]:
+        near = at / 0.70
+        if near > 1.0:
+            break
+        beat = s.speed(s.load(s.SOURCES / f"swishes/swish-{turn}.wav"), 0.55 + 0.45 * near)
+        s.add(out, s.biquad(beat, "high", 260), at, 0.10 + 0.90 * near ** 1.6)
+        long = 0.105 - 0.045 * near
+        start = int(at * RATE)
+        puff = [v * math.sin(math.pi * i / (long * RATE)) ** 2 for i, v in enumerate(wind[start:start + int(long * RATE)])]
+        s.add(out, puff, at, 0.45 + 1.4 * near ** 1.3)
+        at += 0.098 - 0.045 * near
+    return s.top(s.fade(out, 0.01, 0.03), 0.9)
 
 
 # --- hens --------------------------------------------------------------------
@@ -229,7 +285,7 @@ def pop():
 def made():
     out = {f"cluck{n}": cluck(n) for n in (1, 2, 3)} | {f"squawk{n}": squawk(n) for n in (1, 2, 3)}
     return out | {"flap": flap(), "boom": boom(), "heart": heart(), "patter": patter(), "slide": slide(), "slow": slow(), "dizzy": dizzy(), "smack": smack(), "thud": thud(), "cloth": cloth(), "skid": skid(),
-                  "breath": breath(), "pant": pant(), "shing": shing(), "riser": riser(), "wind": wind(), "pop": pop()} | {f"whoosh{n}": whoosh(n) for n in (1, 2, 3)}
+                  "breath": breath(), "pant": pant(), "shing": shing(), "riser": riser(), "wind": wind(), "pop": pop(), "spin": spin()} | {name: take(name) for name in TAKES} | {f"whoosh{n}": whoosh(n) for n in (1, 2, 3)}
 
 
 # --- the score -------------------------------------------------------------------
@@ -251,39 +307,33 @@ def score(path, at, end):
     flute = lambda gain: lambda name, t, long, last: m.suling(mix, name, t, long, last, gain)
     big = lambda t, loud: mix.add(m.cached("step", lambda: m.drum(130, 58, 0.7, 0.20)), t, loud, 0.0, 0.3)
 
-    # An afternoon in the village, until the sandal comes.
+    # An afternoon in the village: somebody's flute, and hardly anything else.
     beat = 0.4
-    play(mix, m.TUNE_A, 0.0, beat, at["01"] + 3.7, flute(0.20))
-    for bar, chord in enumerate(["C", "A"]):
-        high, top, root, fifth = m.CHORD[chord]
-        t = bar * 4 * beat
-        for off in (1, 3):
-            m.angklung(mix, high, t + off * beat, beat * 0.45, 0.075, -0.45)
-            m.angklung(mix, top, t + off * beat, beat * 0.45, 0.06, 0.45)
-        for i, name in enumerate((root, fifth, root, fifth)):
-            m.bass(mix, name, t + i * beat, 0.26)
-        m.kendang(mix, "D..k..T.D.d...T.", t, beat / 4, 0.26)
+    play(mix, m.TUNE_A, 0.15, beat, at["01"] + 3.35, flute(0.15))
+    for t, chord in ((0.15, "C"), (1.75, "A")):
+        high, top, _, _ = m.CHORD[chord]
+        m.angklung(mix, high, t, beat * 1.8, 0.045, -0.5)
+        m.angklung(mix, top, t + 2 * beat, beat * 1.8, 0.035, 0.5)
 
-    # They hold their breath, and so does it. It stands: one chord, and then a shadow.
+    # It stands: one chord. Then a shadow, and nothing at all until it lands.
     tok = at["01"] + 3.85
     for i, name in enumerate(["C4", "E4", "G4", "C5"]):
-        m.angklung(mix, name, tok + 0.45 + i * 0.05, 0.75, 0.12, i * 0.3 - 0.45)
-    m.gong(mix, tok + 1.2, 0.30)
-    roll(mix, tok + 1.3, at["05"] + 0.2, 0.1, 0.75)
+        m.angklung(mix, name, tok + 0.45 + i * 0.05, 0.62, 0.10, i * 0.3 - 0.45)
 
-    # Shadows, feet: low drums, twice as many each time, then a roll.
-    m.gong(mix, at["06"] + 0.42, 0.40)
-    t, i = at["07"], 0
-    while t < at["10"] + 0.3:
-        big(t, 0.42 + 0.03 * i)
-        m.bass(mix, "A2" if i % 4 != 3 else "G2", t, 0.22)
-        m.kendang(mix, "k.kk" if t > at["08"] else "k.k.", t + 0.1, 0.05, 0.32)
-        t, i = t + 0.4 if t < at["09"] else t + 0.2, i + 1
-    m.gong(mix, at["08"], 0.34)
-    m.angklung(mix, "E4", at["08"] + 0.1, 1.5, 0.07, -0.4)
-    m.angklung(mix, "A4", at["08"] + 0.1, 1.5, 0.07, 0.4)
-    m.gong(mix, at["10"] + 0.42, 0.42)
-    roll(mix, at["10"] + 0.5, at["11"], 0.25, 0.7)
+    # Feet: a low drum under every step they take, and more between them the nearer they are.
+    m.gong(mix, at["06"] + 0.42, 0.24)
+    steps = [at["07"] + t for t in (.02, .32, .62, .92, 1.22)] + [at["08"] + t for t in (.12, .42, .72, 1.02, 1.32)] + [at["09"] + t for t in (.02, .27, .50)] + [at["10"] + t for t in (.0, .15, .30)]
+    for i, t in enumerate(steps):
+        u = i / (len(steps) - 1)
+        big(t, 0.14 + 0.34 * u)
+        if i > 2:
+            m.bass(mix, "A2" if i % 4 != 3 else "G2", t, 0.08 + 0.18 * u)
+        if t >= at["08"]:
+            m.kendang(mix, "k.kk" if t > at["09"] else "k.k.", t + 0.1, 0.05, 0.10 + 0.28 * u)
+    m.angklung(mix, "E4", at["08"] + 0.1, 1.5, 0.05, -0.4)
+    m.angklung(mix, "A4", at["08"] + 0.1, 1.5, 0.05, 0.4)
+    m.gong(mix, at["10"] + 0.42, 0.28)
+    roll(mix, at["10"] + 0.5, at["11"], 0.12, 0.6)
 
     # The chase: every cut is on the drums, and the big ones get one of their own.
     chase(mix, at["11"], at["18"], beat, m.CHORDS_B + m.CHORDS_A, m.TUNE_B + m.TUNE_A)
@@ -384,18 +434,43 @@ def chase(mix, start, end, beat, chords, tune, hard=False):
 
 # --- together ----------------------------------------------------------------------
 
-def store(path, x):
+def store(path, *sides):
+    sides = [s.fade(x, 0.002, 0.01) for x in sides]
     with wave.open(str(path), "wb") as f:
-        f.setnchannels(1)
+        f.setnchannels(len(sides))
         f.setsampwidth(2)
         f.setframerate(RATE)
-        f.writeframes(b"".join(int(max(-1, min(1, v)) * 32767).to_bytes(2, "little", signed=True) for v in s.fade(x, 0.002, 0.01)))
+        f.writeframes(b"".join(int(max(-1, min(1, v)) * 32767).to_bytes(2, "little", signed=True) for all in zip(*sides) for v in all))
+
+
+def yard(seed):
+    """What comes back from the houses: a few walls, then a murmur."""
+    pick = random.Random(seed)
+    out = s.biquad([pick.uniform(-1, 1) * 0.10 * math.exp(-i / RATE / 0.16) * min(1.0, i / RATE / 0.05) for i in range(int(0.75 * RATE))], "low", 2600)
+    for at, gain in ((.031, .50), (.067, .34), (.118, .42), (.196, .22)):
+        out[int((at + pick.uniform(0, .009)) * RATE)] += gain
+    return s.top(s.biquad(out, "low", 4200), 0.8)
 
 
 def effects(folder):
     random.seed(5)
     for name, x in made().items():
         store(folder / f"{name}.wav", x)
+    store(folder / "yard.wav", yard(1), yard(2))
+
+
+def line(points):
+    """An expression in t for a level that goes straight from point to point."""
+    out = f"{points[-1][1]}"
+    for (t0, a), (t1, b) in reversed(list(zip(points, points[1:]))):
+        out = f"if(lt(t,{t1:.3f}),{a}+({b - a:.3f})*(t-{t0:.3f})/{t1 - t0:.3f},{out})"
+    return out
+
+
+def sides(where):
+    """How much of it is heard left and right."""
+    angle = (where + 1) * math.pi / 4
+    return math.sqrt(2) * math.cos(angle), math.sqrt(2) * math.sin(angle)
 
 
 def mix(folder, starts, end):
@@ -403,17 +478,34 @@ def mix(folder, starts, end):
     with ProcessPoolExecutor(2) as pool:
         for one in [pool.submit(effects, folder), pool.submit(score, folder / "score.wav", starts, end)]:
             one.result()
-    inputs = ["-stream_loop", "2", "-i", str(GAME / "ambience.wav"), "-i", str(folder / "score.wav")]
+    inputs = ["-stream_loop", "2", "-i", str(GAME / "ambience.wav"), "-i", str(folder / "score.wav"), "-i", str(folder / "yard.wav")]
     hush = "*".join(f"(1-0.62*min(1,max(0,min((t-{starts[shot] + a:.3f})/0.15,({starts[shot] + b:.3f}-t)/0.25))))" for shot, a, b in HUSH)
     form = "aresample=48000,aformat=channel_layouts=stereo"
-    graph = f"[0]atrim=0:{end:.3f},{form},volume=0.5,afade=t=out:st={end - 0.8:.3f}:d=0.8[a0];[1]{form},volume='0.72*{hush}':eval=frame[a1];"
+    air = line([(starts[shot] + at, loud) for shot, at, loud in AIR])
+    graph = f"[0]atrim=0:{end:.3f},{form},volume='{air}':eval=frame,afade=t=out:st={end - 0.8:.3f}:d=0.8[a0];[1]{form},volume='0.72*{hush}':eval=frame[a1];"
     n = 2
     for shot, cues in CUES.items():
-        for at, name, loud, *long in cues:
+        for at, name, loud, *more in cues:
+            how = more[0] if more and isinstance(more[0], dict) else {"long": more[0]} if more else {}
             path = folder / f"{name}.wav"
             inputs += ["-i", str(path if path.exists() else GAME / f"{name}.wav")]
-            cut = f"atrim=0:{long[0]},afade=t=out:st={max(0, long[0] - 0.15):.3f}:d=0.15," if long else ""
-            graph += f"[{n}]{cut}{form},volume={loud * 0.8:.3f},adelay={round((starts[shot] + at) * 1000)}:all=1[a{n}];"
+            far, where = how.get("far", 0.0), how.get("pan", 0.0)
+            steps = ["aresample=48000,aformat=channel_layouts=mono"]
+            if "pitch" in how:
+                steps.append(f"asetrate={48000 * how['pitch']:.0f},aresample=48000")
+            if "long" in how:
+                steps.append(f"atrim=0:{how['long']},afade=t=out:st={max(0, how['long'] - 0.15):.3f}:d=0.15")
+            if far:
+                steps.append(f"lowpass=f={16000 * (2200 / 16000) ** far:.0f}")
+            left, right = sides(where if not isinstance(where, tuple) else where[0])
+            if isinstance(where, tuple):
+                left2, right2 = sides(where[1])
+                steps.append(f"aeval='val(0)*({left:.3f}+({left2 - left:.3f})*min(1,t/{where[2]}))|val(0)*({right:.3f}+({right2 - right:.3f})*min(1,t/{where[2]}))':c=stereo")
+            else:
+                steps.append(f"pan=stereo|c0={left:.3f}*c0|c1={right:.3f}*c0")
+            steps.append(f"volume={loud * 0.8:.3f},adelay={round((starts[shot] + at) * 1000)}:all=1,asplit[d{n}][e{n}];[d{n}]volume={1 - 0.6 * far:.2f}[a{n}];[e{n}]volume={ECHO * (1 + 2.5 * far):.3f}[w{n}]")
+            graph += f"[{n + 1}]" + ",".join(steps) + ";"
             n += 1
-    graph += "".join(f"[a{i}]" for i in range(n)) + f"amix=inputs={n}:normalize=0,alimiter=limit=0.89:level=0,apad,atrim=0:{end:.3f},afade=t=out:st={end - 0.5:.3f}:d=0.5[out]"
+    graph += "".join(f"[w{i}]" for i in range(2, n)) + f"amix=inputs={n - 2}:normalize=0[toyard];[toyard][2]afir[back];"
+    graph += "".join(f"[a{i}]" for i in range(n)) + f"[back]amix=inputs={n + 1}:normalize=0,alimiter=limit=0.89:level=0,apad,atrim=0:{end:.3f},afade=t=out:st={end - 0.5:.3f}:d=0.5[out]"
     subprocess.run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", graph, "-map", "[out]", str(folder / "sound.wav")], check=True)

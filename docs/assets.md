@@ -37,6 +37,19 @@ versions ship with the game. Retrieved 25 December 2026.
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) by Kenney, taken from [a copy on GitHub](https://github.com/Boyquotes/kenney-impact-sounds-for-godot), not from Kenney's site | Punch, plank, wood, soft and light impacts and footsteps: slaps, clattering and landing sandals, steps, catching, rebuilding | CC0 (`scripts/sound_sources/impact/LICENSE`) |
 | [Douzen kids on playground](https://commons.wikimedia.org/wiki/File:Douzen_kids_on_playground.ogg) by stephan, on Wikimedia Commons | Cheers, the shout when the stack falls, and children in the background | Public domain |
 
+Only the opening film (`docs/intro/film/sounds.py`) uses these. Licences were read
+on each page, and in the files where there is one, on 30 December 2026.
+
+| Source | What is used | Licence |
+|---|---|---|
+| [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack), on OpenGameArt | A sandal turning over in the air | CC0 |
+| [Thwack Sounds](https://opengameart.org/content/thwack-sounds) by Jordan Irwin (AntumDeluge) | The slap of a sandal, heels, sandals landing | CC0 (`scripts/sound_sources/thwack/LICENSE.txt`) |
+| [37 hits/punches](https://opengameart.org/content/37-hitspunches), on OpenGameArt | The weight under a hit | CC0 |
+| [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) by Fantozzi | Bare feet on dry earth | CC0 |
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) by Kenney | Cloth, handling a sandal, setting it down | CC0 (`scripts/sound_sources/foley/license.txt`) |
+| [Group giggling](https://opengameart.org/content/group-giggling) by AuraVoice | Children laughing | CC0 |
+| [Chickens demanding food](https://commons.wikimedia.org/wiki/File:Chickens_demanding_food.ogg), [Hens leaving coop](https://commons.wikimedia.org/wiki/File:Hens_leaving_coop.ogg), [Hen announcing shes lain an egg](https://commons.wikimedia.org/wiki/File:Hen_announcing_shes_lain_an_egg.ogg), [Medium rooster crowing](https://commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg), on Wikimedia Commons | Hens and a rooster | Public domain |
+
 ## Third-party models and animations
 
 Everything listed here is used to build the children (`client/models/anak.glb`)
