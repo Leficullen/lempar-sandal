@@ -165,7 +165,7 @@ func _build_entry() -> void:
 	add_child(_entry)
 	_entry.visibility_changed.connect(func(): entry_toggled.emit())
 	var page := _entry.page
-	Signs.board(page, Rect2(360, 56, 560, 632))
+	Signs.board(page, Rect2(360, 56, 560, 632), true, 40, "online", Rect2(410, 70, 460, 92))
 	Signs.title(page, "MAIN BARENG", Vector2(640, 116), 44, Ui.YELLOW)
 	Ui.label(page, "Nama panggilanmu", 18, Signs.CREAM, 5).position = Vector2(556, 164)
 	_name = TextBox.new(Rect2(440, 200, 400, 60), "misalnya: Budi", 12, "Nama panggilanmu")
@@ -223,7 +223,7 @@ func _build_lobby() -> void:
 	_maps.picked.connect(func(map: String): map_pressed.emit(map))
 	for team in 2:
 		var left := 96.0 + team * 572.0
-		Signs.board(page, Rect2(left, 204, 516, 382), false, 70 + team * 10)
+		Signs.board(page, Rect2(left, 204, 516, 382), false, 70 + team * 10, ["red", "blue"][team])
 		Signs.plank(page, Rect2(left + 98, 194, 320, 66), [Signs.RED, Signs.BLUE][team], -0.012 + team * 0.024, 0.0, 80 + team)
 		Signs.title(page, TEAMS[team], Vector2(left + 258, 227), 30)
 		var rows := Control.new()

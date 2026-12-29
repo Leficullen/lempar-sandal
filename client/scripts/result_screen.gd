@@ -158,7 +158,7 @@ func _fill(team: int, rows: Array) -> void:
 		child.queue_free()
 	var step := minf(62.0, 336.0 / rows.size())
 	var tall := 92.0 + step * rows.size()
-	Signs.board(table, Rect2(0, 0, 608, tall + 8.0), false, 230 + team * 10)
+	Signs.board(table, Rect2(0, 0, 608, tall + 8.0), false, 230 + team * 10, ["red", "blue"][team])
 	Signs.plank(table, Rect2(16, 8, 196, 48), WOODS[team], -0.012, 0.0, 236 + team, false)
 	Signs.title(table, TEAMS[team], Vector2(114, 32), 22)
 	for i in COLUMNS.size():

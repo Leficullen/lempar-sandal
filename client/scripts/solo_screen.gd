@@ -32,7 +32,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Signs.board(page, Rect2(270, 40, 740, 650))
+	Signs.board(page, Rect2(270, 40, 740, 650), true, 40, "solo", Rect2(390, 46, 500, 92))
 	Signs.title(page, "MAIN SENDIRI", Vector2(640, 92), 44, Ui.YELLOW)
 	Signs.card(page, Rect2(300, 134, 150, 34), Signs.SLATE, "PEMAIN", 16)
 	var group := ButtonGroup.new()

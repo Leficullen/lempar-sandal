@@ -26,7 +26,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Signs.board(page, Rect2(400, 92, 480, 560))
+	Signs.board(page, Rect2(400, 92, 480, 560), true, 40, "settings", Rect2(440, 112, 400, 82))
 	Signs.title(page, "PENGATURAN", Vector2(640, 152), 38, Ui.YELLOW)
 	_music = _row(0, "MUSIK: NYALA", 0.012, 170)
 	_music.pressed.connect(func(): music_pressed.emit())

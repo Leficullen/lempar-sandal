@@ -622,8 +622,35 @@ func _build_match() -> void:
 	_net.hide()
 	match_ui.add_child(controls)
 	_build_pause_button()
+	_paint_boards()
 	match_ui.add_child(chat)
 	controls.keep_off = [chat.button, chat.tray, _pause_button]
+
+
+## The match display is small boards of the same kind as the menu's.
+func _paint_boards() -> void:
+	for pair in [[_score[0], "score_red"], [_score[1], "score_blue"], [_timer, "clock"], [_round, "strip"],
+			[_stack_title, "panel"], [_side_title, "panel"], [_dodge_title, "panel"], [_banner_text, "strip"],
+			[_hint_text, "strip"]]:
+		var card: Control = pair[0].get_parent()
+		var kind: String = pair[1]
+		var plain: StyleBox = card.get_theme_stylebox("panel")
+		var bare := StyleBoxEmpty.new()
+		if card is PanelContainer:  # it keeps the room its words need
+			for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+				bare.set_content_margin(side, plain.get_content_margin(side))
+		card.add_theme_stylebox_override("panel", bare)
+		var skin := Signs.scenery(kind)
+		skin.show_behind_parent = true
+		if card is PanelContainer:  # which fits it inside the margins
+			skin.bleed = Vector2(bare.get_content_margin(SIDE_LEFT), bare.get_content_margin(SIDE_TOP))
+		card.add_child(skin)
+		skin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if kind in ["panel", "strip"]:
+			for label in card.find_children("*", "Label", true, false):
+				label.add_theme_color_override("font_color", Signs.CREAM)
+				label.add_theme_color_override("font_outline_color", Ui.INK)
+				label.add_theme_constant_override("outline_size", 6)
 
 
 ## Esc does the same, but nobody would guess it.

@@ -26,7 +26,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Signs.board(page, Rect2(610, 34, 620, 654))
+	Signs.board(page, Rect2(610, 34, 620, 654), true, 40, "child", Rect2(720, 40, 400, 78))
 	Signs.title(page, "ANAKKU", Vector2(920, 76), 40, Ui.YELLOW)
 	nickname = TextBox.new(Rect2(720, 106, 400, 54), "nama panggilanmu", 12, "Nama panggilanmu")
 	page.add_child(nickname)

@@ -3,6 +3,7 @@ extends RefCounted
 ## made of them. The letters are strokes defined here, so no font is needed.
 
 const Ui := preload("res://scripts/art/ui_style.gd")
+const Scenery := preload("res://scripts/art/scenery.gd")
 const INK := Ui.INK
 const CREAM := Color("fff3d6")
 # Paint and wood.
@@ -209,20 +210,18 @@ static func plank(parent: Node, rect: Rect2, wood: Color, turn := 0.0, point := 
 ## Paints a drawing once into a picture and shows that from then on. Redrawing
 ## hundreds of strokes every frame would slow a weak device down.
 class Baked extends TextureRect:
-	const SHARP := 2.0  # painted at twice the size, to stay crisp
-
-	func _init(art: Control, area: Rect2) -> void:
+	func _init(art: Control, area: Rect2, sharp := 2.0) -> void:  # twice the size stays crisp
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		position = area.position
 		size = area.size
 		var view := SubViewport.new()
-		view.size = Vector2i(area.size * SHARP)
+		view.size = Vector2i(area.size * sharp)
 		view.transparent_bg = true
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		var holder := Node2D.new()
-		holder.scale = Vector2.ONE * SHARP
-		holder.position = -area.position * SHARP
+		holder.scale = Vector2.ONE * sharp
+		holder.position = -area.position * sharp
 		holder.add_child(art)
 		view.add_child(holder)
 		add_child(view)
@@ -351,10 +350,49 @@ static func hang(parent: Node, xs: Array, to_y: float) -> void:
 			parent.add_child(line)
 
 
+## A drawing from scenery.gd, to be painted once.
+static func scenery(kind: String, rect := Rect2(), title := Rect2()) -> Control:
+	var art := Scenery.new()
+	art.kind = kind
+	art.rect = rect
+	art.title = title
+	art.glyphs = GLYPHS
+	art.widths = WIDTHS
+	# A control of no size set off its canvas would not be drawn at all.
+	art.size = rect.end if rect.has_area() else Vector2(640, 360)
+	return art
+
+
+## Paints its drawing the first time it is seen, and not before: a board never
+## opened costs neither time nor memory.
+class Painted extends Control:
+	var art: Control
+	var area: Rect2
+
+	func _init(drawing: Control, over: Rect2) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art = drawing
+		area = over
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE:
+			if art.get_parent() == null:
+				art.free()
+		elif what in [NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_ENTER_TREE] and art.get_parent() == null \
+				and is_visible_in_tree():
+			add_child.call_deferred(Baked.new(art, area, 1.5))
+
+
 ## A wide board made of planks, hung on two ropes unless `roped` is false.
-static func board(parent: Node, rect: Rect2, roped := true, seed_value := 40) -> void:
+## With a `style` it is painted as scenery.gd has it, `title` being the darker
+## plank for its name.
+static func board(parent: Node, rect: Rect2, roped := true, seed_value := 40, style := "", title := Rect2()) -> void:
 	if roped:
 		hang(parent, [rect.position.x + 60, rect.end.x - 60], rect.position.y + 10)
+	if style != "":
+		# Room around it for the bunting, the toys and the kite.
+		parent.add_child(Painted.new(scenery(style, rect, title), rect.grow_individual(100, 50, 100, 50)))
+		return
 	var count := maxi(1, roundi(rect.size.y / 112.0))
 	var height := rect.size.y / count
 	for i in count:

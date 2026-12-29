@@ -15,7 +15,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Signs.board(page, Rect2(230, 50, 820, 620))
+	Signs.board(page, Rect2(230, 50, 820, 620), true, 40, "learn", Rect2(440, 62, 400, 92))
 	Signs.title(page, "LATIHAN", Vector2(640, 108), 48, Ui.YELLOW)
 	var rows := [
 		["LATIHAN DASAR", Signs.RED, "Belajar semua gerakan, selangkah demi selangkah. Sekitar 2 menit.",

@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Signs.board(page, Rect2(420, 110, 440, 540))
+	Signs.board(page, Rect2(420, 110, 440, 540), true, 40, "pause", Rect2(450, 134, 380, 92))
 	_write_title("JEDA")
 	Signs.sign_button(page, Rect2(450, 246, 368, 94), "LANJUT", 40, Signs.RED, -0.018, 40.0, 101).pressed.connect(hide)
 	Signs.sign_button(page, Rect2(474, 364, 332, 70), "CARA BERMAIN", 23, Signs.TAN, 0.016, 0.0, 102).pressed.connect(

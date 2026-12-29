@@ -135,7 +135,7 @@ func _build_board() -> void:
 	add_child(_board)
 	_board.visibility_changed.connect(func(): toggled.emit())
 	var page := _board.page
-	Signs.board(page, Rect2(320, 60, 640, 600))
+	Signs.board(page, Rect2(320, 60, 640, 600), true, 40, "queue", Rect2(410, 74, 460, 92))
 	Signs.title(page, "CARI LAWAN", Vector2(640, 120), 46, Ui.YELLOW)
 	Signs.card(page, Rect2(350, 166, 580, 40), Signs.SLATE, "3 lawan 3. Semuanya pemain asli, tanpa bot.", 18)
 	for part in [_form, _wait]:
@@ -198,7 +198,7 @@ func _build_ask() -> void:
 	_ask = Signs.Screen.new(0.6)
 	add_child(_ask)
 	var page := _ask.page
-	Signs.board(page, Rect2(340, 150, 600, 420))
+	Signs.board(page, Rect2(340, 150, 600, 420), true, 40, "queue")
 	Signs.title(page, "LAWAN DITEMUKAN!", Vector2(640, 214), 38, Ui.YELLOW)
 	_ask_seats = Seats.new()
 	_ask_seats.position = Vector2(400, 262)

@@ -82,26 +82,18 @@ func _build_title() -> void:
 	for x in [96.0, 474.0]:
 		for rope in [[Ui.INK, 13.0], [Color("e8c992"), 7.0]]:
 			var line := Line2D.new()
-			line.points = PackedVector2Array([Vector2(x + 8, -400), Vector2(x, 44)])
+			line.points = PackedVector2Array([Vector2(x + 8, -400), Vector2(x, 40)])
 			line.default_color = rope[0]
 			line.width = rope[1]
 			line.antialiased = true
 			ropes.add_child(line)
-	Signs.plank(board, Rect2(58, 34, 452, 112), Color("8a5a33"), -0.018, 0.0, 11)
-	Signs.plank(board, Rect2(46, 142, 478, 112), Color("96633a"), 0.012, 0.0, 12)
-	Signs.letters(board, "LEMPAR", Vector2(286, 90), 64)
-	Signs.letters(board, "SANDAL", Vector2(286, 199), 70, Ui.YELLOW)
-	Ui.sandal_icon(board, Vector2(46, 130), 118, Ui.YELLOW, Ui.RED, -0.55)
-	Ui.sandal_icon(board, Vector2(532, 152), 118, Signs.CREAM, Ui.BLUE, 0.6)
-	# The motto, chalked on a slate.
-	Signs.plank(board, Rect2(96, 262, 380, 38), Color("2f4439"), -0.012, 0.0, 5, false)
-	Signs.bake(ropes, board, Rect2(-20, 0, 640, 320))
+	board.add_child(Signs.scenery("logo"))
+	Signs.bake(ropes, board, Rect2(-10, -10, 620, 350))
 	# Written over the painted board, as it changes with the place to play.
 	_motto = Ui.label(ropes, "", 17, Color("eef3e6"))
 	_motto.position = Vector2(96, 264)
 	_motto.size = Vector2(380, 34)
 	_motto.pivot_offset = _motto.size / 2.0
-	_motto.rotation = -0.012
 
 
 func _build_signs() -> void:

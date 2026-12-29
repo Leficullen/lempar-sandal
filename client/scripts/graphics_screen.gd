@@ -25,7 +25,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Signs.board(page, Rect2(60, 52, 1160, 604))
+	Signs.board(page, Rect2(60, 52, 1160, 604), true, 40, "graphics")
 	Signs.title(page, "GRAFIS", Vector2(640, 104), 44, Ui.YELLOW)
 	for i in CARDS.size():
 		var choice: String = CARDS[i][0]
