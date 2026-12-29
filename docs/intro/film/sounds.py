@@ -17,30 +17,45 @@ import make_sounds as s  # noqa: E402
 
 RATE = s.RATE
 
-# What is heard in each shot: seconds into it, sound, how loud, for how long.
+# What is heard in each cut: seconds into it, sound, how loud, for how long.
 CUES = {
-    "1": [(.16, "step1", .5), (.42, "step2", .5), (.67, "step3", .5), (.95, "step4", .6), (1.10, "throw1", .6), (1.72, "land1", .5), (1.78, "cheer2", .30, 1.4), (2.18, "catch", .4),
-          (.30, "cluck1", .60), (.74, "cluck2", .60), (1.30, "cluck3", .50), (2.50, "cluck1", .60), (2.86, "cluck3", .55)],
-    "2": [(.92, "place3", 1.0), (1.36, "cheer1", .40, 1.0), (.35, "cluck3", .45), (2.30, "throw3", .7)],
-    "3": [(.0, "throw2", .9), (.10, "cluck2", .4), (.72, "hit1", 1.1), (.72, "knockdown1", 1.2), (.74, "knockdown2", .7), (.72, "boom", .8), (.80, "squawk2", .40), (.92, "slow", .8), (1.68, "squawk1", .95), (1.74, "flap", .9), (2.62, "squawk3", .35),
-          (2.06, "land2", .6), (2.27, "land1", .5), (2.40, "land1", .4), (2.72, "cluck3", .45)],
-    "4": [(.42, "boom", .55), (.70, "step1", .5), (.84, "step3", .5)],
-    "5": [(.10, "step2", .6), (.42, "step1", .7), (.62, "step4", .55), (.80, "step3", .6), (1.08, "step2", .7), (1.30, "step1", .6), (1.48, "step4", .6), (1.74, "step3", .7)],
-    "6": [(.06, "step1", .5), (.30, "step2", .5), (.52, "step3", .5), (.72, "step4", .5), (.95, "step1", .5), (1.18, "step2", .5), (1.42, "step3", .7), (1.85, "pass1", .5), (2.35, "catch", .9)],
-    "7": [(.20, "yell", .55), (.40, "squawk2", .75), (.42, "flap", .7), (.60, "squawk1", .55), (.64, "flap", .5), (1.02, "squawk3", .5), (1.04, "flap", .4), (1.41, "throw1", .9), (.35, "patter", .7), (1.9, "squawk2", .22)],
-    "8": [(.0, "patter", .5, .4), (.34, "slide", .5, .4), (.42, "throw3", .5), (.85, "slow", .8), (1.72, "dodge", .7), (1.95, "cheer2", .34, .35)],
-    "9": [(.14, "throw2", .8), (.46, "step4", .8), (.62, "slow", .7), (1.42, "dodge", .7), (1.70, "land1", .7), (1.84, "cheer1", .30, .36)],
-    "10": [(.0, "patter", .6), (1.2, "patter", .6), (.19, "pass2", .9), (.62, "catch", 1.0), (.80, "windup", .4, .5), (1.31, "throw3", 1.0), (1.58, "dodge", .8), (2.0, "yell", .28, .5)],
-    "11": [(.12, "throw1", .9), (.30, "yell", .3, .5), (.45, "slow", .6), (1.08, "hit2", 1.2), (1.08, "boom", .5), (1.52, "land2", .8), (1.62, "dizzy", .32)],
-    "12": [(.10, "windup", .5), (.0, "patter", .4, 1.3), (1.0, "throw2", .8), (1.40, "hit3", 1.2), (1.40, "boom", .5), (1.84, "land2", .8), (1.96, "land1", .6), (2.0, "dizzy", .26)],
-    "13": [(.0, "slide", .9), (.84, "place1", .9), (1.18, "place2", .9), (1.34, "throw2", .8), (1.86, "hit1", 1.2), (1.86, "boom", .6), (1.90, "knockdown1", 1.0), (2.28, "land2", .8), (2.34, "dizzy", .30)],
-    "14": [(.0, "heart", .9), (.62, "heart", .95), (1.24, "heart", 1.0), (1.86, "heart", 1.0), (2.02, "yell", .75)],
-    "15": [(.0, "patter", .7, .75), (.62, "throw3", .8), (.76, "step4", 1.0), (.85, "slow", .5), (1.20, "hit2", 1.2), (1.29, "throw1", .7), (1.60, "land1", .9), (1.52, "slide", .9), (1.95, "dodge", .9), (2.2, "patter", .8, .5), (2.1, "yell", .4)],
-    "16": [(.06, "cluck1", .70), (.27, "cluck2", .70), (.62, "squawk1", .85), (.64, "flap", .8), (.35, "patter", .6), (.72, "patter", .9, .5), (1.02, "yell", .75), (1.22, "boom", 1.0), (1.30, "slow", .9), (1.45, "squawk2", .16),
-           (4.33, "dodge", .7), (4.65, "boom", .9), (4.65, "knockdown2", .55), (4.65, "place3", .7), (4.95, "cheer1", .42)],
+    "01": [(.0, "wind", .35), (.25, "cluck2", .45), (.6, "cluck3", .35), (1.0, "cloth", .30), (1.35, "cluck1", .35), (2.3, "cluck2", .20), (3.0, "breath", .25, .5), (3.84, "place3", 1.1), (3.85, "shing", .32), (4.35, "breath", .30), (4.72, "cheer2", .28, .6), (5.02, "whoosh3", .55)],
+    "04": [(.0, "whoosh1", 1.2), (.06, "throw2", .9), (.12, "whoosh3", .7)],
+    "05": [(.02, "whoosh2", .7), (.22, "smack", 1.5), (.22, "knockdown1", 1.2), (.23, "knockdown2", .8), (.22, "boom", 1.2), (.30, "slow", .8), (.95, "whoosh3", .5), (1.02, "cloth", .5), (1.00, "squawk1", .85), (1.04, "flap", .8), (1.40, "land2", .8), (1.52, "land1", .6), (1.68, "land1", .5), (1.45, "skid", .35, .3), (1.95, "dizzy", .22)],
+    "06": [(.42, "breath", .35), (.42, "boom", .6), (.64, "step1", .5), (.80, "step3", .5), (1.22, "heart", .5)],
+    "07": [(.02, "thud", .8), (.32, "thud", .9), (.62, "thud", 1.0), (.92, "thud", 1.0), (1.22, "thud", .9)],
+    "08": [(.0, "whoosh2", .5), (.12, "thud", .7), (.42, "thud", .7), (.72, "thud", .8), (1.0, "thud", .7), (1.2, "thud", .8)],
+    "09": [(.0, "pass1", .6), (.10, "cloth", .3), (.24, "shing", .45), (.50, "catch", .8)],
+    "10": [(.10, "breath", .3, .3), (.34, "whoosh1", .9), (.42, "smack", .7), (.42, "boom", .9), (.48, "yell", .5, .6)],
+    "11": [(.08, "breath", .3, .2), (.20, "yell", .55), (.20, "pop", .7), (.32, "squawk2", .75), (.34, "flap", .7), (.52, "squawk1", .5), (.54, "flap", .5), (.40, "patter", .8), (.92, "squawk3", .45), (.96, "flap", .4), (1.30, "patter", .8, .9), (1.28, "whoosh2", .8), (1.31, "throw1", .9)],
+    "13": [(.0, "patter", 1.0), (.0, "whoosh3", .5), (.18, "pant", .45), (.52, "yell", .35, .5)],
+    "14": [(.10, "cloth", .5), (.20, "whoosh1", 1.0), (.36, "throw3", 1.0), (.34, "smack", .35)],
+    "15": [(.05, "skid", 1.0, .5), (.30, "slow", .9), (.62, "shing", .30), (.60, "heart", .8), (1.18, "whoosh1", 1.1), (1.20, "dodge", .9), (1.34, "cloth", .5), (1.60, "breath", .4)],
+    "16": [(.10, "cloth", .5), (.20, "whoosh2", 1.0), (.36, "throw2", 1.0), (.34, "smack", .35)],
+    "17": [(.0, "patter", .6, .25), (.16, "cloth", .5), (.26, "step4", .9), (.52, "slow", .6), (.60, "whoosh1", 1.0), (.70, "dodge", .8), (1.21, "land1", .9), (1.22, "thud", .6), (1.45, "cheer1", .35, .35)],
+    "18": [(.0, "patter", .8), (.09, "pass2", .9), (.12, "whoosh2", .5), (.52, "catch", 1.0), (.98, "windup", .4, .2), (1.20, "throw3", 1.0), (1.24, "whoosh1", .8)],
+    "19": [(.0, "pant", .45), (.10, "whoosh2", .8), (.34, "catch", 1.0), (.47, "whoosh3", .8), (.71, "catch", 1.1), (.16, "skid", .4, .25), (.53, "skid", .4, .25)],
+    "20": [(.10, "step4", .9), (.12, "cloth", .6), (.20, "throw1", 1.0), (.22, "whoosh1", 1.0), (.42, "smack", 1.5), (.42, "hit2", 1.2), (.42, "boom", .9), (.56, "whoosh3", .9), (.72, "cloth", .7), (1.23, "land2", 1.1), (1.23, "thud", 1.0), (1.27, "skid", .7, .35), (1.42, "dizzy", .30)],
+    "22": [(.0, "patter", .9, .35), (.35, "catch", .9), (.36, "cloth", .8), (.38, "skid", .9, .5), (.55, "pant", .5), (.76, "skid", .5, .35), (1.13, "whoosh1", 1.0), (1.14, "pop", .5), (1.16, "cloth", .8)],
+    "24": [(.02, "throw2", .8), (.05, "land1", .7), (.10, "whoosh2", 1.1), (.18, "dodge", .9), (.36, "breath", .5, .2), (.40, "throw1", .8), (.44, "whoosh3", .9), (.64, "smack", 1.5), (.64, "hit3", 1.2), (.64, "boom", .9), (.80, "whoosh1", .6), (.84, "cloth", .7), (1.17, "land2", 1.0), (1.18, "thud", .9), (1.35, "dizzy", .28)],
+    "25": [(.0, "skid", 1.3), (.08, "slide", .9), (.10, "yell", .25, .5), (.56, "slide", .4, .25), (.87, "place1", 1.1), (.88, "shing", .22), (1.22, "place2", 1.1), (1.23, "shing", .26), (1.42, "breath", .35, .3)],
+    "27": [(.10, "riser", .9), (.02, "cloth", .6), (.28, "shing", .35), (.45, "thud", 1.1), (.56, "whoosh1", 1.3), (.63, "throw3", 1.1), (.63, "boom", .7)],
+    "28": [(.0, "whoosh3", .6), (.12, "heart", 1.0), (.62, "heart", 1.1), (.36, "whoosh2", .45), (.95, "breath", .5, .22)],
+    "29": [(.0, "smack", 1.7), (.0, "hit1", 1.3), (.0, "boom", 1.3), (.03, "knockdown1", 1.2), (.05, "knockdown2", .9), (.10, "slow", .9), (.45, "whoosh3", .8), (.66, "whoosh2", .7), (.90, "land2", .9), (1.15, "land1", .7), (1.32, "land1", .5), (1.20, "dizzy", .25)],
+    "30": [(.0, "pant", .55), (.10, "heart", .9), (.80, "heart", .95), (1.40, "heart", 1.0), (1.72, "breath", .45, .25), (1.80, "cloth", .5), (1.86, "whoosh2", .9), (1.96, "smack", .5), (1.96, "thud", 1.1), (1.97, "boom", .6), (2.0, "yell", .45, .5)],
+    "31": [(.0, "smack", .7), (.0, "boom", .7), (.10, "shing", .5)],
+    "32": [(.0, "smack", .7), (.0, "boom", .8), (.10, "shing", .5)],
+    "33": [(.02, "breath", .5, .15), (.13, "whoosh1", .9), (.20, "yell", .75, .5), (.22, "boom", .7), (.0, "patter", .8, .8)],
+    "34": [(.0, "patter", .9, .5), (.32, "throw3", .9), (.46, "step4", 1.0), (.48, "cloth", .6), (.62, "whoosh1", 1.2), (.80, "dodge", .8), (1.02, "throw1", .8), (1.28, "land1", .9), (1.25, "skid", 1.1, .5), (1.40, "whoosh2", 1.0), (1.8, "patter", .9, .6)],
+    "40": [(.0, "patter", .9, .35), (.22, "skid", 1.2), (.28, "slide", .8), (.36, "catch", .8), (.46, "catch", .8), (.70, "thud", .6), (1.14, "place1", 1.1), (1.15, "shing", .24), (1.52, "place2", 1.1), (1.53, "shing", .28), (1.2, "patter", .5, 1.0), (1.75, "yell", .3, .4)],
+    "41": [(.10, "breath", .35, .25), (.47, "pop", .8), (.44, "cheer1", .60, .7), (.46, "whoosh2", .5), (.52, "cheer2", .45, .65), (.90, "land1", .5), (.98, "cloth", .5)],
+    "42": [(.10, "breath", .4, .4), (.35, "heart", .7), (.91, "place3", 1.15), (.92, "shing", .36), (1.26, "whoosh3", .8), (1.34, "breath", .5, .2)],
+    "37": [(.0, "breath", .5, .16), (.18, "thud", .9), (.20, "whoosh1", .7), (.21, "cloth", .4)],
+    "38": [(.0, "breath", .5, .16), (.18, "thud", .9), (.20, "whoosh2", .7), (.21, "cloth", .4)],
+    "39": [(.0, "boom", 1.5), (.0, "smack", .6), (.04, "slow", 1.0), (.10, "cloth", .5), (.8, "wind", .5), (1.25, "shing", .45), (2.90, "whoosh2", .8), (3.10, "whoosh1", .9), (3.32, "boom", 1.2), (3.32, "smack", .8), (3.32, "knockdown2", .7), (3.32, "place3", .7), (3.60, "cheer1", .50), (3.9, "cheer2", .35), (4.2, "wind", .35)],
 }
-# Slow motion: the music draws back for it. Shot, from, to.
-HUSH = [("8", .62, 1.62), ("9", .72, 1.42), ("11", .55, 1.05), ("15", .92, 1.38)]
+# Where the music draws back: cut, from, to.
+HUSH = [("15", .34, 1.16), ("28", .1, 1.15), ("29", .15, 1.5), ("42", .1, 1.75)]
 
 
 # --- hens --------------------------------------------------------------------
@@ -138,9 +153,83 @@ def dizzy():
     return s.top(out, 0.5)
 
 
+def whoosh(n):
+    """Something going past, quick (1), light (2) or long (3)."""
+    long, low, high = [(.34, 380, 2300), (.24, 700, 3400), (.52, 260, 1500)][n - 1]
+    air = s.biquad(s.noise(long), "band", lambda t: low + (high - low) * math.sin(math.pi * min(1.0, t / long)) ** 2, 1.3)
+    return s.top([v * math.sin(math.pi * i / len(air)) ** 1.6 for i, v in enumerate(air)], 0.8)
+
+
+def smack():
+    """A sole landing flat: a crack, a slap, and a weight under it."""
+    out = s.silence(0.5)
+    s.add(out, s.biquad(s.decayed(s.noise(0.2), 0.012), "high", 1800), 0.0, 1.0)
+    s.add(out, s.biquad(s.decayed(s.noise(0.3), 0.045), "band", 900, 0.8), 0.004, 1.2)
+    s.add(out, m.drum(210, 62, 0.45, 0.10), 0.0, 0.9)
+    return s.top(out, 0.95)
+
+
+def thud():
+    """A bare heel put down hard."""
+    out = m.drum(105, 48, 0.4, 0.09)
+    s.add(out, s.biquad(s.decayed(s.noise(0.3), 0.03), "low", 700), 0.0, 0.6)
+    return s.top(out, 0.85)
+
+
+def cloth():
+    """A shirt snapping in the wind."""
+    air = s.biquad(s.noise(0.32), "band", 1250, 0.6)
+    return s.top(s.fade([v * (0.25 + 0.75 * max(0.0, math.sin(2 * math.pi * 21 * i / RATE)) ** 2) for i, v in enumerate(air)], 0.01, 0.22), 0.5)
+
+
+def skid():
+    """Bare soles ploughing through dry earth."""
+    grit = [v * (0.45 + 0.55 * random.random() ** 2) for v in s.noise(0.62)]
+    out = s.biquad(grit, "band", lambda t: 2300 - 1900 * t, 0.7)
+    s.add(out, s.biquad(grit, "low", 320), 0.0, 0.5)
+    return s.top(s.fade(out, 0.02, 0.40), 0.65)
+
+
+def breath():
+    """In through the nose, sharply, and out."""
+    out = s.silence(0.62)
+    s.add(out, s.fade(s.biquad(s.noise(0.22), "band", lambda t: 1500 + 2600 * t, 1.6), 0.08, 0.05), 0.0, 0.8)
+    s.add(out, s.fade(s.biquad(s.noise(0.32), "band", lambda t: 1300 - 1500 * t, 1.3), 0.03, 0.26), 0.27, 1.0)
+    return s.top(out, 0.45)
+
+
+def pant():
+    out = s.silence(1.0)
+    for i in range(3):
+        s.add(out, s.fade(s.biquad(s.noise(0.13), "band", 2100, 1.5), 0.05, 0.05), i * 0.31, 0.6)
+        s.add(out, s.fade(s.biquad(s.noise(0.15), "band", 1000, 1.3), 0.02, 0.11), i * 0.31 + 0.15, 1.0)
+    return s.top(out, 0.45)
+
+
+def shing():
+    """Light catching on something."""
+    return s.top(m.ping(2637.0, 0.7, 0.16, [(1, 1.0, 1.0), (1.5, 0.5, 0.7), (2.76, 0.35, 0.4)]), 0.5)
+
+
+def riser():
+    """Drawn back, and back."""
+    air = s.biquad(s.noise(0.58), "band", lambda t: 300 * 2 ** (t / 0.58 * 3.2), 2.0)
+    return s.top([v * (i / len(air)) ** 2 for i, v in enumerate(air)], 0.7)
+
+
+def wind():
+    air = s.biquad(s.noise(2.6), "band", lambda t: 520 + 260 * math.sin(t * 2.6), 1.1)
+    return s.top(s.fade(air, 0.7, 1.2), 0.45)
+
+
+def pop():
+    return s.top([math.sin(2 * math.pi * (260 * t + 900 * t * t)) * math.exp(-t / 0.05) for t in (i / RATE for i in range(int(0.2 * RATE)))], 0.6)
+
+
 def made():
     out = {f"cluck{n}": cluck(n) for n in (1, 2, 3)} | {f"squawk{n}": squawk(n) for n in (1, 2, 3)}
-    return out | {"flap": flap(), "boom": boom(), "heart": heart(), "patter": patter(), "slide": slide(), "slow": slow(), "dizzy": dizzy()}
+    return out | {"flap": flap(), "boom": boom(), "heart": heart(), "patter": patter(), "slide": slide(), "slow": slow(), "dizzy": dizzy(), "smack": smack(), "thud": thud(), "cloth": cloth(), "skid": skid(),
+                  "breath": breath(), "pant": pant(), "shing": shing(), "riser": riser(), "wind": wind(), "pop": pop()} | {f"whoosh{n}": whoosh(n) for n in (1, 2, 3)}
 
 
 # --- the score -------------------------------------------------------------------
@@ -160,11 +249,12 @@ def play(mix, tune, at, beat, until, lead):
 def score(path, at, end):
     mix = m.Mix(end + 0.5)
     flute = lambda gain: lambda name, t, long, last: m.suling(mix, name, t, long, last, gain)
+    big = lambda t, loud: mix.add(m.cached("step", lambda: m.drum(130, 58, 0.7, 0.20)), t, loud, 0.0, 0.3)
 
     # An afternoon in the village, until the sandal comes.
-    hit, beat = at["3"] + 0.72, 0.5
-    play(mix, m.TUNE_A, 0.0, beat, hit - 0.45, flute(0.20))
-    for bar, chord in enumerate(["C", "A", "C"]):
+    beat = 0.4
+    play(mix, m.TUNE_A, 0.0, beat, at["01"] + 3.7, flute(0.20))
+    for bar, chord in enumerate(["C", "A"]):
         high, top, root, fifth = m.CHORD[chord]
         t = bar * 4 * beat
         for off in (1, 3):
@@ -172,61 +262,88 @@ def score(path, at, end):
             m.angklung(mix, top, t + off * beat, beat * 0.45, 0.06, 0.45)
         for i, name in enumerate((root, fifth, root, fifth)):
             m.bass(mix, name, t + i * beat, 0.26)
-        m.kendang(mix, "D..k..T.D.d...T.", t, beat / 4, 0.24)
+        m.kendang(mix, "D..k..T.D.d...T.", t, beat / 4, 0.26)
 
-    # Shadows, feet: low drums, coming closer, then a roll.
-    m.gong(mix, at["4"] + 0.42, 0.42)
-    t, i = at["5"] + 0.05, 0
-    while t < at["6"] + 1.5:
-        mix.add(m.cached("step", lambda: m.drum(130, 58, 0.7, 0.20)), t, 0.40 + 0.03 * i, 0.0, 0.3)
-        m.bass(mix, "A2" if i % 4 != 3 else "G2", t, 0.20)
-        if i % 2:
-            m.kendang(mix, "k.k", t + 0.26, 0.065, 0.3)
-        t, i = t + 0.52, i + 1
-    m.gong(mix, at["6"] + 1.45, 0.38)
-    m.angklung(mix, "E4", at["6"] + 1.5, 1.6, 0.06, -0.4)
-    m.angklung(mix, "A4", at["6"] + 1.5, 1.6, 0.06, 0.4)
-    roll(mix, at["6"] + 2.42, at["7"], 0.15, 0.55)
+    # They hold their breath, and so does it. It stands: one chord, and then a shadow.
+    tok = at["01"] + 3.85
+    for i, name in enumerate(["C4", "E4", "G4", "C5"]):
+        m.angklung(mix, name, tok + 0.45 + i * 0.05, 0.75, 0.12, i * 0.3 - 0.45)
+    m.gong(mix, tok + 1.2, 0.30)
+    roll(mix, tok + 1.3, at["05"] + 0.2, 0.1, 0.75)
 
-    # The chase.
-    beat, start, fall = 0.4, at["7"], at["13"] + 1.86
-    chase(mix, start, fall, beat, m.CHORDS_B + m.CHORDS_A, m.TUNE_B + m.TUNE_A)
+    # Shadows, feet: low drums, twice as many each time, then a roll.
+    m.gong(mix, at["06"] + 0.42, 0.40)
+    t, i = at["07"], 0
+    while t < at["10"] + 0.3:
+        big(t, 0.42 + 0.03 * i)
+        m.bass(mix, "A2" if i % 4 != 3 else "G2", t, 0.22)
+        m.kendang(mix, "k.kk" if t > at["08"] else "k.k.", t + 0.1, 0.05, 0.32)
+        t, i = t + 0.4 if t < at["09"] else t + 0.2, i + 1
+    m.gong(mix, at["08"], 0.34)
+    m.angklung(mix, "E4", at["08"] + 0.1, 1.5, 0.07, -0.4)
+    m.angklung(mix, "A4", at["08"] + 0.1, 1.5, 0.07, 0.4)
+    m.gong(mix, at["10"] + 0.42, 0.42)
+    roll(mix, at["10"] + 0.5, at["11"], 0.25, 0.7)
 
-    # Two left, and eyes all round. Only a flute, far away.
-    m.suling(mix, "E4", at["14"] + 0.10, 1.0, None, 0.10, -0.3)
-    m.suling(mix, "G4", at["14"] + 1.12, 0.50, "E4", 0.10, -0.3)
-    m.kendang(mix, "T", at["14"] + 1.62, 0.1, 0.5)
-    m.kendang(mix, "T", at["14"] + 1.78, 0.1, 0.6)
-    roll(mix, at["14"] + 2.0, at["15"], 0.3, 0.7)
+    # The chase: every cut is on the drums, and the big ones get one of their own.
+    chase(mix, at["11"], at["18"], beat, m.CHORDS_B + m.CHORDS_A, m.TUNE_B + m.TUNE_A)
+    chase(mix, at["18"], at["27"], beat, m.CHORDS_A + m.CHORDS_B, m.TUNE_A + m.TUNE_B, True)
+    for cut in ("11", "13", "14", "16", "18", "19", "20", "22", "24", "25"):
+        big(at[cut], 0.55)
+    # Ketua winds up; the drums run together, and stop. Only a heart, until it lands.
+    roll(mix, at["27"], at["28"] - 0.2, 0.35, 0.9)
+    m.gong(mix, at["29"], 0.60)
 
-    # Off they go again, higher and faster.
-    chase(mix, at["15"], at["16"] - 0.05, 0.3375, ["C", "G"], [("G5", .5), ("G5", .5), ("E5", .5), ("D5", .5), ("E5", 1), ("C5", .5), ("D5", .5), ("E5", .5), ("G5", .5), ("A5", .5), ("G5", .5), ("D5", 2)])
-    m.gong(mix, at["16"] - 0.05, 0.25)
+    # Two left, and eyes all round. Only a flute, far away; then they set their feet.
+    m.suling(mix, "E4", at["30"] + 0.10, 0.85, None, 0.11, -0.3)
+    m.suling(mix, "G4", at["30"] + 1.05, 0.70, "E4", 0.12, -0.3)
+    big(at["30"] + 1.96, 0.9)
+    m.gong(mix, at["30"] + 1.96, 0.45)
+    m.kendang(mix, "D.TTD", at["30"] + 2.1, 0.1, 0.5)
+    for cut, loud in (("31", .6), ("32", .7), ("33", .8)):
+        big(at[cut], loud)
+        m.kendang(mix, "D.TTd.", at[cut], 0.1, 0.5)
+    roll(mix, at["33"] + 0.3, at["34"], 0.4, 0.8)
 
-    # The yard is still. Then all ten of them, and time stops.
-    leap = at["16"] + 1.22
-    roll(mix, at["16"] + 0.55, leap, 0.1, 0.8)
-    m.gong(mix, leap, 0.55)
-    drop = at["16"] + 4.65
-    long = (drop - leap - 0.30) / 4
-    play(mix, [("E5", 1), ("G5", 1), ("A5", .75), ("G5", .25), ("D5", 1)], leap + 0.25, long, drop - 0.05, flute(0.22))
+    # Off they go again, higher; the tune goes on while the stack goes up.
+    last = [("G5", .5), ("G5", .5), ("E5", .5), ("D5", .5), ("E5", 1), ("C5", .5), ("D5", .5), ("E5", .5), ("G5", .5), ("A5", .5), ("G5", .5), ("D5", 2), ("E5", .5), ("G5", .5), ("A5", 2), ("C5", .5), ("D5", .5), ("E5", 1), ("G5", 1)]
+    chase(mix, at["34"], at["42"], 0.36, ["C", "G", "A", "G", "C", "G"], last, True)
+    for cut in ("34", "40", "41"):
+        big(at[cut], 0.65)
+    m.gong(mix, at["41"] + 0.44, 0.35)
+    # The last sandal: nothing but a heart. Then two drums, one for each of them.
+    for i, name in enumerate(["C5", "E5", "G5"]):
+        m.angklung(mix, name, at["42"] + 0.93 + i * 0.05, 0.45, 0.13, i * 0.4 - 0.4)
+    roll(mix, at["42"] + 1.35, at["37"], 0.15, 0.6)
+    for cut in ("37", "38"):
+        big(at[cut] + 0.18, 0.8)
+        m.gong(mix, at[cut] + 0.18, 0.25)
+
+    # Up, and time stops.
+    leap = at["39"]
+    drop = leap + 3.32
+    m.gong(mix, leap, 0.60)
+    big(leap, 0.9)
+    long = (drop - leap - 0.25) / 4
+    play(mix, [("E5", 1), ("G5", 1), ("A5", .75), ("G5", .25), ("D5", 1)], leap + 0.20, long, drop - 0.05, flute(0.24))
     for i, chord in enumerate(["C", "A", "A", "G"]):
         high, top, root, _ = m.CHORD[chord]
-        t = leap + 0.25 + i * long
+        t = leap + 0.20 + i * long
         for name, pan in ((high, -0.5), (top, 0.5)):
-            m.angklung(mix, name, t, long, 0.07 + 0.025 * i, pan)
+            m.angklung(mix, name, t, long, 0.08 + 0.03 * i, pan)
         m.bass(mix, root, t, 0.35)
-        mix.add(m.cached("step", lambda: m.drum(130, 58, 0.7, 0.20)), t, 0.5, 0.0, 0.3)
-    roll(mix, drop - 0.65, drop, 0.1, 0.75)
+        big(t, 0.45 + 0.08 * i)
+    roll(mix, drop - 0.7, drop, 0.1, 0.85)
 
     # The name.
-    m.gong(mix, drop, 0.60)
+    m.gong(mix, drop, 0.65)
     for i, name in enumerate(["G4", "C5", "D5", "E5", "G5"]):
-        m.saron(mix, name, drop + i * 0.10, 0.30, -0.4 + i * 0.2)
+        m.saron(mix, name, drop + i * 0.08, 0.32, -0.4 + i * 0.2)
     for i, name in enumerate(["C4", "E4", "G4", "C5"]):
-        m.angklung(mix, name, drop + 0.5, 1.7, 0.18, i * 0.3 - 0.45)
-    m.kendang(mix, "D.T.TTD.", drop, 0.10, 0.6)
-    play(mix, [("E5", .5), ("G5", .5), ("C5", 3)], drop + 0.5, 0.45, end - 0.4, flute(0.18))
+        m.angklung(mix, name, drop + 0.4, 1.7, 0.18, i * 0.3 - 0.45)
+    m.kendang(mix, "D.T.TTD.", drop, 0.08, 0.7)
+    play(mix, [("E5", .5), ("G5", .5), ("A5", .5), ("G5", .5), ("C5", 4)], drop + 0.4, 0.40, end - 0.4, flute(0.18))
+    m.gong(mix, drop + 1.6, 0.35)
     m.write(path, mix, 0.80)
 
 
@@ -239,7 +356,7 @@ def roll(mix, start, end, low, high):
         t += 0.105 - 0.045 * u
 
 
-def chase(mix, start, end, beat, chords, tune):
+def chase(mix, start, end, beat, chords, tune, hard=False):
     t = start
     for bar, chord in enumerate(chords):
         high, top, root, fifth = m.CHORD[chord]
@@ -248,6 +365,8 @@ def chase(mix, start, end, beat, chords, tune):
             if now >= end:
                 break
             m.kendang(mix, ("D.kTd.TkD.kTdkTT" if bar % 4 == 3 else "D.kTd.TkDdk.T.kk")[i], now, 1.0, 0.55)
+            if hard and i % 2 == 0:  # a low drum running under it
+                mix.add(m.cached("run", lambda: m.drum(150, 72, 0.3, 0.075)), now, 0.42 if i % 8 == 0 else 0.26, 0.0, 0.1)
             if i % 4 == 0:
                 m.bass(mix, (root, fifth)[i // 4 % 2], now, 0.36)
                 mix.add(m.noise_hit(0.06, 0.022, 0.95, 0.55), now, 0.09, 0.35, 0.12)
@@ -280,7 +399,7 @@ def effects(folder):
 
 
 def mix(folder, starts, end):
-    """Writes sound.wav into `folder`. `starts` says when each shot begins."""
+    """Writes sound.wav into `folder`. `starts` says when each cut begins."""
     with ProcessPoolExecutor(2) as pool:
         for one in [pool.submit(effects, folder), pool.submit(score, folder / "score.wav", starts, end)]:
             one.result()
