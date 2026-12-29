@@ -35,7 +35,7 @@ versions ship with the game. Retrieved 25 December 2026.
 | Source | What is used | Licence |
 |---|---|---|
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) by Kenney, taken from [a copy on GitHub](https://github.com/Boyquotes/kenney-impact-sounds-for-godot), not from Kenney's site | Punch, plank, wood, soft and light impacts and footsteps: slaps, clattering and landing sandals, steps, catching, rebuilding | CC0 (`scripts/sound_sources/impact/LICENSE`) |
-| [Douzen kids on playground](https://commons.wikimedia.org/wiki/File:Douzen_kids_on_playground.ogg) by stephan, on Wikimedia Commons | Cheers, the shout when the stack falls, and children in the background | Public domain |
+| [Douzen kids on playground](https://commons.wikimedia.org/wiki/File:Douzen_kids_on_playground.ogg) by stephan, on Wikimedia Commons | Cheers, the shout when the stack falls, and children in the background; in the opening film, single shouts | Public domain |
 
 Only the opening film (`docs/intro/film/sounds.py`) uses these. Licences were read
 on each page, and in the files where there is one, on 30 December 2026.

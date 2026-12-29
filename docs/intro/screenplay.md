@@ -59,31 +59,36 @@ Cuts from 06 on last a round number of drum beats, so they land on the music. Ti
 only three times: Si Cepol's dodge, the hit on Klimis, and the leap. Effects grow with the
 story, and never stay over a face, a hand or the sandal.
 
+Sound follows the same rule. A sandal is heard in the air only when it matters, and no two
+flights sound alike; before a big hit it goes quiet, and the music stays away until the dust
+has settled. Things are heard where they are seen, left or right, near or far. `CUES` in
+`sounds.py` has every sound, `AIR` and `MUSIC` how loud the village and the score are.
+
 ## Cut by cut
 
 The numbers are names, from the first version; some are gone, and 40–42 come before 37.
 
 | Cuts | Time | What happens | Seen and heard |
 |---|---|---|---|
-| 01 | 0:00–0:06 | One slow move, from the far end of the yard down to the children's hands. Five small figures round the circle; Jagoan sets the last sandal, they hold their breath, it stands, they begin to smile. A shadow crosses it. | Wind, hens, a suling, *tok* |
+| 01 | 0:00–0:06 | One slow move, from the far end of the yard down to the children's hands. Five small figures round the circle; Jagoan sets the last sandal, they hold their breath, it stands, they begin to smile. A shadow crosses it. | A far rooster, hens, a suling, *tok*; then nothing |
 | 04–05 | 0:06–0:09 | We fly in behind a sandal. It bursts the stack and knocks them on their bottoms. | **WUSS!** **PLAK!** Music stops |
 | 06–10 | 0:09–0:16 | Two faces turn. Bare feet and long shadows. Tim Biru walk in against the sun; Ketua tosses his sandal, then points it at us. | Drums closing in |
 | 11–13 | 0:16–0:19 | Scatter, chickens and all. | **KABUR!** The chase begins |
-| 14–15 | 0:19–0:22 | Kepang throws. Si Cepol bends right back and it skims over her nose. | Slow motion, a breath |
-| 16–17 | 0:22–0:24 | Cepak throws. Jagoan jumps with his knees to his chest and it passes under. | Wind round the sandal |
+| 14–15 | 0:19–0:22 | Kepang throws. Si Cepol bends right back and it skims over her nose. | Slow motion: the sandal turning over, a heart |
+| 16–17 | 0:22–0:24 | Cepak throws. Jagoan jumps with his knees to his chest and it passes under. | The sandal turning over, lower |
 | 18–20 | 0:24–0:29 | **Out 1:** three of Tim Biru pass a sandal round Lurus. She leaps for it, is hit in the air, and spins down. | A held picture, black and white |
-| 22–24 | 0:29–0:32 | **Out 2:** Bob has Jilbab by the wrist, both hands, heels in the ground. She twists free, whirls away and ducks one throw; the second gets her. The sandal she carried flies off… | Skidding feet, *PLAK* |
+| 22–24 | 0:29–0:32 | **Out 2:** Bob has Jilbab by the wrist, both hands, heels in the ground. She twists free, whirls away and ducks one throw; the second gets her. The sandal she carried flies off… | Skidding feet, shouts, *PLAK* |
 | 25–29 | 0:32–0:38 | **Out 3:** …and Klimis slides in on his knees with it. One up, two up, the last a finger away. Ketua winds up; we ride his sandal in. | Heartbeat, silence, **PLAK!** in slow motion |
 | 30–33 | 0:38–0:42 | Two left, back to back, ringed. Fists up, afraid; then they grin, and drop into a pencak silat stance: an open palm out, a fist at the ribs. Their eyes. Ketua gives the order. | A far suling, single drums |
 | 34 | 0:42–0:45 | Jagoan vaults the oil drum and twists; the sandal just misses his cheek. Si Cepol slides under. | Everything comes back |
 | 40 | 0:45–0:47 | She slides to the scattered sandals and stacks, one, two, while he shields her with his body. | *Tok*, *tok* |
 | 41 | 0:47–0:48 | The three who are out jump up and cheer them on. | **AYO!** |
 | 42 | 0:48–0:50 | The last sandal. It stands; a shadow crosses it, and Jagoan turns. | A heart, then *tok* |
-| 37–38 | 0:50–0:51 | Ketua takes off. Jagoan takes off. | Nearly nothing: a breath, a heel |
-| 39 | 0:51–0:58 | **The leap.** Ketua twisted back, sandal cocked; Jagoan coming at him with open hands. Everyone in the air behind them, bamboo arching over both sides, palms, kites and washing against a burning sun. The logo drops in above, covering none of them. | Gong; time stops; the tune |
+| 37–38 | 0:50–0:51 | Ketua takes off. Jagoan takes off. | A heel, a shout, for each |
+| 39 | 0:51–0:58 | **The leap.** Ketua twisted back, sandal cocked; Jagoan coming at him with open hands. Everyone in the air behind them, bamboo arching over both sides, palms, kites and washing against a burning sun. The logo drops in above, covering none of them. | Gong; time stops; the tune; cheering, and the rooster again |
 
-The words are painted like the game's boards, not spoken:
-the game has no recorded voices, only children cheering and yelling.
+The words are painted like the game's boards, not spoken: what is heard are shouts,
+shrieks and laughter from a playground, with no words in them.
 
 Before the first cut, a still card says *Ketuk untuk mulai*: browsers play no sound
 until the player taps. Any tap during the film skips to the menu.

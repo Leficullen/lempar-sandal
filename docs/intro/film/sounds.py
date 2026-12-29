@@ -2,6 +2,7 @@
 scripts/make_music.py, recordings from scripts/sound_sources (docs/assets.md says
 whose), the game's own effects, and what is made here. Nothing in it is recorded
 for the film."""
+import functools
 import math
 import random
 import subprocess
@@ -39,132 +40,177 @@ CUES = {
            (.72, "sand6", .25, {"pan": -.2, "far": .3}), (.72, "heel", .45, {"far": .25}), (.80, "sand2", .15, {"pan": .6, "far": .4}), (1.02, "sand1", .30, {"pan": .2, "far": .2}), (1.02, "heel", .51, {"far": .2}), (1.32, "sand3", .36, {"far": .1}), (1.32, "heel", .59, {"far": .1})],
     "09": [(.0, "flick", .40, {"pan": -.3}), (.50, "catch", .55, {"pan": -.2}), (.50, "tap", .30, {"pan": -.2})],
     "10": [(.32, "thrust", .60, {"pan": (.3, -.3, .2)}), (.42, "snap", .50), (.42, "boom", .42), (.47, "yell", .36, {"pitch": .84, "long": .65})],
-    "11": [(.08, "breath", .3, .2), (.20, "yell", .55), (.20, "pop", .7), (.32, "squawk2", .75), (.34, "flap", .7), (.52, "squawk1", .5), (.54, "flap", .5), (.40, "patter", .8), (.92, "squawk3", .45), (.96, "flap", .4), (1.30, "patter", .8, .9), (1.28, "whoosh2", .8), (1.31, "throw1", .9)],
-    "13": [(.0, "patter", 1.0), (.0, "whoosh3", .5), (.18, "pant", .45), (.52, "yell", .35, .5)],
-    "14": [(.10, "cloth", .5), (.20, "whoosh1", 1.0), (.36, "throw3", 1.0), (.34, "smack", .35)],
-    "15": [(.05, "skid", 1.0, .5), (.30, "slow", .9), (.62, "shing", .30), (.60, "heart", .8), (1.18, "whoosh1", 1.1), (1.20, "dodge", .9), (1.34, "cloth", .5), (1.60, "breath", .4)],
-    "16": [(.10, "cloth", .5), (.20, "whoosh2", 1.0), (.36, "throw2", 1.0), (.34, "smack", .35)],
-    "17": [(.0, "patter", .6, .25), (.16, "cloth", .5), (.26, "step4", .9), (.52, "slow", .6), (.60, "whoosh1", 1.0), (.70, "dodge", .8), (1.21, "land1", .9), (1.22, "thud", .6), (1.45, "cheer1", .35, .35)],
-    "18": [(.0, "patter", .8), (.09, "pass2", .9), (.12, "whoosh2", .5), (.52, "catch", 1.0), (.98, "windup", .4, .2), (1.20, "throw3", 1.0), (1.24, "whoosh1", .8)],
-    "19": [(.0, "pant", .45), (.10, "whoosh2", .8), (.34, "catch", 1.0), (.47, "whoosh3", .8), (.71, "catch", 1.1), (.16, "skid", .4, .25), (.53, "skid", .4, .25)],
-    "20": [(.10, "step4", .9), (.12, "cloth", .6), (.20, "throw1", 1.0), (.22, "whoosh1", 1.0), (.42, "smack", 1.5), (.42, "hit2", 1.2), (.42, "boom", .9), (.56, "whoosh3", .9), (.72, "cloth", .7), (1.23, "land2", 1.1), (1.23, "thud", 1.0), (1.27, "skid", .7, .35), (1.42, "dizzy", .30)],
-    "22": [(.0, "patter", .9, .35), (.35, "catch", .9), (.36, "cloth", .8), (.38, "skid", .9, .5), (.55, "pant", .5), (.76, "skid", .5, .35), (1.13, "whoosh1", 1.0), (1.14, "pop", .5), (1.16, "cloth", .8)],
-    "24": [(.02, "throw2", .8), (.05, "land1", .7), (.10, "whoosh2", 1.1), (.18, "dodge", .9), (.36, "breath", .5, .2), (.40, "throw1", .8), (.44, "whoosh3", .9), (.64, "smack", 1.5), (.64, "hit3", 1.2), (.64, "boom", .9), (.80, "whoosh1", .6), (.84, "cloth", .7), (1.17, "land2", 1.0), (1.18, "thud", .9), (1.35, "dizzy", .28)],
-    "25": [(.0, "skid", 1.3), (.08, "slide", .9), (.10, "yell", .25, .5), (.56, "slide", .4, .25), (.87, "place1", 1.1), (.88, "shing", .22), (1.22, "place2", 1.1), (1.23, "shing", .26), (1.42, "breath", .35, .3)],
-    "27": [(.10, "riser", .9), (.02, "cloth", .6), (.28, "shing", .35), (.45, "thud", 1.1), (.56, "whoosh1", 1.3), (.63, "throw3", 1.1), (.63, "boom", .7)],
-    "28": [(.0, "whoosh3", .6), (.12, "heart", 1.0), (.62, "heart", 1.1), (.36, "whoosh2", .45), (.95, "breath", .5, .22)],
-    "29": [(.0, "smack", 1.7), (.0, "hit1", 1.3), (.0, "boom", 1.3), (.03, "knockdown1", 1.2), (.05, "knockdown2", .9), (.10, "slow", .9), (.45, "whoosh3", .8), (.66, "whoosh2", .7), (.90, "land2", .9), (1.15, "land1", .7), (1.32, "land1", .5), (1.20, "dizzy", .25)],
-    "30": [(.0, "pant", .55), (.10, "heart", .9), (.80, "heart", .95), (1.40, "heart", 1.0), (1.72, "breath", .45, .25), (1.80, "cloth", .5), (1.86, "whoosh2", .9), (1.96, "smack", .5), (1.96, "thud", 1.1), (1.97, "boom", .6), (2.0, "yell", .45, .5)],
-    "31": [(.0, "smack", .7), (.0, "boom", .7), (.10, "shing", .5)],
-    "32": [(.0, "smack", .7), (.0, "boom", .8), (.10, "shing", .5)],
-    "33": [(.02, "breath", .5, .15), (.13, "whoosh1", .9), (.20, "yell", .75, .5), (.22, "boom", .7), (.0, "patter", .8, .8)],
-    "34": [(.0, "patter", .9, .5), (.32, "throw3", .9), (.46, "step4", 1.0), (.48, "cloth", .6), (.62, "whoosh1", 1.2), (.80, "dodge", .8), (1.02, "throw1", .8), (1.28, "land1", .9), (1.25, "skid", 1.1, .5), (1.40, "whoosh2", 1.0), (1.8, "patter", .9, .6)],
-    "40": [(.0, "patter", .9, .35), (.22, "skid", 1.2), (.28, "slide", .8), (.36, "catch", .8), (.46, "catch", .8), (.70, "thud", .6), (1.14, "place1", 1.1), (1.15, "shing", .24), (1.52, "place2", 1.1), (1.53, "shing", .28), (1.2, "patter", .5, 1.0), (1.75, "yell", .3, .4)],
-    "41": [(.10, "breath", .35, .25), (.47, "pop", .8), (.44, "cheer1", .60, .7), (.46, "whoosh2", .5), (.52, "cheer2", .45, .65), (.90, "land1", .5), (.98, "cloth", .5)],
-    "42": [(.10, "breath", .4, .4), (.35, "heart", .7), (.91, "place3", 1.15), (.92, "shing", .36), (1.26, "whoosh3", .8), (1.34, "breath", .5, .2)],
-    "37": [(.0, "breath", .5, .16), (.18, "thud", .9), (.20, "whoosh1", .7), (.21, "cloth", .4)],
-    "38": [(.0, "breath", .5, .16), (.18, "thud", .9), (.20, "whoosh2", .7), (.21, "cloth", .4)],
-    "39": [(.0, "boom", 1.5), (.0, "smack", .6), (.04, "slow", 1.0), (.10, "cloth", .5), (.8, "wind", .5), (1.25, "shing", .45), (2.90, "whoosh2", .8), (3.10, "whoosh1", .9), (3.32, "boom", 1.2), (3.32, "smack", .8), (3.32, "knockdown2", .7), (3.32, "place3", .7), (3.60, "cheer1", .50), (3.9, "cheer2", .35), (4.2, "wind", .35)],
+    "11": [(.20, "shout", .55, {"pan": -.1}), (.27, "shriek", .36, {"pan": .4}), (.42, "call2", .26, {"pan": -.45, "pitch": 1.1}), (.30, "wings", .40, {"pan": (-.8, -.5, .6)}), (.36, "alarm", .42, {"pan": .65, "long": .9}), (.92, "wings", .30, {"pan": .55, "pitch": 1.15}),
+           (.36, "feet5", .60, {"pan": (-.1, .6, 1.5)}), (1.30, "zip", .42, {"pan": (-.3, .7, .3)}), (1.31, "cloth1", .22, {"pan": -.3}), (1.50, "cluck", .22, {"pan": -.5})],
+    "13": [(.0, "feet5", .95), (.06, "wail", .38, {"pan": -.55}), (.40, "shriek", .32, {"pan": .5, "pitch": .9}), (.62, "call1", .30, {"pan": .1, "pitch": 1.08, "long": .5})],
+    "14": [(.05, "cloth1", .35), (.29, "hup", .45, {"pan": .1, "pitch": 1.05}), (.34, "hurl", .62, {"pan": (.3, -.2, .2)}), (.38, "snap", .22)],
+    "15": [(.04, "drag1", .55, {"pan": (-.3, .1, .4), "long": .6}), (.30, "slow", .28), (.45, "by_slow", 1.0, {"pan": (-.9, .8, 1.15)}), (.55, "heart", .60), (1.10, "heart", .45), (1.36, "cloth2", .40, {"pan": .1}), (1.62, "sand4", .30), (1.66, "giggle2", .22, {"pan": .05, "long": .32, "pitch": 1.05})],
+    "16": [(.05, "cloth2", .40, {"pan": -.1}), (.29, "hup", .42, {"pitch": .84}), (.34, "hurl", .62, {"pan": (-.4, .2, .2), "pitch": .85}), (.38, "tap", .25)],
+    "17": [(.0, "feet1", .45, {"long": .25, "pan": .2}), (.26, "heel", .60, {"pan": .2}), (.26, "sand2", .45, {"pan": .2}), (.28, "hup", .32, {"pan": .2, "pitch": 1.2}), (.34, "by_low", .95, {"pan": (-.9, .8, 1.0)}), (.70, "heart", .35), (1.21, "heel", .70, {"pan": .2}), (1.21, "sand3", .60, {"pan": .2}), (1.46, "hey", .34, {"pan": .2, "pitch": 1.12})],
+    "18": [(.0, "feet1", .60, {"pan": (-.4, .3, 1.4)}), (.09, "zip", .32, {"pan": (-.2, .7, .4), "pitch": 1.2}), (.52, "catch", .50, {"pan": .7}), (.52, "tap", .25, {"pan": .7, "pitch": 1.15}), (.74, "call3", .28, {"pan": .7, "far": .3, "pitch": .92}), (1.22, "zip", .40, {"pan": (.6, .1, .3), "pitch": .75})],
+    "19": [(.02, "giggle1", .26, {"pan": -.6, "far": .2, "long": .9, "pitch": .9}), (.10, "zip", .28, {"pan": (-.6, .3, .25), "pitch": 1.35}), (.34, "catch", .48, {"pan": .5}), (.16, "sand1", .35), (.47, "zip", .30, {"pan": (.5, .1, .25), "pitch": .95}), (.53, "sand5", .35), (.71, "catch", .52, {"pan": -.4, "pitch": .9}), (.62, "sand2", .28, {"pan": -.2})],
+    "20": [(.10, "heel", .55), (.10, "sand4", .45), (.13, "hup", .34, {"pitch": 1.14}), (.20, "hurl", .45, {"pan": .8, "far": .2}), (.42, "slap", 1.25, {"pitch": 1.08}), (.42, "slap_low", .80), (.42, "punch", .70), (.42, "boom", .45), (.47, "wail", .46, {"pan": (.0, -.2, .6)}), (.72, "cloth1", .32, {"pan": .1}),
+           (1.23, "body", .85, {"pan": .1}), (1.25, "drag2", .40, {"pan": .1, "long": .45}), (1.48, "drop2", .22, {"pan": .85, "far": .5}), (1.45, "dizzy", .12, {"pan": .2})],
+    "22": [(.0, "feet1", .55, {"long": .4}), (.35, "tap", .50, {"pan": -.1}), (.35, "cloth1", .45, {"pitch": 1.15}), (.38, "drag1", .75, {"pan": -.3, "long": .8}), (.44, "hey", .42, {"pan": .3}), (.76, "drag2", .50, {"pan": .3, "long": .45}), (.82, "call2", .28, {"pan": .3, "pitch": 1.15, "long": .5}),
+           (1.13, "snap", .42, {"pan": .1}), (1.15, "cloth1", .40, {"pan": .4, "pitch": .9})],
+    "24": [(.06, "sand2", .40), (.06, "by_quick", .85, {"pan": (.9, -.9, .40)}), (.40, "hurl", .38, {"pan": .85, "far": .25, "pitch": 1.1}), (.64, "slap", 1.30, {"pitch": .93}), (.64, "slap_low", .85, {"pitch": 1.1}), (.64, "punch", .75, {"pitch": 1.12}), (.64, "boom", .45), (.69, "shriek", .36, {"pan": -.2}),
+           (.86, "cloth2", .35, {"pan": -.2}), (1.17, "body", .80, {"pan": -.2, "pitch": .92}), (1.18, "drag1", .35, {"pan": -.1, "long": .4}), (1.40, "drop3", .25, {"pan": .8, "far": .4}), (1.42, "dizzy", .12, {"pan": -.2})],
+    "25": [(.0, "drag2", .85, {"pan": (.5, .1, .8)}), (.06, "hup", .24, {"pan": .3, "pitch": 1.02}), (.78, "leather", .35, {"pan": -.1}), (.87, "tok", .62), (.87, "place1", .28), (1.08, "leather2", .32), (1.22, "tok", .55, {"pitch": 1.12}), (1.22, "place2", .25), (1.44, "giggle2", .22, {"pan": .2, "long": .3, "pitch": .92})],
+    "27": [(.02, "cloth2", .40), (.08, "riser", .42), (.45, "heel", 1.0), (.45, "sand6", .55), (.50, "call1", .52, {"pitch": .80, "long": .55}), (.56, "hurl", .95, {"pan": (.4, -.3, .25), "pitch": .8}), (.62, "snap", .42), (.62, "boom", .38)],
+    "28": [(.0, "ride", .34), (.12, "heart", .66), (.62, "heart", .80)],
+    "29": [(.0, "slap", 1.70, {"pitch": .90}), (.0, "slap_low", 1.20, {"pitch": .92}), (.0, "punch", 1.20, {"pitch": .90}), (.0, "boom", .95), (.03, "knockdown2", .55, {"far": .1}), (.10, "wail", .42, {"pan": .3, "pitch": .93}), (.40, "drop2", .30, {"pan": -.6, "pitch": 1.1}), (.94, "body", .62, {"pan": .5}), (.96, "drag1", .28, {"pan": .5, "long": .4}),
+           (1.14, "drop1", .36, {"pan": -.8}), (1.30, "dizzy", .13, {"pan": .5}), (1.52, "cluck", .17, {"pan": -.7, "far": .5})],
+    "30": [(.05, "pant", .20), (.10, "heart", .55), (.36, "sand1", .20, {"pan": -.8, "far": .3}), (.62, "sand4", .20, {"pan": .8, "far": .3}), (.80, "heart", .65), (1.10, "sand3", .22, {"pan": -.7, "far": .2}), (1.40, "heart", .75), (1.45, "sand5", .22, {"pan": .7, "far": .2}), (1.78, "drag1", .35, {"long": .3}),
+           (1.95, "heel", 1.05), (1.95, "sand2", .65, {"pan": -.4}), (1.96, "sand6", .65, {"pan": .4}), (1.96, "boom", .38), (1.97, "snap", .25), (2.0, "hey", .48, {"pan": -.2, "pitch": .95}), (2.02, "hup", .42, {"pan": .3, "pitch": 1.2})],
+    "31": [(.0, "snap", .38, {"pitch": .85}), (.0, "boom", .40), (.10, "shing", .15, {"pan": -.2}), (.04, "shout", .34, {"long": .42, "pitch": .95})],
+    "32": [(.0, "snap", .42), (.0, "boom", .45), (.10, "shing", .15, {"pan": .3})],
+    "33": [(.0, "feet5", .60), (.12, "cloth1", .40, {"pan": (.0, -.6, .2)}), (.16, "call1", .62, {"pitch": .82}), (.20, "tap", .30, {"pan": -.4})],
+    "34": [(.0, "feet1", .62, {"long": .5}), (.05, "feet1", .35, {"pan": -.6, "long": .9, "pitch": 1.1}), (.33, "hurl", .32, {"pan": .9, "far": .45}), (.46, "hup", .36, {"pitch": 1.12, "pan": .1}), (.52, "oil", .60, {"pan": .3}), (.45, "by_near", 1.0, {"pan": (.95, -.95, 1.25)}), (1.24, "drag2", .75, {"pan": (-.7, -.3, .5), "long": .65}),
+           (1.28, "heel", .62, {"pan": .45}), (1.28, "sand3", .50, {"pan": .45}), (1.56, "call3", .28, {"pan": .7, "pitch": .84, "far": .15}), (1.68, "feet1", .60, {"pan": (.1, .5, .6), "long": .7})],
+    "40": [(.0, "feet1", .55, {"long": .4, "pan": .1}), (.20, "drag1", .85, {"pan": (-.8, -.4, .5), "long": .7}), (.36, "leather", .45, {"pan": -.4}), (.46, "leather2", .40, {"pan": -.4}), (.70, "heel", .50, {"pan": .4}), (.70, "sand5", .40, {"pan": .4}), (1.14, "tok", .66, {"pan": -.1}), (1.14, "place1", .28, {"pan": -.1}),
+           (1.32, "leather2", .30, {"pan": -.1}), (1.52, "tok", .60, {"pan": -.1, "pitch": 1.12}), (1.52, "place2", .25, {"pan": -.1}), (1.30, "feet5", .36, {"pan": (.9, .6, .8), "far": .35, "long": .9}), (1.72, "call1", .30, {"pan": .8, "pitch": .84, "far": .35, "long": .5})],
+    "41": [(.44, "shout", .55, {"pitch": 1.05}), (.45, "call2", .42, {"pan": -.5, "pitch": 1.08}), (.47, "shriek", .32, {"pan": .5}), (.44, "crowd", .42, {"long": .8}), (.46, "pop", .28), (.92, "heel", .35, {"pan": .4}), (.98, "sand1", .35, {"pan": -.4})],
+    "42": [(.30, "heart", .50), (.66, "leather2", .42, {"pan": -.1}), (.92, "tok", .80), (.92, "place3", .40), (1.12, "giggle2", .20, {"pan": -.4, "long": .22, "pitch": 1.1})],
+    "37": [(.17, "heel", .95), (.17, "sand2", .60), (.20, "hey", .44, {"pitch": .80}), (.22, "hurl", .38, {"pan": (-.3, .3, .3), "pitch": .7})],
+    "38": [(.17, "heel", .95, {"pitch": 1.1}), (.17, "sand4", .60), (.20, "hup", .48, {"pitch": 1.05}), (.24, "cloth1", .40, {"pitch": 1.15})],
+    "39": [(.0, "slap_low", .55), (.0, "boom", 1.0), (.04, "crowd", .50, {"far": .25, "pitch": .8}), (.10, "slow", .45), (.70, "wind", .30), (1.27, "shing", .17, {"pan": .6}), (2.55, "spin", .55, {"pan": (.9, .05, .75)}), (3.32, "drop1", .75), (3.32, "snap", .70), (3.32, "boom", .95),
+           (3.55, "cheer1", .46), (3.70, "shriek", .22, {"pan": -.6, "far": .2}), (4.05, "call2", .20, {"pan": .6, "far": .2, "pitch": 1.1}), (4.62, "rooster", .26, {"pan": -.7, "far": .85}), (5.05, "giggle1", .24, {"pan": .4, "far": .3})],
 }
 # How much of the village is heard: cut, seconds into it, how loud. It holds its breath
 # with them, and is gone when the sandal lands.
-AIR = [("01", 0.0, .95), ("01", 2.2, .75), ("01", 3.6, .30), ("01", 4.5, .42), ("01", 5.05, .30), ("01", 5.35, .05), ("05", .22, .02), ("05", 1.2, .06), ("06", .0, .20), ("07", .0, .18), ("10", 1.2, .10), ("11", .0, .50)]
-# Where the music draws back: cut, from, to.
-HUSH = [("15", .34, 1.16), ("28", .1, 1.15), ("29", .15, 1.5), ("42", .1, 1.75)]
+AIR = [("01", 0.0, .95), ("01", 2.2, .75), ("01", 3.6, .30), ("01", 4.5, .42), ("01", 5.05, .30), ("01", 5.35, .05), ("05", .22, .02), ("05", 1.2, .06), ("06", .0, .20), ("07", .0, .18), ("10", 1.2, .10),
+       ("11", .8, .25), ("15", .2, .22), ("15", .5, .05), ("15", 1.2, .05), ("16", .0, .20), ("27", .2, .20), ("28", .0, .02), ("29", 1.0, .04), ("30", .1, .55), ("30", 1.8, .45), ("31", .0, .12), ("41", .0, .25), ("42", .2, .30), ("42", 1.25, .04), ("39", .3, .06), ("39", 3.4, .25), ("39", 5.0, .70), ("39", 7.2, .70)]
+# And how loud the music is: it makes room for whatever matters more.
+MUSIC = [("01", 0.0, .72), ("11", .0, .72), ("11", .4, .50), ("15", .10, .46), ("15", .40, .10), ("15", 1.15, .10), ("15", 1.40, .48), ("17", .35, .50), ("17", .55, .20), ("17", 1.05, .20), ("17", 1.25, .50), ("20", .36, .52), ("20", .42, .06), ("20", .85, .08), ("20", 1.30, .42),
+         ("24", .58, .50), ("24", .64, .06), ("24", 1.10, .08), ("24", 1.55, .40), ("25", 1.5, .46), ("27", .9, .72), ("28", .05, .20), ("28", 1.15, .10), ("29", .0, .55), ("30", .0, .72), ("34", .0, .68), ("34", .50, .46), ("34", 1.10, .42), ("34", 1.60, .56), ("40", 1.0, .46), ("41", .40, .46), ("41", .46, .72),
+         ("42", .0, .55), ("42", .20, .26), ("42", 1.25, .30), ("37", .0, .70), ("39", .0, .80), ("39", 7.2, .80)]
 
 
+KIDS = "kids_on_playground.ogg"
 # Recordings: file in scripts/sound_sources, from and to in seconds, played at what speed.
 TAKES = {
     "rooster": ("hens/Medium_rooster_crowing.ogg", 2.88, 5.45, 1.0), "hens": ("hens/Chickens_demanding_food.ogg", 5.55, 7.85, 1.0), "clucks": ("hens/Hen_announcing_shes_lain_an_egg.ogg", .02, 1.80, 1.0),
     "cluck": ("hens/Hen_announcing_shes_lain_an_egg.ogg", 2.98, 3.30, 1.0), "alarm": ("hens/Hen_announcing_shes_lain_an_egg.ogg", 4.40, 5.68, 1.06), "wings": ("hens/Hens_leaving_coop.ogg", 6.90, 7.50, 1.15),
     "giggle1": ("group_giggling.ogg", 2.20, 4.30, 1.12), "giggle2": ("group_giggling.ogg", .10, 1.10, 1.15),
     "cloth1": ("foley/cloth1.ogg", 0, .66, 1.0), "cloth2": ("foley/cloth2.ogg", 0, .42, 1.0), "cloth4": ("foley/cloth4.ogg", 0, .38, 1.0),
-    "leather": ("foley/dropLeather.ogg", 0, .42, 1.1), "leather2": ("foley/handleSmallLeather2.ogg", 0, .31, 1.0), "tok": ("foley/bookPlace2.ogg", .03, .35, 1.12),
+    "leather": ("foley/dropLeather.ogg", 0, .42, 1.1), "leather2": ("foley/handleSmallLeather2.ogg", 0, .31, 1.0), "tok": ("foley/bookPlace2.ogg", .078, .35, 1.12),
     "slap": ("thwack/thwack-01.wav", 0, .31, .86), "slap_low": ("thwack/thwack-05.wav", 0, .33, .90), "punch": ("hits/hit21.flac", .205, .70, .92), "heel": ("thwack/thwack-03.wav", 0, .16, .80), "tap": ("thwack/thwack-02.wav", 0, .21, 1.1),
     "snap": ("thwack/thwack-06.wav", 0, .36, 1.0), "drop1": ("thwack/thwack-08.wav", .01, .50, 1.05), "drop2": ("foley/bookPlace3.ogg", 0, .26, .85), "drop3": ("foley/bookPlace1.ogg", .04, .28, .95),
     "flick": ("swishes/swish-10.wav", 0, .12, .55), "thrust": ("swishes/swish-4.wav", 0, .15, .55), "grit": ("steps/Fantozzi-SandR2.flac", 0, .34, .55),
+    # Children: single voices out of a whole playground.
+    "shout": (KIDS, .02, .66, 1.0), "shriek": (KIDS, 1.20, 1.92, 1.0), "crowd": (KIDS, 1.95, 3.60, 1.0), "wail": (KIDS, 26.90, 27.60, 1.0), "call1": (KIDS, 31.40, 31.95, 1.0), "call2": (KIDS, 22.93, 23.50, 1.0), "call3": (KIDS, 36.13, 36.78, 1.0),
+    "hey": (KIDS, 32.25, 32.78, 1.0), "hup": (KIDS, 45.55, 46.08, 1.0),
 } | {f"sand{i + 1}": (f"steps/Fantozzi-Sand{step}.flac", 0, .30, .82) for i, step in enumerate(["R1", "L1", "R2", "L2", "R3", "L3"])}
+
+
+@functools.cache
+def raw(file):
+    return s.load(s.SOURCES / file)
 
 
 def take(name):
     file, start, end, rate = TAKES[name]
-    x = s.load(s.SOURCES / file)[int(start * RATE):int(end * RATE)]
+    x = raw(file)[int(start * RATE):int(end * RATE)]
     if file.startswith("hens"):  # the wind in the microphone
         x = s.biquad(x, "high", 320)
+    if file == KIDS:  # and the traffic behind the playground
+        x = s.biquad(s.biquad(x, "high", 620), "high", 620)
+        return s.top(s.fade(x, 0.03, 0.14), 0.85)
     return s.top(s.fade(s.speed(x, rate), 0.004, 0.05), 0.85)
 
 
+# --- sandals in the air, and feet on the ground ----------------------------------
+
+def flight(seed, long, near_at, turning, pitch, spread=0.16, falls=0.22):
+    """A sandal turning over and over in the air: a beat of air for every turn, loudest
+    when it is nearest, and lower once it has gone by."""
+    pick = random.Random(seed)
+    out = s.silence(long + 0.1)
+    wind = s.biquad([pick.uniform(-1, 1) for _ in range(len(out))], "band", lambda t: pitch * (1500 if t < near_at else 1050) + 300 * math.exp(-((t - near_at) / spread) ** 2), 1.1)
+    at = 0.0
+    while at < long:
+        off = (at - near_at) / spread
+        near = 1.0 / (1.0 + off * off)
+        rate = pitch * (0.72 + 0.28 * near) * (1.0 if at < near_at else 1.0 - falls)
+        beat = s.speed(raw(f"swishes/swish-{pick.choice([7, 8, 9, 10, 10, 12, 12, 13])}.wav"), rate)
+        s.add(out, s.biquad(beat, "high", 220), at, near * pick.uniform(0.8, 1.0))
+        n = int(turning * 0.9 * RATE)
+        start = int(at * RATE)
+        s.add(out, [v * math.sin(math.pi * i / n) ** 2 for i, v in enumerate(wind[start:start + n])], at, 1.5 * near)
+        at += turning * pick.uniform(0.94, 1.06)
+    return s.top(s.fade(out, 0.02, 0.06), 0.9)
+
+
 def spin():
-    """A sandal turning over and over in the air, coming at us: a beat of air for
-    every turn, closer together and sharper as it comes."""
+    """The one that breaks the stack, all the way in: closer together and sharper as it comes."""
+    pick = random.Random(4)
     out = s.silence(0.80)
-    wind = s.biquad(s.noise(0.80), "band", lambda t: 520 + 1500 * (t / 0.8) ** 2, 1.1)
+    wind = s.biquad([pick.uniform(-1, 1) for _ in range(len(out))], "band", lambda t: 520 + 1500 * (t / 0.8) ** 2, 1.1)
     at = 0.0
     for turn in [10, 7, 12, 9, 10, 8, 12, 13, 10, 12, 13, 10, 12, 13]:
         near = at / 0.70
         if near > 1.0:
             break
-        beat = s.speed(s.load(s.SOURCES / f"swishes/swish-{turn}.wav"), 0.55 + 0.45 * near)
+        beat = s.speed(raw(f"swishes/swish-{turn}.wav"), 0.55 + 0.45 * near)
         s.add(out, s.biquad(beat, "high", 260), at, 0.10 + 0.90 * near ** 1.6)
         long = 0.105 - 0.045 * near
         start = int(at * RATE)
-        puff = [v * math.sin(math.pi * i / (long * RATE)) ** 2 for i, v in enumerate(wind[start:start + int(long * RATE)])]
-        s.add(out, puff, at, 0.45 + 1.4 * near ** 1.3)
+        s.add(out, [v * math.sin(math.pi * i / (long * RATE)) ** 2 for i, v in enumerate(wind[start:start + int(long * RATE)])], at, 0.45 + 1.4 * near ** 1.3)
         at += 0.098 - 0.045 * near
     return s.top(s.fade(out, 0.01, 0.03), 0.9)
 
 
-# --- hens --------------------------------------------------------------------
-
-def voice(seconds, pitch, loud, rough, seed):
-    """A throat: a buzz at `pitch`, rasped, through a beak."""
-    pick = random.Random(seed)
-    buzz, phase, drift = [], 0.0, 0.0
-    for i in range(int(seconds * RATE)):
-        t = i / RATE
-        drift += (pick.uniform(-1, 1) - drift) * 0.004
-        phase = (phase + pitch(t / seconds) * (1 + 0.9 * drift) / RATE) % 1.0
-        rasp = 1.0 - rough * (0.5 + 0.5 * math.sin(2 * math.pi * 78 * t))
-        buzz.append(((1 - 2 * phase) + pick.uniform(-1, 1) * (0.12 + 0.5 * rough)) * loud(t / seconds) * rasp)
-    out = [0.0] * len(buzz)
-    for freq, q, gain in [(1050, 4, 1.0), (1750, 6, 0.55), (2900, 5, 0.5), (4300, 4, 0.18)]:
-        for i, v in enumerate(s.biquad(buzz, "band", freq, q)):
-            out[i] += v * gain
-    return out
-
-
-def bok(seed, base=330, long=0.085):
-    return voice(long, lambda u: base * (1.25 - 0.5 * u), lambda u: min(1, u / 0.12) * (1 - u) ** 1.2, 0.15, seed)
-
-
-def cluck(n):
-    """Pok. Pok-pok."""
-    out = s.silence(0.5)
-    for i, (at, gain) in enumerate([[(0, 1.0)], [(0, .8), (.17, 1.0)], [(0, .6), (.13, .7), (.29, 1.0)]][n - 1]):
-        s.add(out, bok(n * 10 + i, 300 + 25 * n + 12 * i), at, gain)
-    return s.top(out, 0.8)
-
-
-def squawk(n):
-    """Bok-bok-bokAAAK!"""
-    out = s.silence(0.95)
-    at = 0.0
-    for i in range([2, 0, 1][n - 1]):
-        s.add(out, bok(n * 31 + i, 420, 0.07), at, 0.6)
-        at += 0.095
-    high = [760, 880, 690][n - 1]
-    rise = lambda u: high * math.sin(math.pi / 2 * min(1.0, 0.35 + u / 0.30)) * (1.0 - 0.10 * u - 0.38 * max(0.0, (u - 0.70) / 0.30))
-    s.add(out, voice([.48, .40, .52][n - 1], rise, lambda u: min(1, u / 0.05) * min(1, (1 - u) / 0.35), 0.55, n * 77), at, 1.0)
+def hurl():
+    """An arm and a sandal coming round."""
+    out = s.silence(0.34)
+    air = s.biquad(s.noise(0.26), "band", lambda t: 650 + 2300 * math.sin(math.pi * min(1.0, t / 0.26)) ** 2, 1.2)
+    s.add(out, [v * math.sin(math.pi * i / len(air)) ** 2 for i, v in enumerate(air)], 0.0, 1.0)
+    s.add(out, s.speed(raw("swishes/swish-9.wav"), 0.62), 0.02, 0.45)
     return s.top(out, 0.85)
 
 
-def flap():
-    """Wings beating, faster than they need to."""
-    out = s.silence(1.1)
-    for i in range(8):
-        puff = s.fade(s.noise(0.095), 0.03, 0.06)
-        s.add(out, s.biquad(puff, "band", 420, 0.7), i * 0.125, 1.0 - i * 0.09)
-        s.add(out, s.biquad(puff, "high", 2600), i * 0.125 + 0.02, 0.16 * (1.0 - i * 0.09))
+def feet(seed, long, children, pace):
+    """Bare feet running on dry earth."""
+    pick = random.Random(seed)
+    out = s.silence(long + 0.3)
+    for child in range(children):
+        at = pick.uniform(0, pace)
+        own, size = pick.uniform(0.9, 1.1), pick.uniform(0.55, 1.0) if child else 1.0
+        while at < long:
+            hard = pick.uniform(0.7, 1.0) * size
+            s.add(out, s.speed(raw(f"steps/Fantozzi-Sand{pick.choice(['L1', 'L2', 'L3', 'R1', 'R2', 'R3'])}.flac")[:int(0.16 * RATE)], own * pick.uniform(0.95, 1.1)), at, 0.55 * hard)
+            s.add(out, s.speed(raw("thwack/thwack-03.wav"), own * pick.uniform(0.75, 0.95)), at, 0.60 * hard)
+            at += pace * own * pick.uniform(0.95, 1.05)
+    return s.top(s.fade(out, 0.01, 0.15), 0.8)
+
+
+def drag(seed, long):
+    """Soles and knees ploughing through it: the same earth, in crumbs."""
+    pick = random.Random(seed)
+    out = s.silence(long + 0.15)
+    at = 0.0
+    while at < long:
+        earth = raw(f"steps/Fantozzi-Sand{pick.choice(['L1', 'L2', 'R1', 'R2', 'R3'])}.flac")
+        start = pick.randrange(int(0.02 * RATE), int(0.20 * RATE))
+        crumb = s.fade(s.speed(earth[start:start + int(0.075 * RATE)], pick.uniform(0.55, 0.85)), 0.02, 0.04)
+        s.add(out, crumb, at, pick.uniform(0.6, 1.0) * (1.0 - 0.75 * at / long))
+        at += 0.022
+    return s.top(s.fade(out, 0.03, 0.15), 0.8)
+
+
+def body():
+    """Somebody landing on the ground, softest part first."""
+    out = s.silence(0.6)
+    s.add(out, s.speed(raw("hits/hit21.flac")[int(0.205 * RATE):int(0.60 * RATE)], 0.72), 0.0, 0.9)
+    s.add(out, s.speed(raw("steps/Fantozzi-SandR2.flac"), 0.62), 0.01, 0.40)
+    s.add(out, s.speed(raw("foley/cloth1.ogg"), 0.9), 0.0, 0.5)
+    return s.top(s.fade(out, 0.003, 0.2), 0.85)
+
+
+def oil():
+    """A hand and a foot on an empty oil drum."""
+    out = m.ping(148.0, 0.75, 0.16, [(1, 1.0, 1.0), (1.59, 0.7, 0.7), (2.41, 0.5, 0.45), (3.73, 0.3, 0.25), (5.1, 0.2, 0.15)])
+    s.add(out, raw("thwack/thwack-02.wav"), 0.0, 0.5)
     return s.top(out, 0.8)
 
 
@@ -181,19 +227,6 @@ def heart():
     return s.top(out, 0.9)
 
 
-def patter():
-    """Many bare feet running."""
-    out = s.silence(1.3)
-    for i in range(17):
-        s.add(out, s.step(i % 4), i * 0.068 + random.uniform(0, 0.02), random.uniform(0.4, 1.0))
-    return s.top(out, 0.6)
-
-
-def slide():
-    grit = [v * (0.6 + 0.4 * random.random()) for v in s.noise(0.72)]
-    return s.top(s.fade(s.biquad(grit, "band", lambda t: 1500 - 1100 * t, 0.8), 0.04, 0.45), 0.6)
-
-
 def slow():
     """Time drawing out: a breath that sinks."""
     out = s.fade(s.biquad(s.noise(1.0), "band", lambda t: 900 - 620 * t, 1.6), 0.25, 0.5)
@@ -207,51 +240,6 @@ def dizzy():
     for i in range(6):
         s.add(out, m.ping(m.hz(["E5", "G5", "A5"][i % 3]) * 2, 0.35, 0.09, [(1, 1.0, 1.0), (2.76, 0.2, 0.3)]), i * 0.125, 1.0 - i * 0.12)
     return s.top(out, 0.5)
-
-
-def whoosh(n):
-    """Something going past, quick (1), light (2) or long (3)."""
-    long, low, high = [(.34, 380, 2300), (.24, 700, 3400), (.52, 260, 1500)][n - 1]
-    air = s.biquad(s.noise(long), "band", lambda t: low + (high - low) * math.sin(math.pi * min(1.0, t / long)) ** 2, 1.3)
-    return s.top([v * math.sin(math.pi * i / len(air)) ** 1.6 for i, v in enumerate(air)], 0.8)
-
-
-def smack():
-    """A sole landing flat: a crack, a slap, and a weight under it."""
-    out = s.silence(0.5)
-    s.add(out, s.biquad(s.decayed(s.noise(0.2), 0.012), "high", 1800), 0.0, 1.0)
-    s.add(out, s.biquad(s.decayed(s.noise(0.3), 0.045), "band", 900, 0.8), 0.004, 1.2)
-    s.add(out, m.drum(210, 62, 0.45, 0.10), 0.0, 0.9)
-    return s.top(out, 0.95)
-
-
-def thud():
-    """A bare heel put down hard."""
-    out = m.drum(105, 48, 0.4, 0.09)
-    s.add(out, s.biquad(s.decayed(s.noise(0.3), 0.03), "low", 700), 0.0, 0.6)
-    return s.top(out, 0.85)
-
-
-def cloth():
-    """A shirt snapping in the wind."""
-    air = s.biquad(s.noise(0.32), "band", 1250, 0.6)
-    return s.top(s.fade([v * (0.25 + 0.75 * max(0.0, math.sin(2 * math.pi * 21 * i / RATE)) ** 2) for i, v in enumerate(air)], 0.01, 0.22), 0.5)
-
-
-def skid():
-    """Bare soles ploughing through dry earth."""
-    grit = [v * (0.45 + 0.55 * random.random() ** 2) for v in s.noise(0.62)]
-    out = s.biquad(grit, "band", lambda t: 2300 - 1900 * t, 0.7)
-    s.add(out, s.biquad(grit, "low", 320), 0.0, 0.5)
-    return s.top(s.fade(out, 0.02, 0.40), 0.65)
-
-
-def breath():
-    """In through the nose, sharply, and out."""
-    out = s.silence(0.62)
-    s.add(out, s.fade(s.biquad(s.noise(0.22), "band", lambda t: 1500 + 2600 * t, 1.6), 0.08, 0.05), 0.0, 0.8)
-    s.add(out, s.fade(s.biquad(s.noise(0.32), "band", lambda t: 1300 - 1500 * t, 1.3), 0.03, 0.26), 0.27, 1.0)
-    return s.top(out, 0.45)
 
 
 def pant():
@@ -283,9 +271,9 @@ def pop():
 
 
 def made():
-    out = {f"cluck{n}": cluck(n) for n in (1, 2, 3)} | {f"squawk{n}": squawk(n) for n in (1, 2, 3)}
-    return out | {"flap": flap(), "boom": boom(), "heart": heart(), "patter": patter(), "slide": slide(), "slow": slow(), "dizzy": dizzy(), "smack": smack(), "thud": thud(), "cloth": cloth(), "skid": skid(),
-                  "breath": breath(), "pant": pant(), "shing": shing(), "riser": riser(), "wind": wind(), "pop": pop(), "spin": spin()} | {name: take(name) for name in TAKES} | {f"whoosh{n}": whoosh(n) for n in (1, 2, 3)}
+    return {"boom": boom(), "heart": heart(), "slow": slow(), "dizzy": dizzy(), "pant": pant(), "shing": shing(), "riser": riser(), "wind": wind(), "pop": pop(), "spin": spin(), "body": body(), "oil": oil(), "hurl": hurl(), "zip": flight(16, 0.20, 0.08, 0.042, 1.15, 0.06), "feet1": feet(1, 1.4, 1, 0.165), "feet5": feet(2, 1.9, 5, 0.17), "drag1": drag(3, 0.8), "drag2": drag(4, 0.9),
+                  "by_slow": flight(11, 1.25, 0.52, 0.135, 0.52, 0.30, 0.15), "by_low": flight(12, 1.0, 0.46, 0.105, 0.62, 0.26, 0.18), "by_quick": flight(13, 0.42, 0.17, 0.050, 0.95, 0.09), "by_near": flight(14, 1.30, 0.50, 0.085, 0.80, 0.18, 0.28),
+                  "ride": s.top([v * (0.55 + 0.45 * i / (1.15 * RATE)) for i, v in enumerate(flight(15, 1.15, 0.9, 0.078, 0.70, 1.4))], 0.85)} | {name: take(name) for name in TAKES}
 
 
 # --- the score -------------------------------------------------------------------
@@ -479,10 +467,9 @@ def mix(folder, starts, end):
         for one in [pool.submit(effects, folder), pool.submit(score, folder / "score.wav", starts, end)]:
             one.result()
     inputs = ["-stream_loop", "2", "-i", str(GAME / "ambience.wav"), "-i", str(folder / "score.wav"), "-i", str(folder / "yard.wav")]
-    hush = "*".join(f"(1-0.62*min(1,max(0,min((t-{starts[shot] + a:.3f})/0.15,({starts[shot] + b:.3f}-t)/0.25))))" for shot, a, b in HUSH)
     form = "aresample=48000,aformat=channel_layouts=stereo"
-    air = line([(starts[shot] + at, loud) for shot, at, loud in AIR])
-    graph = f"[0]atrim=0:{end:.3f},{form},volume='{air}':eval=frame,afade=t=out:st={end - 0.8:.3f}:d=0.8[a0];[1]{form},volume='0.72*{hush}':eval=frame[a1];"
+    air, music = (line([(starts[shot] + at, loud) for shot, at, loud in marks]) for marks in (AIR, MUSIC))
+    graph = f"[0]atrim=0:{end:.3f},{form},volume='{air}':eval=frame,afade=t=out:st={end - 0.8:.3f}:d=0.8[a0];[1]{form},volume='{music}':eval=frame[a1];"
     n = 2
     for shot, cues in CUES.items():
         for at, name, loud, *more in cues:
