@@ -60,6 +60,7 @@ const SHOUTS := {
 	"meleset": [16, Ui.PAPER_DARK, Ui.INK, 0.05],
 	"awas": [20, Ui.RED, Ui.PAPER, -0.06],
 	"ombak": [22, Ui.BLUE, Ui.PAPER, -0.06],
+	"tamat": [34, Ui.RED, Ui.YELLOW, -0.05],
 }
 
 var menu: MenuScreen

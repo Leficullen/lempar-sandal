@@ -28,7 +28,9 @@ tiebreaker, and bot players.
    Defenders fetch the sandal, pass it, and throw it at attackers.
 3. Attackers score 1 point when the third sandal is placed. Defenders win the
    round if every attacker is out or the timer expires.
-4. Teams swap roles. A match is 6 rounds.
+4. Teams swap roles. A match is 6 rounds, and ends sooner once the team behind
+   cannot draw level even by scoring in every attack it has left: 2-0 after four
+   rounds, or 3-1. The screen says **Tak terkejar!**
 
 A defender picks up a loose sandal by reaching it; no button is needed.
 A defender holding the sandal cannot move. Attackers cannot touch the sandal in

@@ -327,6 +327,35 @@ func TestTiebreak(t *testing.T) {
 	}
 }
 
+// A match ends early only once the team behind could not even draw level.
+func TestEndsEarlyWhenDecided(t *testing.T) {
+	cases := []struct {
+		round, attacking int
+		score            [2]int
+		over             bool
+	}{
+		{3, 1, [2]int{2, 0}, true},  // team 1 has one attack left, two behind
+		{3, 1, [2]int{1, 0}, false}, // that attack can level it
+		{2, 0, [2]int{2, 0}, false}, // team 1 has two attacks left
+		{4, 0, [2]int{2, 0}, true},
+		{4, 0, [2]int{2, 1}, false}, // the last round is team 1's
+		{4, 0, [2]int{3, 1}, true},
+		{3, 1, [2]int{0, 2}, true}, // team 0 has one attack left, two behind
+		{5, 1, [2]int{1, 1}, false},
+	}
+	for _, c := range cases {
+		m := chase()
+		m.Round, m.AttackTeam, m.Score = c.round, c.attacking, c.score
+		if got := m.decided(); got != c.over {
+			t.Errorf("after round %d at %v: decided %v", c.round+1, c.score, got)
+		}
+		m.nextRound()
+		if c.over != (m.Phase == PhaseMatchEnd) && c.round+1 < m.Cfg.Rounds {
+			t.Errorf("after round %d at %v: phase %s", c.round+1, c.score, m.Phase)
+		}
+	}
+}
+
 // Full bot matches must finish, stay in bounds, and replay identically.
 func TestBotMatchesTerminateAndAreDeterministic(t *testing.T) {
 	for _, size := range []int{3, 5, 7} {

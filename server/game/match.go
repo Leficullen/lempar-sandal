@@ -575,13 +575,37 @@ func (m *Match) endRound(winner int) {
 		p.Moving, p.Dodging, p.Building = false, false, false
 	}
 	m.emit("roundEnd", -1)
+	if m.decided() {
+		m.emit("decided", -1) // there will be no more rounds
+	}
+}
+
+// decided reports whether, with rounds still to play, the team behind can no
+// longer draw level even by scoring in every attack it has left.
+func (m *Match) decided() bool {
+	played := m.Round + 1
+	if played >= m.Cfg.Rounds {
+		return false
+	}
+	lead := 0
+	if m.Score[1] > m.Score[0] {
+		lead = 1
+	}
+	left, attacking := 0, m.AttackTeam
+	for r := played; r < m.Cfg.Rounds; r++ {
+		attacking = 1 - attacking
+		if attacking != lead {
+			left++
+		}
+	}
+	return m.Score[lead] > m.Score[1-lead]+left
 }
 
 func (m *Match) nextRound() {
 	played := m.Round + 1
 	regular := m.Cfg.Rounds
 	switch {
-	case played >= regular+2, played == regular && m.Score[0] != m.Score[1]:
+	case played >= regular+2, played == regular && m.Score[0] != m.Score[1], m.decided():
 		m.finish()
 		return
 	}

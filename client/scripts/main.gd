@@ -1522,6 +1522,10 @@ func _on_event(type: String, player: int) -> void:
 				hud.flash("Susunan jadi! Poin untuk %s" % team, 3.5)
 			else:
 				hud.flash("Penjaga (%s) menang babak ini" % team, 3.5)
+		"decided":  # nobody can catch up, so the match ends with this round
+			var ahead: int = 0 if state.score[0] > state.score[1] else 1
+			hud.flash("Tak terkejar! %s sudah pasti menang" % Hud.TEAMS[ahead], 3.5)
+			_shout("TAK TERKEJAR!", "tamat", Vector3.ZERO)
 		"matchEnd":
 			if hud.result.visible:  # told again after being away
 				return
@@ -1569,7 +1573,7 @@ func _shout(value: String, kind: String, at: Vector3) -> void:
 	var height := 3.0
 	if kind == "syuut":
 		height = 0.9
-	elif kind in ["brak", "susun", "jadi"]:
+	elif kind in ["brak", "susun", "jadi", "tamat"]:
 		height = 4.6
 	elif kind == "plak":  # beside the child, not over the name tag or the arrow
 		at += Vector3(1.6, 0, 0)
