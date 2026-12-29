@@ -353,9 +353,8 @@ func set_last() -> void:
 func shot_last(t: float) -> void:
 	_ease_in(t, TOK)
 	var girl: Actor = actors.cepol
-	var put := _sit({"tilt": Vector3(0.34, 0, 0), "spine": Vector3(0.40, -0.28, 0), "head": Vector3(-0.54, 0.20, 0.06), "hand_r": Vector3(-0.23, 0.41, 0.24), "fingers_r": Vector3(0.1, -0.35, 0.93), "palm_r": Vector3(0.2, -0.93, -0.3), "curl_r": 0.62}).merged(_behind_sole(girl), true)
-	var open := _with(put, _behind_sole(girl, Vector3(-0.11, 0.03, 0.0)))
-	open.shape_l = Hand.FLAT
+	var put := _sit({"tilt": Vector3(0.34, 0, 0), "spine": Vector3(0.40, 0.22, 0), "head": Vector3(-0.54, -0.16, 0.04), "hand_l": Vector3(0.27, 0.40, 0.19)}).merged(_pinch(girl), true)
+	var open := _with(put, _pinch(girl, 0.10))
 	var up := _sit({"pelvis": Vector3(0, 0.26, -0.12), "tilt": Vector3(0.16, 0, 0), "spine": Vector3(0.10, 0.20, 0), "head": Vector3(-0.62, -0.30, 0), "hand_l": Vector3(0.24, 0.52, 0.32), "hand_r": Vector3(-0.22, 0.46, 0.30), "fingers_l": Vector3(0.1, 0.85, 0.35), "fingers_r": Vector3(-0.1, 0.85, 0.35), "palm_l": Vector3(0, -0.3, 0.9), "palm_r": Vector3(0, -0.3, 0.9), "shape_l": Hand.STOP, "shape_r": Hand.STOP})
 	_act("cepol", E.limber(t, [[TOK + 0.08, put], [TOK + 0.26, open, "out"], [SHADE + 0.06, open], [SHADE + 0.24, up, "out"], [4.0, up]]), E.steps(t, [[-9, "gigit"], [TOK, "fokus"], [TOK + 0.12, "senang"], [SHADE + 0.08, "kaget"]]), sin(t * 2.4) * 0.002)
 	var over := _with(WALL, {"head": Vector3(0.12, -1.0, 0), "spine": Vector3(0.06, -0.35, 0)})

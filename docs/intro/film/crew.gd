@@ -257,15 +257,20 @@ func _ease_in(t: float, tok: float) -> void:
 	things.blue.transform = rock * _slot(2)
 
 
-## The left hand of somebody at the stack's -X side, its palm behind the green sandal's
-## sole, wherever that is; drawn `back` from it once it stands.
-func _behind_sole(kid: Actor, back := Vector3.ZERO) -> Dictionary:
+## The right hand of somebody at the stack's -X side, holding the green sandal by its upper
+## end as one would a playing card, wherever that is: fingers over the top and down the sole,
+## thumb on the side the foot goes. Once it stands the hand opens and is drawn `off` it.
+func _pinch(kid: Actor, off := 0.0) -> Dictionary:
 	var at: Transform3D = things.green.global_transform
 	var turn := at.basis.orthonormalized()
 	var into := kid.skeleton.global_transform.basis.orthonormalized().inverse()
-	var spot: Vector3 = at.origin + turn.x * 0.035 - turn.y * 0.034 + Vector3(0, 0, 0.012)
-	var up := (turn.x + Vector3(0.10, 0, 0.35)).normalized()
-	return {"hand_l": kid.here(spot - up * 0.075 + back), "elbow_l": Vector3(0.9, -0.5, -0.1), "fingers_l": into * up, "palm_l": into * turn.y, "shape_l": Hand.closed(0.12), "touch": true}
+	var inside := -turn.y  # its sole is turned to the others
+	var ahead := (inside * 0.84 - turn.x * 0.54).normalized()
+	var palm := (-turn.x * 0.84 - inside * 0.54).normalized()
+	var top := at.origin + turn.x * 0.23 * SIZE
+	var wrist := top - ahead * 0.078 - palm * 0.026 + (turn.x - inside * 0.35) * off
+	return {"hand_r": kid.here(wrist), "elbow_r": Vector3(-0.9, -0.3, -0.5), "fingers_r": into * ahead, "palm_r": into * palm,
+		"shape_r": Hand.blend(Hand.PINCH, Hand.REACH, off / 0.05), "touch": true}
 
 
 func _stand(at := Vector3.ZERO) -> void:

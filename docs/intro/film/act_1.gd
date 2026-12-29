@@ -23,10 +23,10 @@ func set_open() -> void:
 	for mesh: GeometryInstance3D in passing.find_children("*", "GeometryInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_bounce(0.45, Vector3(-0.35, -0.35, -1.0))
-	actors.jagoan.position = Vector3(-0.50, 0, -0.04)
+	actors.jagoan.position = Vector3(-0.48, 0, -0.04)
 	actors.cepol.position = Vector3(0.56, 0, -0.14)
-	actors.jilbab.position = Vector3(-0.17, 0, -1.02)
-	actors.klimis.position = Vector3(0.17, 0, -1.10)
+	actors.jilbab.position = Vector3(-0.15, 0, -1.02)
+	actors.klimis.position = Vector3(0.20, 0, -1.10)
 	_near_leaves()
 	heavens.set_shader_parameter("dusk", 0.45)
 
@@ -57,11 +57,10 @@ func shot_open(t: float) -> void:
 	else:
 		_ease_in(t, TOK)
 
-	var pick := _sit({"pelvis": Vector3(0, 0.245, -0.06), "tilt": Vector3(0.40, 0, 0), "spine": Vector3(0.60, -0.1, 0), "head": Vector3(-0.30, 0, 0), "hand_l": boy.here(Vector3(-0.30, 0.09, 0.20)),
-		"elbow_l": Vector3(1, 0.4, 0), "fingers_l": Vector3(-0.1, -0.35, 0.9), "palm_l": Vector3(0, -0.9, -0.35), "curl_l": 0.45})
-	var grip := _sit({"tilt": Vector3(0.34, 0, 0), "spine": Vector3(0.44, -0.30, 0), "head": Vector3(-0.58, 0.32, 0.10)}).merged(_behind_sole(boy), true)
-	var open := _with(grip, _behind_sole(boy, Vector3(-0.10, 0.02, 0.0)))
-	open.shape_l = Hand.FLAT
+	var pick := _sit({"pelvis": Vector3(0, 0.245, -0.06), "tilt": Vector3(0.40, 0, 0), "spine": Vector3(0.60, 0.1, 0), "head": Vector3(-0.30, 0, 0), "hand_r": boy.here(Vector3(-0.30, 0.09, 0.20)),
+		"elbow_r": Vector3(-1, 0.4, 0), "fingers_r": Vector3(0.1, -0.35, 0.9), "palm_r": Vector3(0, -0.9, -0.35), "curl_r": 0.45})
+	var grip := _sit({"tilt": Vector3(0.30, 0, 0), "spine": Vector3(0.40, 0.16, 0), "head": Vector3(-0.56, -0.10, 0.06), "hand_l": Vector3(0.27, 0.40, 0.19)}).merged(_pinch(boy), true)
+	var open := _with(grip, _pinch(boy, 0.10))
 	var hover := _sit({"tilt": Vector3(0.30, 0, 0), "spine": Vector3(0.34, -0.1, 0), "head": Vector3(-0.52, 0.1, 0), "hand_l": Vector3(0.22, 0.34, 0.36), "hand_r": Vector3(-0.22, 0.34, 0.36),
 		"fingers_l": Vector3(0, 0.45, 0.9), "fingers_r": Vector3(0, 0.45, 0.9), "palm_l": Vector3(-0.2, -0.85, 0.4), "palm_r": Vector3(0.2, -0.85, 0.4), "shape_l": Hand.FLAT, "shape_r": Hand.FLAT})
 	var glad := _sit({"pelvis": Vector3(0, 0.25, -0.10), "spine": Vector3(0.22, 0, 0), "head": Vector3(-0.46, 0.25, 0.06), "hand_l": Vector3(0.17, 0.52, 0.27), "hand_r": Vector3(-0.17, 0.52, 0.27), "elbow_l": Vector3(0.7, -1.0, -0.1), "elbow_r": Vector3(-0.7, -1.0, -0.1),

@@ -19,6 +19,9 @@ const FIST := {"index": Vector3(1.35, 1.75, 1.05), "middle": Vector3(1.42, 1.75,
 ## Round the heel of a sandal: fingers under, thumb on top.
 const GRIP := {"index": Vector3(0.62, 1.20, 0.75), "middle": Vector3(0.72, 1.22, 0.75), "ring": Vector3(0.80, 1.22, 0.75), "pinky": Vector3(0.86, 1.22, 0.75), "fan": 0.02,
 	"thumb_1": Vector3(-0.34, 0.45, 0.82), "thumb_2": Vector3(-0.05, 0.75, 0.66), "thumb_3": Vector3(0.18, 0.95, 0.22)}
+## Something flat by its end: fingers down one side of it, thumb against the other.
+const PINCH := {"index": Vector3(0.40, 0.50, 0.15), "middle": Vector3(0.44, 0.50, 0.15), "ring": Vector3(0.50, 0.52, 0.15), "pinky": Vector3(0.58, 0.55, 0.18), "fan": 0.04,
+	"thumb_1": Vector3(-0.30, 0.05, 0.95), "thumb_2": Vector3(0.10, -0.10, 0.99), "thumb_3": Vector3(0.10, 0.10, 0.99)}
 ## Stretched out for something, every finger on its own.
 const REACH := {"index": Vector3(-0.05, 0.30, 0.25), "middle": Vector3(0.02, 0.34, 0.28), "ring": Vector3(0.10, 0.36, 0.28), "pinky": Vector3(0.02, 0.32, 0.25), "fan": 0.21,
 	"thumb_1": Vector3(-0.76, 0.34, 0.55), "thumb_2": Vector3(-0.62, 0.66, 0.42), "thumb_3": Vector3(-0.36, 0.82, 0.45)}
