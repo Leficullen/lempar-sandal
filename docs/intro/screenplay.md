@@ -1,32 +1,35 @@
 # Opening animation: screenplay
 
-About 46 seconds. A 3D film in an anime style, with the game's own children: a
+About 58 seconds, 34 cuts. A 3D film in an anime style, with the game's own children: a
 kampung yard late in the afternoon, and children playing the way they really do. No
 dialogue beyond the shouts; the story is told by faces, bodies and sound.
 
 The storyboard sheets show **what happens**, not how the film looks. The `look-*.png`
 stills show the look.
 
-**The whole film is animated**, from the circle in the dirt to the name. To make the
-video (needs Godot and ffmpeg; about twenty minutes on an M5 MacBook):
+**The finished film.** To make the video (needs Godot and ffmpeg; a quarter of an hour on an M5
+MacBook), or a small, quick one to judge the pace by:
 
 ```sh
 python3 docs/intro/film/render.py
+python3 docs/intro/film/render.py --rough
 ```
 
-It writes `docs/intro/film.mp4`, which is not kept in git. The film is drawn with
+They write `docs/intro/film.mp4` and `docs/intro/rough.mp4`, which are not kept in git. The film is drawn with
 Godot's full renderer, which the browser build does not have, so it can only reach the
 game as a video.
 
 | File in `film/` | What it holds |
 |---|---|
-| `act_1.gd` … `act_4.gd` | the shots: 1–3, 4–9, 10–14, 15–17 (16 and 17 are one, called `16`) |
-| `crew.gd` | how long each shot is, and what the shots share: running, throwing, dust, camera |
+| `act_1.gd` … `act_4.gd` | the scenes: cuts 01–05, 06–17, 18–30, 31–42 |
+| `crew.gd` | `CUTS`, the order and length of every cut and where time slows; and what the scenes share |
 | `actor.gd`, `puppet.gd`, `hen.gd` | a child, how it is posed over the game's own movements, and a hen |
+| `hand.gd`, `face.gd`, `stride.gd` | the shapes of a hand; a face whose eyes, brows and mouth move apart; a way of running for each child |
+| `fx.gd` | everything drawn over the film: bursts, streaks, speed lines, painted grounds, the words |
 | `set.gd` | the kampung, the light and the ink lines |
 | `sounds.py` | the score and every sound, by the second |
 
-To look for anything that jumps between two pictures, run a shot with `FILM_CHECK=1` in
+To look for anything that jumps between two pictures, run a cut with `FILM_CHECK=1` in
 the environment: it draws nothing and names what moved too suddenly.
 
 ## The place
@@ -50,30 +53,37 @@ children; Tim Merah dodge, guard and stack, as in the game's rules.
 
 The names are only for this script.
 
-## Shot by shot
+## Pace and effects
 
-| # | Time | Camera | What happens | Sound |
-|---|---|---|---|---|
-| 1 | 0:00–0:03 | Wide, slow push in | Golden afternoon. Tim Merah squat (*jongkok*) round the circle. Lurus runs in and kicks off her last sandal, which sails over Si Cepol's head; everyone giggles. | Chickens, giggles, a suling |
-| 2 | 0:03–0:06 | Close on the stack | Jagoan props the third sandal, tongue out with care. Si Cepol holds her breath. They cheer, then look up. | A soft *tok* |
-| 3 | 0:06–0:10 | Side, slow motion | A sandal flies in and bursts the stack, and Tim Merah land on their bottoms. A chicken takes off. **BRAK!** | Music stops, crash, squawk |
-| 4 | 0:10–0:11 | Two faces, very close | Jagoan and Si Cepol turn to see who threw. | A held breath |
-| 5 | 0:11–0:13 | From the ground | Dusty bare feet and long shadows. | Slow drum |
-| 6 | 0:13–0:16 | Low, tilting up | Tim Biru. Ketua tosses a sandal, one pokes out a tongue, the rest grin. | Drum grows |
-| 7 | 0:16–0:19 | Wide | Scatter! Arms flailing, looking back over shoulders, chickens everywhere. | Kendang bursts, *KABUR!* |
-| 8 | 0:19–0:21 | Side, slow motion | Si Cepol bends right back and a sandal skims over her nose. | *SYUUT!* |
-| 9 | 0:21–0:23 | Low | Jagoan jumps with his knees to his chest, the sandal passes under, and he pokes out his tongue. | *Wek! Nggak kena!* |
-| 10 | 0:23–0:26 | Wide, fast pan | Ketua passes to Jambul, who winds up on one leg and throws. Jagoan sprints for the stack under it. | Fast music |
-| 11 | 0:26–0:28 | Medium | **Out 1:** Lurus sucks in her tummy and stands on tiptoe, but not enough. | *PLAK*, slide whistle |
-| 12 | 0:28–0:30 | Medium, by the warung | **Out 2:** Jilbab is held by the shirt, which stretches and stretches, then the sandal comes. | *LEPASIN!* |
-| 13 | 0:30–0:33 | Low by the stack | **Out 3:** Klimis slides in on his knees, gets two up, and is hit reaching for the third. | Skid, *tok, tok*, *PLAK* |
-| 14 | 0:33–0:36 | Circling | Jagoan and Si Cepol back to back, ringed. A look, a nod. | Heartbeat |
-| 15 | 0:36–0:38 | Tracking | They burst out: he vaults an oil drum with his arms up to guard, she slides under a throw. | Everything comes back |
-| 16 | 0:38–0:42 | From the dirt, against the sun | **The leap.** All of Tim Merah run and jump in. Jagoan flies with his forearms crossed to take the hit, Ketua leaps to meet him. Time slows. | A long shout, rising |
-| 17 | 0:42–0:46 | Pull back, freeze | The camera pulls back and the logo drops in above the children, covering none of them. | A gong and the last bar of the tune |
+Cuts from 06 on last a round number of drum beats, so they land on the music. Time slows
+only three times: Si Cepol's dodge, the hit on Klimis, and the leap. Effects grow with the
+story, and never stay over a face, a hand or the sandal.
 
-The shouted words (*KABUR!*, *Wek! Nggak kena!*, *LEPASIN!*) are not spoken in the film:
+## Cut by cut
+
+The numbers are names, from the first version; some are gone, and 40–42 come before 37.
+
+| Cuts | Time | What happens | Seen and heard |
+|---|---|---|---|
+| 01 | 0:00–0:06 | One slow move, from the far end of the yard down to the children's hands. Five small figures round the circle; Jagoan sets the last sandal, they hold their breath, it stands, they begin to smile. A shadow crosses it. | Wind, hens, a suling, *tok* |
+| 04–05 | 0:06–0:09 | We fly in behind a sandal. It bursts the stack and knocks them on their bottoms. | **WUSS!** **PLAK!** Music stops |
+| 06–10 | 0:09–0:16 | Two faces turn. Bare feet and long shadows. Tim Biru walk in against the sun; Ketua tosses his sandal, then points it at us. | Drums closing in |
+| 11–13 | 0:16–0:19 | Scatter, chickens and all. | **KABUR!** The chase begins |
+| 14–15 | 0:19–0:22 | Kepang throws. Si Cepol bends right back and it skims over her nose. | Slow motion, a breath |
+| 16–17 | 0:22–0:24 | Cepak throws. Jagoan jumps with his knees to his chest and it passes under. | Wind round the sandal |
+| 18–20 | 0:24–0:29 | **Out 1:** three of Tim Biru pass a sandal round Lurus. She leaps for it, is hit in the air, and spins down. | A held picture, black and white |
+| 22–24 | 0:29–0:32 | **Out 2:** Bob has Jilbab by the wrist, both hands, heels in the ground. She twists free, whirls away and ducks one throw; the second gets her. The sandal she carried flies off… | Skidding feet, *PLAK* |
+| 25–29 | 0:32–0:38 | **Out 3:** …and Klimis slides in on his knees with it. One up, two up, the last a finger away. Ketua winds up; we ride his sandal in. | Heartbeat, silence, **PLAK!** in slow motion |
+| 30–33 | 0:38–0:42 | Two left, back to back, ringed. Fists up, afraid; then they grin, and drop into a pencak silat stance: an open palm out, a fist at the ribs. Their eyes. Ketua gives the order. | A far suling, single drums |
+| 34 | 0:42–0:45 | Jagoan vaults the oil drum and twists; the sandal just misses his cheek. Si Cepol slides under. | Everything comes back |
+| 40 | 0:45–0:47 | She slides to the scattered sandals and stacks, one, two, while he shields her with his body. | *Tok*, *tok* |
+| 41 | 0:47–0:48 | The three who are out jump up and cheer them on. | **AYO!** |
+| 42 | 0:48–0:50 | The last sandal. It stands; a shadow crosses it, and Jagoan turns. | A heart, then *tok* |
+| 37–38 | 0:50–0:51 | Ketua takes off. Jagoan takes off. | Nearly nothing: a breath, a heel |
+| 39 | 0:51–0:58 | **The leap.** Ketua twisted back, sandal cocked; Jagoan coming at him with open hands. Everyone in the air behind them, bamboo arching over both sides, palms, kites and washing against a burning sun. The logo drops in above, covering none of them. | Gong; time stops; the tune |
+
+The words are painted like the game's boards, not spoken:
 the game has no recorded voices, only children cheering and yelling.
 
-Before shot 1, a still card says *Ketuk untuk mulai*: browsers play no sound
+Before the first cut, a still card says *Ketuk untuk mulai*: browsers play no sound
 until the player taps. Any tap during the film skips to the menu.
