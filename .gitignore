@@ -4,3 +4,4 @@ build/
 *.log
 .env
 assets-src/
+docs/intro/*.mp4
