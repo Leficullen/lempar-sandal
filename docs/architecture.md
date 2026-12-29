@@ -64,12 +64,16 @@ deploy, one domain serves the static files over HTTPS and `wss://`.
 
 ## Art
 
+The menu's boards are drawn in code: `scripts/art/signs.gd` makes the planks,
+lettering and buttons, and `scripts/art/scenery.gd` gives each board its paint and
+toys and draws the logo. A board is painted to a texture once, when first shown.
+
 `scripts/make_character.py` builds one animated child body in Blender, with
 every hair style in the same file (see [assets](assets.md)). At spawn the client
 keeps one hair style and one outfit and tints them (`client/scripts/kid.gd`), so all
 children share one skeleton and one set of animations. Faces are painted
-textures laid over the skin colour, seven expressions each for boys and girls;
-`kid.gd` picks one from the movement being played, a hit or a sandal flying past,
+textures laid over the skin colour, thirteen expressions each for boys and girls;
+`kid.gd` picks one from the movement being played, a hit, a grab or a sandal flying past,
 and makes the children blink. A two-tone shader and an outline pass
 (`client/shaders`) draw them.
 

@@ -79,7 +79,9 @@ A match ends with the best child of each team, the MVPs, and then what everyone 
   tiered seats.
 - 🎶 **Original music** in the spirit of angklung, suling and kendang, which picks up when time runs short.
 - 📣 **Comic shouts**: *SYUUT! BRAK! PLAK! MELESET!*
-- 🧒 **Your own child**: hair, skin, shorts and one of eight sandals to throw, picked under *Anakku*. Others see it too.
+- 🧒 **Your own child**: one of twelve hairstyles, skin, shorts and one of eight sandals to throw, picked under
+  *Anakku*. Others see it too, and your child's face slides in to gloat when you hit someone.
+- ✋ **Pegang!** A defender without the sandal can grab an attacker, who can only struggle until they dodge free.
 - 🤖 **Bots** that fill empty places and take over when a friend drops. Playing alone,
   your rivals are *Santai*, *Biasa* or *Jago*.
 - ⚔️ **Cari Lawan**: 3 vs 3 against strangers, six real players and no bots.
@@ -92,12 +94,13 @@ A match ends with the best child of each team, the MVPs, and then what everyone 
 |---|---|
 | WASD / arrows | Move |
 | Mouse | Aim; point anywhere on a child to aim at them |
-| Hold left click, release | Throw |
+| Hold left click, release | Throw. The opening throw needs its strength just right: the aim line shows only where it starts |
 | Right click / Q | Pass to a teammate |
 | Click a teammate | Pass to them |
 | Click an enemy standing still | Throw at them |
 | Hold E | Rebuild the stack (attacker). A defender picks up the sandal just by reaching it |
-| Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it) |
+| E near an attacker | Grab them (defender without the sandal) |
+| Space, while moving | Dodge (recharges in 2.5 s; the corner card and your ring show it). Also gets you out of a grab |
 | 1 to 6, or the speech bubble at the top | Say a phrase (online) |
 | Esc, or the button at the top right | Pause (in a room: menu; the match goes on) |
 | Mouse wheel | Zoom in on your child |
@@ -136,7 +139,8 @@ Hold it sideways. Buttons appear only when they can be used.
 | Tap a teammate | Pass to them |
 | Tap an enemy standing still | Throw at them |
 | SUSUN (hold) | Rebuild the stack |
-| HINDAR | Dodge |
+| PEGANG | Grab an attacker (defender without the sandal) |
+| HINDAR | Dodge; reads LEPAS while you are held |
 
 *Pengaturan*, then *Atur Tombol*, lets you drag each button where you want it and
 make it bigger or smaller. LEMPAR and HINDAR share one place.
