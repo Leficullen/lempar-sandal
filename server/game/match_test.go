@@ -43,6 +43,35 @@ func TestThrowKnocksStackDown(t *testing.T) {
 	}
 }
 
+// Too hard a throw sails over the stack.
+func TestHardThrowFliesOver(t *testing.T) {
+	m := New(DefaultConfig(3), 0)
+	m.Step(map[int]Input{0: {Aim: 0, Power: 1, Throw: true}})
+	for i := 0; i < 90 && m.Attempts == 3; i++ {
+		m.Step(nil)
+	}
+	if !m.Standing || m.Attempts != 2 {
+		t.Fatalf("standing %v attempts %d", m.Standing, m.Attempts)
+	}
+}
+
+// The strengths that knock the stack over are a narrow band in the middle.
+func TestOpeningThrowNeedsItsStrength(t *testing.T) {
+	for _, c := range []struct {
+		power float64
+		knock bool
+	}{{0.3, false}, {0.42, false}, {0.5, true}, {0.56, true}, {0.62, true}, {0.7, false}, {0.85, false}} {
+		m := New(DefaultConfig(3), 0)
+		m.Step(map[int]Input{0: {Aim: 0, Power: c.power, Throw: true}})
+		for i := 0; i < 120 && m.Phase == PhaseThrow && m.Attempts == 3; i++ {
+			m.Step(nil)
+		}
+		if m.Standing == c.knock {
+			t.Errorf("power %v: standing %v", c.power, m.Standing)
+		}
+	}
+}
+
 // From 10 m a soft throw no longer reaches the stack.
 func TestWeakThrowFallsShort(t *testing.T) {
 	m := New(DefaultConfig(3), 0)

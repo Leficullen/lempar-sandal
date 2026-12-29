@@ -101,6 +101,13 @@ type Config struct {
 	HitRadius     float64 `json:"hitRadius"`
 	StackRadius   float64 `json:"stackRadius"`
 
+	// The opening throw, at the stack, takes a steady hand: beyond ThrowLobFrom
+	// of full strength the sandal rises ThrowLob m/s more for each unit and
+	// sails over, and one going slower than StackSpeed does not topple it.
+	ThrowLob     float64 `json:"throwLob"`
+	ThrowLobFrom float64 `json:"throwLobFrom"`
+	StackSpeed   float64 `json:"stackSpeed"`
+
 	Obstacles []Obstacle `json:"obstacles"`
 	Wave      *Wave      `json:"wave,omitempty"` // only by the sea
 
@@ -140,6 +147,7 @@ func DefaultConfig(teamSize int) Config {
 		PlaceTime: place, BuildReach: 1.4, PickupReach: 1.1, StaleTime: 15,
 		ThrowMinSpeed: 8, ThrowMaxSpeed: 16, PassSpeed: 11, MinHitSpeed: 4,
 		HitRadius: 0.44, StackRadius: 0.55,
+		ThrowLob: 10, ThrowLobFrom: 0.55, StackSpeed: 5,
 		Obstacles: []Obstacle{
 			{X: 3.5, Z: -4.5, R: 0.8, Kind: "pohon"},
 			{X: -2.5, Z: 5, R: 0.7, Kind: "bangku"},

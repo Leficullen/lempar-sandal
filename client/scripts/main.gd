@@ -31,6 +31,9 @@ const HURRY := 20.0  # seconds left in a round when the music picks up
 const TICKING := 10  # and when each of the last ones is heard
 const CAMERA_BACK := 1.15  # far enough to see the surroundings
 const SWUNG_FOR := 1500  # ms a swing waits for the server to confirm it
+## Of full strength: below, an opening throw falls short; above, it sails over.
+const WEAK_THROW := 0.46
+const HARD_THROW := 0.66
 const CLICK_MS := 220  # a mouse button let go sooner than this is a click
 ## The field behind the menu, laid out like a match.
 ## What draws each map, by the name the server knows it by.
@@ -85,6 +88,7 @@ var you := 0
 var playing := false
 var shown_round := 0
 var charge := -1.0
+var _strength := -1.0  # of your last throw, until it is judged
 var _swung_at := -SWUNG_FOR  # when your arm last swung ahead of the server
 var pending := {"throw": false, "pass": false, "dodge": false, "power": 0.0}
 var focus := Vector3.ZERO
@@ -1132,6 +1136,8 @@ func _process(delta: float) -> void:
 		"interact": Input.is_action_pressed("interact") or hud.controls.building,
 	}, delta, held_back)
 	if out.has("sent"):
+		if pending.throw:
+			_strength = pending.power
 		_tap_aim = null
 		pending.throw = false
 		pending["pass"] = false
@@ -1348,8 +1354,13 @@ func _draw(delta: float) -> void:
 	var s: Dictionary = state.sandal
 	aim.visible = s.holder == you and state.players[you].alive and not _swung() and not _in_intro
 	if aim.visible:
-		var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, maxf(charge, 0.0))
-		aim.update(me.position, _throw_angle(), speed)
+		var power := maxf(charge, 0.0)
+		var speed: float = lerpf(cfg.throwMinSpeed, cfg.throwMaxSpeed, power)
+		if state.phase == "throw":
+			var rise: float = AimGuide.RISE + cfg.throwLob * maxf(0.0, power - cfg.throwLobFrom)
+			aim.update(me.position, _throw_angle(), speed, rise, true)
+		else:
+			aim.update(me.position, _throw_angle(), speed)
 
 	var at := sandals.flying.position
 	var want := Vector3((me.position.x + at.x) * 0.2, 0, (me.position.z + at.z) * 0.15)
@@ -1507,7 +1518,15 @@ func _on_event(type: String, player: int) -> void:
 		"miss":
 			kid.feel("kesal", 2.2)
 			sounds.play("miss", -4.0, 1.0, _on_screen(kid.position))
-			_shout("MELESET!", "meleset", kid.position)
+			# Your own opening throw says what was wrong with it.
+			var word := "MELESET!"
+			if mine and state.phase == "throw" and _strength >= 0.0:
+				if _strength < WEAK_THROW:
+					word = "KURANG KENCANG!"
+				elif _strength > HARD_THROW:
+					word = "KEKENCANGAN!"
+			_strength = -1.0
+			_shout(word, "meleset", kid.position)
 		"wave":
 			sounds.play("wave", -5.0)
 			_shout("OMBAK!", "ombak", Vector3(-3, 0, -cfg.fieldHalfH * 0.35))

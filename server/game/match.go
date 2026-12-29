@@ -229,7 +229,11 @@ func (m *Match) act(p *Player, in Input) {
 	}
 	c := m.Cfg
 	if in.Throw {
-		m.launch(p, in.Aim, c.ThrowMinSpeed+(c.ThrowMaxSpeed-c.ThrowMinSpeed)*in.Power, 2.2, SandalShot, -1)
+		rise := 2.2
+		if m.Phase == PhaseThrow {
+			rise += c.ThrowLob * math.Max(0, in.Power-c.ThrowLobFrom)
+		}
+		m.launch(p, in.Aim, c.ThrowMinSpeed+(c.ThrowMaxSpeed-c.ThrowMinSpeed)*in.Power, rise, SandalShot, -1)
 	} else if in.Pass && m.Phase == PhaseChase {
 		m.pass(p, in.Aim)
 	}
@@ -386,7 +390,7 @@ func (m *Match) stepThrowPhase() {
 		return
 	case SandalShot:
 		m.flySandal()
-		if s.Y < 0.9 && math.Hypot(s.X, s.Z) < m.Cfg.StackRadius {
+		if m.topples() {
 			m.knockDown()
 			return
 		}
@@ -395,6 +399,12 @@ func (m *Match) stepThrowPhase() {
 		}
 	}
 	m.miss()
+}
+
+// topples reports whether the sandal in flight is knocking the stack over.
+func (m *Match) topples() bool {
+	s := &m.Sandal
+	return s.Y < 0.9 && math.Hypot(s.X, s.Z) < m.Cfg.StackRadius && math.Hypot(s.vx, s.vz) >= m.Cfg.StackSpeed
 }
 
 func (m *Match) miss() {

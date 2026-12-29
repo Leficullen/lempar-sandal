@@ -116,7 +116,10 @@ func (m *Match) thinkThrow(p *Player) Input {
 		return Input{Aim: aim}
 	}
 	b.wait = 0
-	return Input{Aim: aim + m.rng.NormFloat64()*m.skill(p).stackNoise, Power: 0.45 + m.rng.Float64()*0.25, Throw: true}
+	// Its arm is about as steady as its eye.
+	noise := m.skill(p).stackNoise
+	power := clamp(0.56+m.rng.NormFloat64()*noise*0.8, 0, 1)
+	return Input{Aim: aim + m.rng.NormFloat64()*noise, Power: power, Throw: true}
 }
 
 // builderID is the living bot-or-human attacker nearest the stack.

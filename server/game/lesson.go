@@ -31,6 +31,8 @@ const (
 	slowThrow    = 8.5
 	walkReach    = 0.8
 	assistMisses = 3 // misses before a throwing step gets easier
+	// Outside these an opening throw at the stack is short, or sails over.
+	weakThrow, hardThrow = 0.46, 0.66
 )
 
 // Point is a place on the field.
@@ -65,7 +67,9 @@ type Lesson struct {
 	misses int
 	dodged bool
 	side   float64 // which way the runner is going
-	skip   bool
+	// strength is that of the learner's last throw.
+	strength float64
+	skip     bool
 }
 
 // NewLesson starts at the first step. The learner is player 0.
@@ -126,7 +130,7 @@ func (l *Lesson) enter(index int) {
 	l.index = min(index, len(lessonSteps)-1)
 	l.solved, l.retry, l.wind, l.tip, l.misses, l.side = 0, 0, 0, "", 0, 1
 	m.stopBuilding()
-	m.Cfg.StackRadius = DefaultConfig(3).StackRadius
+	m.Cfg.StackRadius, m.Cfg.StackSpeed = DefaultConfig(3).StackRadius, DefaultConfig(3).StackSpeed
 	m.Phase, m.AttackTeam, m.Standing, m.Placed = PhaseChase, 0, true, 0
 	m.Thrower, m.Attempts, m.Timer = learner, m.Cfg.Attempts, m.Cfg.ChaseTime
 	for i, p := range m.Players {
@@ -197,6 +201,9 @@ func (l *Lesson) Advance(in Input) []Event {
 	m := l.m
 	m.events = nil
 	m.Tick++
+	if in.Throw && m.Sandal.Holder == learner {
+		l.strength = in.Power
+	}
 	if l.skip {
 		l.skip = false
 		l.enter(l.index + 1)
@@ -268,7 +275,7 @@ func (l *Lesson) moveSandal(cmds []Input) {
 	}
 	if m.Sandal.State == SandalShot {
 		m.flySandal()
-		if s := &m.Sandal; s.Y < 0.9 && math.Hypot(s.X, s.Z) < m.Cfg.StackRadius {
+		if m.topples() {
 			m.knockDown()
 		}
 	}
@@ -290,7 +297,14 @@ func (l *Lesson) judge(cmds []Input) {
 		case s.State == SandalLoose,
 			s.State == SandalShot && math.Hypot(s.vx, s.vz) <= 1:
 			m.emit("miss", learner)
-			l.fail("missed", 0.8)
+			tip := "missed"
+			switch {
+			case l.strength < weakThrow:
+				tip = "tooSoft"
+			case l.strength > hardThrow:
+				tip = "tooHard"
+			}
+			l.fail(tip, 0.8)
 		}
 	case LessonBuild:
 		if m.Placed >= 3 {
@@ -347,7 +361,7 @@ func (l *Lesson) again() {
 	switch lessonSteps[l.index] {
 	case LessonThrow:
 		if l.misses >= assistMisses {
-			m.Cfg.StackRadius = 1.0
+			m.Cfg.StackRadius, m.Cfg.StackSpeed = 1.0, 0
 		}
 		m.giveThrower()
 	case LessonDodge:

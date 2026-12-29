@@ -16,7 +16,7 @@ const Ui := preload("res://scripts/art/ui_style.gd")
 const STEPS := {
 	"walk": ["Jalan", "Jalan ke lingkaran hijau.",
 		[["wasd", "atau tombol panah"]]],
-	"throw": ["Lempar", "Robohkan tumpukan sandal. Arahkan mouse, tahan klik kiri sampai garis bidik mencapai tumpukan, lalu lepas.",
+	"throw": ["Lempar", "Robohkan tumpukan sandal. Arahkan mouse, tahan klik kiri sampai bar kira-kira setengah lebih sedikit, lalu lepas.",
 		[["mouse_move", "bidik"], ["mouse_left", "tahan, lepas"]]],
 	"build": ["Susun lagi", "Berdiri di lingkaran dan tahan E sampai ketiga sandal tersusun.",
 		[["wasd", "masuk lingkaran"], ["E", "tahan"]]],
@@ -33,7 +33,7 @@ const STEPS := {
 const TOUCH_STEPS := {
 	"walk": ["Jalan", "Geser jempol kirimu untuk berjalan ke lingkaran hijau.",
 		[["stick", "geser"]]],
-	"throw": ["Lempar", "Robohkan tumpukan sandal. Tahan tombol LEMPAR, geser ke arahnya sampai garis bidik mencapai tumpukan, lalu lepas.",
+	"throw": ["Lempar", "Robohkan tumpukan sandal. Geser tombol LEMPAR ke arahnya sampai bar kira-kira setengah lebih sedikit, lalu lepas.",
 		[["LEMPAR", "geser, lepas"]]],
 	"build": ["Susun lagi", "Berdiri di lingkaran dan tahan tombol SUSUN sampai ketiga sandal tersusun.",
 		[["stick", "masuk lingkaran"], ["SUSUN", "tahan"]]],
@@ -53,6 +53,8 @@ const TOUCH_TIPS := {
 }
 const TIPS := {
 	"missed": "Meleset. Coba lagi, tidak ada batasnya.",
+	"tooSoft": "Kurang kencang, sandalnya tidak sampai. Tahan sedikit lebih lama.",
+	"tooHard": "Kekencangan, sandalnya melayang. Lepas sedikit lebih cepat.",
 	"hit": "Kena! Tidak apa-apa, coba lagi.",
 	"useDodge": "Hampir! Tekan SPASI sambil berjalan saat sandal datang.",
 	"usePass": "Sandalnya jatuh. Oper dengan klik kanan atau Q.",

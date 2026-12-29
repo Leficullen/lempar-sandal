@@ -24,6 +24,9 @@ tiebreaker, and bot players.
 1. **Lempar (throw phase).** Attackers stand behind the throwing line. One
    attacker at a time has three attempts, in slot order. An attempt not thrown
    within 10 s is lost. If every attempt misses, the round ends with no point.
+   The throw takes a steady hand: only the start of the aim line shows, a soft
+   throw falls short and a hard one sails over the stack. About 46% to 66% of
+   full strength topples it.
 2. **Kejar (chase phase, 90 s).** After the stack falls, attackers rebuild it.
    Defenders fetch the sandal, pass it, and throw it at attackers.
 3. Attackers score 1 point when the third sandal is placed. Defenders win the
