@@ -16,6 +16,8 @@ static func clean(s: Dictionary) -> Dictionary:
 		p.id = int(p.id)
 		p.team = int(p.team)
 		p.holding = p.id == s.sandal.holder
+		p.holds = int(p.get("holds", -1))  # a lesson's or an old server's have none
+		p.heldBy = int(p.get("heldBy", -1))
 	if s.has("summary"):  # only once the match is over
 		s.summary.mvp = [int(s.summary.mvp[0]), int(s.summary.mvp[1])]
 	return s

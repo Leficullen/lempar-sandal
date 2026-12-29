@@ -225,8 +225,10 @@ func _thumbs() -> void:
 	_words(Vector2(640, 170), "sambil berjalan", 16)
 	_round(Vector2(440, 236), 44, Color("3d9a52"), "OPER")
 	_words(Vector2(440, 308), "ke teman", 16)
-	_round(Vector2(640, 236), 44, Color("c4412f"), "SUSUN")
-	_words(Vector2(640, 308), "tahan di lingkaran", 16)
+	_round(Vector2(600, 236), 44, Color("c4412f"), "SUSUN")
+	_words(Vector2(600, 308), "tahan di lingkaran", 16)
+	_round(Vector2(748, 236), 44, Color("d9682b"), "PEGANG")
+	_words(Vector2(748, 308), "tahan lawan", 16)
 
 
 func _controls() -> void:
@@ -239,8 +241,8 @@ func _controls() -> void:
 	_key(Rect2(244, 36, 54, 50), "Q")
 	_words(Vector2(271, 112), "Oper", 16, Ui.INK, Ui.PAPER, 80)
 	_key(Rect2(372, 36, 54, 50), "E", true)
-	_words(Vector2(399, 112), "Tahan:", 16, Ui.INK, Ui.PAPER, 140)
-	_words(Vector2(399, 132), "susun", 16, Ui.INK, Ui.PAPER, 140)
+	_words(Vector2(399, 112), "Tahan: susun", 16, Ui.INK, Ui.PAPER, 140)
+	_words(Vector2(399, 132), "Jaga: pegang", 16, Ui.INK, Ui.PAPER, 140)
 	_key(Rect2(32, 214, 354, 50), "SPASI", true)
 	_words(Vector2(209, 292), "Menghindar (sambil berjalan)")
 	_mouse(Vector2(515, 104), true, false)

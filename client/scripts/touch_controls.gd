@@ -11,6 +11,7 @@ signal throw_released(drag: Vector2)
 signal throw_cancelled
 signal pass_pressed
 signal dodge_pressed
+signal grab_pressed
 signal tapped(at: Vector2)
 
 const Ui := preload("res://scripts/art/ui_style.gd")
@@ -19,16 +20,18 @@ const DEAD := 30.0  # a shorter aim drag is no throw
 const RANGE := 190.0  # drag beyond DEAD for the longest throw
 const TAP_SLIP := 24.0  # how far a tapping finger may slide
 const TAP_MS := 350
-const NAMES := {"throw": "LEMPAR", "dodge": "HINDAR", "pass": "OPER", "build": "SUSUN"}
+const NAMES := {"throw": "LEMPAR", "dodge": "HINDAR", "pass": "OPER", "build": "SUSUN", "grab": "PEGANG"}
 ## Each control's place: how far its middle is from the left edge (or the right
 ## one, below zero) and from the bottom, and its size. LEMPAR and HINDAR
-## share one, as they never show together.
+## share one, as they never show together; so do SUSUN and PEGANG.
 const PLACES := {"stick": [190.0, -170.0, 1.0], "main": [-142.0, -148.0, 1.0], "pass": [-330.0, -112.0, 1.0],
 	"build": [-150.0, -330.0, 1.0]}
-const PLACE_OF := {"throw": "main", "dodge": "main", "pass": "pass", "build": "build", "stick": "stick"}
+const PLACE_OF := {"throw": "main", "dodge": "main", "pass": "pass", "build": "build", "grab": "build",
+	"stick": "stick"}
 const SMALLEST := 0.7
 const LARGEST := 1.5
-const FILLS := {"throw": Color("d99a2b"), "dodge": Color("2f66b5"), "pass": Color("3d9a52"), "build": Color("c4412f")}
+const FILLS := {"throw": Color("d99a2b"), "dodge": Color("2f66b5"), "pass": Color("3d9a52"), "build": Color("c4412f"),
+	"grab": Color("d9682b")}
 
 var layout := PLACES.duplicate(true)
 var arranging := false  # shown to be moved about, not to play with
@@ -46,6 +49,8 @@ var enabled := false:
 
 var _buttons := {}  # name -> shown
 var _cool := 0.0  # share of the dodge still to recharge
+var _grab_cool := 0.0  # and of the grab
+var _caught := false  # in a hold, which HINDAR gets out of
 var _fingers := {}  # finger index -> "stick" or a button name
 var _taps := {}  # finger index -> [where it came down, ms, frame]; while it may be a tap
 var _origin := Vector2.ZERO  # where the stick finger came down
@@ -65,9 +70,12 @@ func _ready() -> void:
 
 
 ## Which buttons make sense right now.
-func offer(throw: bool, pass_to: bool, dodge: bool, build: bool, cool: float) -> void:
-	_buttons = {"throw": throw, "pass": pass_to, "dodge": dodge, "build": build}
+func offer(throw: bool, pass_to: bool, dodge: bool, build: bool, cool: float, grab := false,
+		grab_cool := 0.0, caught := false) -> void:
+	_buttons = {"throw": throw, "pass": pass_to, "dodge": dodge, "build": build, "grab": grab}
 	_cool = clampf(cool, 0.0, 1.0)
+	_grab_cool = clampf(grab_cool, 0.0, 1.0)
+	_caught = caught
 	# A button that goes away lets its finger go, without doing anything.
 	for finger in _fingers.keys():
 		var held: String = _fingers[finger]
@@ -88,7 +96,7 @@ func at(button: String) -> Vector2:
 
 
 func radius_of(button: String) -> float:
-	return {"throw": 86.0, "dodge": 82.0, "pass": 64.0, "build": 72.0, "stick": STICK}[button] \
+	return {"throw": 86.0, "dodge": 82.0, "pass": 64.0, "build": 72.0, "grab": 72.0, "stick": STICK}[button] \
 		* layout[PLACE_OF[button]][2]
 
 
@@ -162,6 +170,8 @@ func _press(finger: int, where: Vector2) -> void:
 					pass_pressed.emit()
 				"dodge":
 					dodge_pressed.emit()
+				"grab":
+					grab_pressed.emit()
 			return
 	_taps[finger] = [where, Time.get_ticks_msec(), Engine.get_process_frames()]
 	# The stick comes to the thumb, anywhere on its own side.
@@ -221,17 +231,19 @@ func _draw_button(button: String) -> void:
 	draw_circle(centre, radius, Color(fill, 0.92), true, -1.0, true)
 	draw_arc(centre, radius * 0.8, 0, TAU, 48, Color(0, 0, 0, 0.18), 4.0, true)
 	draw_circle(centre, radius, Ui.INK, false, 5.0, true)
-	if button == "dodge" and _cool > 0.0:  # what is left of the wait, as a wedge
+	var waiting: float = _cool if button == "dodge" else (_grab_cool if button == "grab" else 0.0)
+	if waiting > 0.0:  # what is left of the wait, as a wedge
 		var wedge := PackedVector2Array([centre])
 		for i in 25:
-			var a := -PI / 2 + TAU * _cool * i / 24.0
+			var a := -PI / 2 + TAU * waiting * i / 24.0
 			wedge.append(centre + Vector2(cos(a), sin(a)) * (radius - 4.0))
-		if _cool > 0.02:
+		if waiting > 0.02:
 			draw_colored_polygon(wedge, Color(0.05, 0.03, 0.02, 0.55))
 	var size_of := int(radius * 0.34)
-	draw_string_outline(_font, centre + Vector2(-radius, size_of * 0.36), NAMES[button],
+	var word: String = "LEPAS" if button == "dodge" and _caught else NAMES[button]
+	draw_string_outline(_font, centre + Vector2(-radius, size_of * 0.36), word,
 		HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size_of, 7, Ui.INK)
-	draw_string(_font, centre + Vector2(-radius, size_of * 0.36), NAMES[button],
+	draw_string(_font, centre + Vector2(-radius, size_of * 0.36), word,
 		HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size_of, Color("fff6e2"))
 	if button == "throw":
 		_draw_aim(centre, radius)

@@ -35,7 +35,7 @@ type skill struct {
 var skills = map[string]skill{
 	Easy:   {stackNoise: 0.11, hitNoise: 0.08, wait: 0.6, wander: 0.6, lead: 0.8, dodge: 0.25, reaction: 0.2, wary: 4.5, grab: 1.5},
 	Normal: {stackNoise: 0.09, hitNoise: 0.05, wait: 0.35, wander: 0.5, lead: 1, dodge: 0.4, reaction: 0.15, wary: 4.5, grab: 0.9},
-	Hard:   {stackNoise: 0.06, hitNoise: 0.035, wait: 0.22, wander: 0.38, lead: 1, dodge: 0.62, reaction: 0.09, wary: 4.5, grab: 0.7},
+	Hard:   {stackNoise: 0.06, hitNoise: 0.035, wait: 0.22, wander: 0.38, lead: 1, dodge: 0.62, reaction: 0.09, wary: 4.5, grab: 0.8},
 }
 
 // skill is the bot's own: only the rivals of a solo player differ.

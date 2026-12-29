@@ -358,10 +358,12 @@ func _process(delta: float) -> void:
 		mood = "aduh" if _ko < LANDED else ("pusing" if _ko < DAZED else ("sedih" if _ko < SULK else "biasa"))
 	elif current == "sit" and _guest:
 		mood = "biasa"  # an onlooker, not a loser
-	elif flustered:
+	elif flustered or head_look.strain:
 		mood = "panik"
 	elif scared:
 		mood = "kaget"
+	elif head_look.brace:
+		mood = "semangat"
 	elif _feeling_left > 0.0:
 		mood = _feeling
 	_mood_left -= delta
@@ -457,6 +459,8 @@ func knock(direction: Vector3, bench: Vector3, stays := false) -> void:
 	_model.position.z = 0.0
 	head_look.target = null
 	head_look.reach_for = null
+	head_look.brace = false
+	head_look.strain = false
 
 
 ## Back to a child who has just walked on: a new round, or another try.
@@ -478,6 +482,8 @@ func reset() -> void:
 	_stars.visible = false
 	head_look.target = null
 	head_look.reach_for = null
+	head_look.brace = false
+	head_look.strain = false
 	flustered = false
 	_feeling_left = 0.0
 	_slipped = false
@@ -552,6 +558,9 @@ func animate(delta: float, state: Dictionary, celebrate: bool, mood := "", charg
 	match next:
 		"run":  # the run clip is slower than a child in this game
 			player.speed_scale = 1.45 * clampf(_speed / RUN_SPEED, 0.45, 1.5)
+			# Dragging someone, the feet go back the way the child is pulling.
+			if head_look.brace and moved.dot(Vector3.RIGHT.rotated(Vector3.UP, rotation.y)) < 0.0:
+				player.speed_scale = -player.speed_scale
 		"charge":
 			player.speed_scale = 1.0
 			player.seek(clampf(charge, 0.0, 1.0), true)

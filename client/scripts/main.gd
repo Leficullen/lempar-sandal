@@ -10,6 +10,7 @@ const OnlineSession := preload("res://scripts/net/online_session.gd")
 const Ui := preload("res://scripts/art/ui_style.gd")
 const Quality := preload("res://scripts/quality.gd")
 const AimHelp := preload("res://scripts/aim_help.gd")
+const HeldMarks := preload("res://scripts/art/held_marks.gd")
 const MapPicker := preload("res://scripts/art/map_picker.gd")
 const TapMarks := preload("res://scripts/art/tap_marks.gd")
 const MenuStage := preload("res://scripts/menu_stage.gd")
@@ -47,7 +48,7 @@ const MENU_FIELD := {"fieldHalfW": 13.0, "fieldHalfH": 9.0, "lineX": -10.0, "bui
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
-	"pass": [KEY_Q], "interact": [KEY_E], "dodge": [KEY_SPACE], "pause": [KEY_ESCAPE], "mute": [KEY_M],
+	"pass": [KEY_Q], "interact": [KEY_E], "grab": [KEY_E], "dodge": [KEY_SPACE], "pause": [KEY_ESCAPE], "mute": [KEY_M],
 }
 
 var js  # browser window object
@@ -79,6 +80,7 @@ var you_ring: Node3D
 var _ring_fill: ShaderMaterial
 var move_fx: MoveFx
 var aim: AimGuide
+var held_marks: HeldMarks
 var cfg := {}
 var lesson_step := ""  # "" outside the practice lesson
 var _praised := false
@@ -90,7 +92,7 @@ var shown_round := 0
 var charge := -1.0
 var _strength := -1.0  # of your last throw, until it is judged
 var _swung_at := -SWUNG_FOR  # when your arm last swung ahead of the server
-var pending := {"throw": false, "pass": false, "dodge": false, "power": 0.0}
+var pending := {"throw": false, "pass": false, "dodge": false, "grab": false, "power": 0.0}
 var focus := Vector3.ZERO
 var zoom_level := 1.0  # mouse wheel; below 1 moves the camera toward your child
 var touch_mode := false  # thumbs on the screen instead of keys and a mouse
@@ -172,6 +174,7 @@ func _ready() -> void:
 	hud.controls.pass_pressed.connect(_touch_pass)
 	hud.controls.tapped.connect(_tap_child)
 	hud.controls.dodge_pressed.connect(func(): pending.dodge = true)
+	hud.controls.grab_pressed.connect(func(): pending.grab = true)
 	hud.intro.counted.connect(func(number: int): sounds.play("count", -2.0, pow(2.0, (3 - number) * 2.0 / 12.0)))
 	if OS.has_feature("web"):
 		js = JavaScriptBridge.get_interface("window")
@@ -477,7 +480,7 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 	charge = -1.0
 	_swung_at = -SWUNG_FOR
 	focus = Vector3.ZERO
-	pending = {"throw": false, "pass": false, "dodge": false, "power": 0.0}
+	pending = {"throw": false, "pass": false, "dodge": false, "grab": false, "power": 0.0}
 	hud.dodge_cooldown = cfg.dodgeCooldown
 	hud.build_reach = cfg.buildReach
 	_dragging = false
@@ -779,6 +782,8 @@ func _spawn(s: Dictionary) -> void:
 	you_ring.add_child(ring)
 	aim = AimGuide.new()
 	actors.add_child(aim)
+	held_marks = HeldMarks.new()
+	actors.add_child(held_marks)
 	tap_marks = TapMarks.new()
 	actors.add_child(tap_marks)
 	_tap_aim = null
@@ -899,6 +904,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_swing_now("pass")
 	elif event.is_action_pressed("dodge"):
 		pending.dodge = true
+	elif event.is_action_pressed("grab"):
+		pending.grab = true
 
 
 ## The world's direction for a drag across the screen.
@@ -935,10 +942,14 @@ func _update_touch() -> void:
 	if on:
 		var chase: bool = state.phase == "chase"
 		var learning: Dictionary = state.get("lesson", {})  # it brings in one thing at a time
+		var caught: bool = me.get("holds", -1) >= 0 or me.get("heldBy", -1) >= 0
+		var may_grab: bool = chase and me.alive and not holding and not caught and learning.is_empty() \
+			and me.team != state.attackTeam
 		var may_dodge: bool = chase and me.alive and not holding \
 			and learning.get("step", "dodge") in ["dodge", "drillDodge", "drillThrow"]
 		hud.controls.offer(holding and me.alive, holding and chase and not learning.has("drill"), may_dodge,
-			hud.can_build(state, me), float(me.get("dodgeCool", 0.0)) / cfg.dodgeCooldown)
+			hud.can_build(state, me), float(me.get("dodgeCool", 0.0)) / cfg.dodgeCooldown, may_grab,
+			float(me.get("grabCool", 0.0)) / float(cfg.get("grabCooldown", 6.0)), caught)
 	if hud.controls.aiming:
 		_dragging = true
 		var drag: Vector2 = hud.controls.aim_drag
@@ -1132,7 +1143,7 @@ func _process(delta: float) -> void:
 		move = Vector2.from_angle(state.players[you].yaw)
 	var out: Dictionary = {} if session == null else session.advance({
 		"mx": move.x, "mz": move.y, "aim": _aim_angle() if pending["pass"] else _throw_angle(), "power": pending.power,
-		"throw": pending.throw, "pass": pending["pass"], "dodge": pending.dodge,
+		"throw": pending.throw, "pass": pending["pass"], "dodge": pending.dodge, "grab": pending.grab,
 		"interact": Input.is_action_pressed("interact") or hud.controls.building,
 	}, delta, held_back)
 	if out.has("sent"):
@@ -1142,6 +1153,7 @@ func _process(delta: float) -> void:
 		pending.throw = false
 		pending["pass"] = false
 		pending.dodge = false
+		pending.grab = false
 	if out.has("state"):
 		state = out.state
 		events = out.events
@@ -1306,9 +1318,14 @@ func _draw(delta: float) -> void:
 		for p in state.players:
 			if p.alive and p.team == state.attackTeam:
 				attackers += 1
+	var holds := []  # [grabber, held child, share of the time left]
 	for i in kids.size():
 		var p: Dictionary = state.players[i]
 		var kid := kids[i]
+		var gripping: int = p.get("holds", -1)
+		var caught: int = p.get("heldBy", -1)
+		if caught >= 0:
+			holds.append([caught, i, float(p.grip) / float(cfg.grabTime)])
 		if lesson_on and p.alive and kid.knocked_out():  # the lesson lets you try again
 			kid.reset()
 			kid.position = Vector3(p.x, 0, p.z)
@@ -1322,7 +1339,11 @@ func _draw(delta: float) -> void:
 			var target := Vector3(p.x, 0, p.z)
 			# Your predicted child is already smooth; easing would only delay it.
 			kid.position = target if p.get("predicted", false) else kid.position.lerp(target, smooth)
-			kid.rotation.y = lerp_angle(kid.rotation.y, -p.yaw, smooth)
+			var yaw: float = p.yaw
+			if gripping >= 0:  # whoever holds on faces whom they hold
+				var other: Dictionary = state.players[gripping]
+				yaw = atan2(other.z - p.z, other.x - p.x)
+			kid.rotation.y = lerp_angle(kid.rotation.y, -yaw, smooth)
 		var celebrate: bool = state.phase in ["roundEnd", "matchEnd"] and p.team == state.roundWon and p.alive
 		var mood := ""
 		if not lesson_on and state.phase in ["throw", "chase"]:
@@ -1331,8 +1352,17 @@ func _draw(delta: float) -> void:
 		kid.flustered = attackers == 1 and p.alive and p.team == state.attackTeam and state.players.size() > 2
 		if celebrate and state.phase == "matchEnd":
 			kid.feel("juara", 1.0)
-		kid.reach(sandals.flying if i == receiver else null)
+		kid.head_look.brace = gripping >= 0
+		kid.head_look.planted = not p.moving
+		kid.head_look.strain = caught >= 0
+		if gripping >= 0:
+			kid.reach(held_marks.grip(gripping))
+		else:
+			kid.reach(sandals.flying if i == receiver else null)
 		kid.animate(delta, p, celebrate, mood, charge if i == you else -1.0)
+		if gripping >= 0 or caught >= 0:
+			kid.head_look.target = kids[gripping if gripping >= 0 else caught]
+	held_marks.show_holds(holds, kids, camera, delta)
 	var me := kids[you]
 	you_ring.position = me.position
 	var mine: Dictionary = state.players[you]
@@ -1491,6 +1521,10 @@ func _on_event(type: String, player: int) -> void:
 			_shout("SYUUT!", "syuut", kid.position - Vector3(cos(yaw), 0, sin(yaw)) * 1.6)
 		"pickup":
 			sounds.play("catch", -3.0, 1.0, _on_screen(kid.position))
+		"grab":
+			sounds.play("catch", -1.0, 0.8, _on_screen(kid.position))
+			if mine:
+				_buzz([90, 40, 90])
 		"knockdown":
 			sounds.play("knockdown", 0.0, 1.0, _on_screen(Vector3.ZERO))
 			sounds.play("yell", -9.0)

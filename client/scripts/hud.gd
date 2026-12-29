@@ -108,6 +108,7 @@ var _marker: Control
 var _dodge_card: Panel
 var _dodge_title: Label
 var _dodge_bar: ProgressBar
+var _dodge_keys: Label
 var _dodge_ready := true
 var _shouts: Control
 var _tags: Control
@@ -315,7 +316,15 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 
 	_update_build(state, you, delta)
 	var holding: bool = state.sandal.holder == you.id
+	var gripping: bool = you.get("holds", -1) >= 0
+	var caught: bool = you.get("heldBy", -1) >= 0
 	_update_dodge(state.phase == "chase" and you.alive, holding, float(you.get("dodgeCool", 0.0)))
+	_say_keys(state.phase == "chase" and not attacking and not holding and you.alive, caught, gripping,
+		float(you.get("grabCool", 0.0)))
+	if caught:
+		_dodge_title.text = "KAMU DIPEGANG!"
+	elif gripping:
+		_dodge_title.text = "MEMEGANG!"
 	var hint := ""
 	if state.phase == "throw":
 		if holding:
@@ -326,13 +335,17 @@ func update_match(state: Dictionary, you: Dictionary, delta: float) -> void:
 	elif state.phase == "chase":
 		if not you.alive:
 			hint = "Kamu kena! Menonton dulu sampai babak selesai."
+		elif caught:
+			hint = "Dipegang! Tekan %s buat lepas." % ("LEPAS" if touch else "SPASI")
+		elif gripping:
+			hint = "Tahan dia! Biar temanmu yang melempar."
 		elif attacking:
 			hint = "Susun sandal: berdiri di lingkaran, tahan %s. Awas lemparan!" % ("SUSUN" if touch else "E")
 		elif holding:
 			hint = "Sentuh teman untuk oper, atau lawan yang diam untuk melempar." if touch \
 				else "Klik teman: oper. Klik lawan yang diam: lempar. Lawan lari? Tahan, bidik."
 		else:
-			hint = "Dekati sandal lempar untuk mengambilnya."
+			hint = "Ambil sandal lempar, atau dekati lawan lalu tekan %s." % ("PEGANG" if touch else "E")
 	if _hint_text.text != hint:
 		_hint_text.text = hint
 		_hint.size = Vector2.ZERO
@@ -421,6 +434,17 @@ func _update_dodge(shown: bool, holding: bool, cool: float) -> void:
 			var tween := _dodge_card.create_tween()
 			tween.tween_property(_dodge_card, "scale", Vector2.ONE * 1.1, 0.08)
 			tween.tween_property(_dodge_card, "scale", Vector2.ONE, 0.12)
+
+
+## The line under the dodge meter: its key, and the grab's while defending.
+func _say_keys(may_grab: bool, caught: bool, gripping: bool, grab_cool: float) -> void:
+	var keys := "Spasi + arah"
+	if caught or gripping:
+		keys = "Spasi: lepas"
+	elif may_grab:
+		keys = "E: pegang" if grab_cool <= 0.0 else "E: tunggu %d dtk" % ceili(grab_cool)
+	if _dodge_keys.text != keys:
+		_dodge_keys.text = keys
 
 
 func _set_icon(icon: Control, fill: Color, strap: Color) -> void:
@@ -568,9 +592,9 @@ func _build_match() -> void:
 		style.set_content_margin_all(0)
 		_dodge_bar.add_theme_stylebox_override(part[0], style)
 	_dodge_card.add_child(_dodge_bar)
-	var keys := Ui.label(_dodge_card, "Spasi + arah", 15)
-	keys.position = Vector2(0, 58)
-	keys.size = Vector2(208, 22)
+	_dodge_keys = Ui.label(_dodge_card, "Spasi + arah", 15)
+	_dodge_keys.position = Vector2(0, 58)
+	_dodge_keys.size = Vector2(208, 22)
 
 	var banner := _strip(0.0, 138, 22)
 	_banner = banner[0]

@@ -156,7 +156,7 @@ func DefaultConfig(teamSize int) Config {
 		ThrowMinSpeed: 8, ThrowMaxSpeed: 16, PassSpeed: 11, MinHitSpeed: 4,
 		HitRadius: 0.44, StackRadius: 0.55,
 		ThrowLob: 10, ThrowLobFrom: 0.55, StackSpeed: 5,
-		GrabReach: 1.2, GrabLink: 0.8, GrabTime: 2, GrabCooldown: 6, GrabSlip: 3, GrabSlow: 0.4,
+		GrabReach: 1.2, GrabLink: 0.65, GrabTime: 2, GrabCooldown: 6, GrabSlip: 3, GrabSlow: 0.4,
 		Obstacles: []Obstacle{
 			{X: 3.5, Z: -4.5, R: 0.8, Kind: "pohon"},
 			{X: -2.5, Z: 5, R: 0.7, Kind: "bangku"},

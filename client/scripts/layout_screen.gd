@@ -8,7 +8,7 @@ const Signs := preload("res://scripts/art/signs.gd")
 const Ui := preload("res://scripts/art/ui_style.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const MOVABLE := ["throw", "pass", "build", "stick"]
-const TITLES := {"throw": "LEMPAR dan HINDAR", "pass": "OPER", "build": "SUSUN", "stick": "Jalan"}
+const TITLES := {"throw": "LEMPAR dan HINDAR", "pass": "OPER", "build": "SUSUN dan PEGANG", "stick": "Jalan"}
 const STEP := 0.1
 
 var _controls := TouchControls.new()
