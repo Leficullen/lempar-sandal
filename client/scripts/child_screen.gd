@@ -32,11 +32,15 @@ func _ready() -> void:
 	page.add_child(nickname)
 	nickname.written.connect(func(value: String): name_written.emit(value))
 	Signs.card(page, Rect2(640, 170, 120, 30), Signs.SLATE, "RAMBUT", 16)
-	for i in Looks.HAIRS.size():
-		var one := Signs.sign_button(page, Rect2(642 + (i % 4) * 140, 206 + (i / 4) * 56, 132, 50), Looks.HAIRS[i][1],
-			15, Signs.TAN, 0.014 if i % 2 else -0.014, 0.0, 180 + i)
+	# The boys' hair on the upper row, the girls' below.
+	var order: Array = Looks.BOY_HAIRS + range(Looks.HAIRS.size()).filter(func(i): return i not in Looks.BOY_HAIRS)
+	_hairs.resize(Looks.HAIRS.size())
+	for place in order.size():
+		var i: int = order[place]
+		var one := Signs.sign_button(page, Rect2(639 + (place % 6) * 94, 206 + (place / 6) * 56, 92, 50), Looks.HAIRS[i][1],
+			13, Signs.TAN, 0.014 if place % 2 else -0.014, 0.0, 180 + i)
 		one.pressed.connect(func(): _pick(0, i))
-		_hairs.append(one)
+		_hairs[i] = one
 	Signs.card(page, Rect2(640, 326, 120, 30), Signs.SLATE, "KULIT", 16)
 	for i in Looks.SKINS.size():
 		var light: float = Looks.SKINS[i]

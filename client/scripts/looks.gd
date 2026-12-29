@@ -5,11 +5,12 @@ extends RefCounted
 
 const Props := preload("res://scripts/art/props.gd")
 
-## The hair on the model, and what the choice is called. The first four are a
-## boy's, the others a girl's.
-const HAIRS := [["crop", "PENDEK"], ["spike", "JABRIK"], ["side", "JAMBUL"], ["peci", "PECI"],
-	["pony", "CEPOL"], ["bob", "BOB"], ["twin", "KEPANG"], ["jilbab", "JILBAB"]]
-const BOYS := 4
+## The hair on the model, and what the choice is called. New ones go at the end.
+const HAIRS := [["crop", "PENDEK"], ["spike", "MULLET"], ["side", "JAMBUL"], ["peci", "PECI"],
+	["pony", "CEPOL"], ["bob", "BOB"], ["twin", "KEPANG"], ["jilbab", "JILBAB"], ["slick", "KLIMIS"],
+	["straight", "LURUS"], ["curly", "KERITING"], ["buzz", "CEPAK"]]
+## Which of HAIRS are a boy's; the others are a girl's.
+const BOY_HAIRS := [0, 1, 2, 3, 8, 11]
 ## How light the skin is, against the model's own.
 const SKINS := [1.10, 1.02, 0.94, 0.86, 0.76]
 const SKIN_SWATCH := Color("d8976a")  # as the model's looks on the field
@@ -53,5 +54,5 @@ static func make_sandal(parent: Node, which: int) -> MeshInstance3D:
 ## The same as one of Kid.LOOKS.
 static func dress(chosen: Array) -> Dictionary:
 	var hair: String = HAIRS[chosen[0]][0]
-	return {"hair": hair, "face": "boy" if chosen[0] < BOYS else "girl", "skin": SKINS[chosen[1]],
+	return {"hair": hair, "face": "boy" if int(chosen[0]) in BOY_HAIRS else "girl", "skin": SKINS[chosen[1]],
 		"shorts": SHORTS[chosen[2]], "size": 1.0, "chosen": true, "jilbab": hair == "jilbab"}

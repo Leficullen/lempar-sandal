@@ -30,7 +30,7 @@ const (
 
 // What a child can look like: hair, skin, shorts and the sandal they throw, as
 // the client numbers them.
-var lookChoices = [4]int{8, 5, 8, 8}
+var lookChoices = [4]int{12, 5, 8, 8}
 
 // Conn is one player's connection. Send must not block.
 type Conn interface {

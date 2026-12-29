@@ -68,12 +68,13 @@ func _cover() -> CanvasLayer:
 func _things(place: String) -> Node3D:
 	var all := Node3D.new()
 	add_child(all)
-	for i in 8:
+	for i in Looks.HAIRS.size():
 		var kid := Kid.new()
-		kid.setup(i % 2, 0, place, -1, [i, i % 5, i, i])
-		kid.position = Vector3(-7 + i * 2, 0, 2)
+		kid.setup(i % 2, 0, place, -1, [i, i % 5, i % 8, i % 8])
+		kid.position = Vector3(-7 + (i % 8) * 2, 0, 2 + (i / 8) * 2)
 		all.add_child(kid)
 		kid._stars.visible = true  # as over a child who was hit
+	for i in Looks.SANDALS.size():
 		Looks.make_sandal(all, i)
 	var sandal := SandalFx.new()
 	all.add_child(sandal)

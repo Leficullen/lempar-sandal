@@ -254,7 +254,7 @@ func TestReadyMadePhrases(t *testing.T) {
 
 func TestLooksReachTheOthersIfTheyCanBeDrawn(t *testing.T) {
 	r := New("ABCDE", 5)
-	for _, look := range [][]int{{7, 4, 7, 7}, {8, 0, 0, 0}, {0, 0, 0, 8}, {0, 0, 0}, {0, -1, 0, 0}, nil} {
+	for _, look := range [][]int{{11, 4, 7, 7}, {12, 0, 0, 0}, {0, 0, 0, 8}, {0, 0, 0}, {0, -1, 0, 0}, nil} {
 		if _, err := r.Join(&fake{events: map[string]int{}}, "", "", "", look...); err != nil {
 			t.Fatal(err)
 		}
