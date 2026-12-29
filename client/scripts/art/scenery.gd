@@ -375,6 +375,18 @@ func _help() -> void:  # plain wood under bunting
 	bunting(rect.position + Vector2(-34, -8), Vector2(rect.end.x + 34, rect.position.y - 8), 14, 20)
 
 
+func _pop() -> void:  # the small board a face is held up on
+	_rows([Color("96633a"), Color("8a5a33")], 250, false)
+	var middle := rect.position + Vector2(rect.size.x / 2.0, 82)
+	draw_circle(middle, 74.0, Color("fff3d6"), true, -1.0, true)
+	for i in 12:  # a burst behind the head
+		var a := TAU * i / 12.0
+		draw_colored_polygon(PackedVector2Array([middle, middle + Vector2.from_angle(a - 0.13) * 72.0,
+			middle + Vector2.from_angle(a + 0.13) * 72.0]), Color("ffe08a"))
+	draw_circle(middle, 74.0, INK, false, 4.0, true)
+	plank(Rect2(rect.position.x - 4, rect.end.y - 46, rect.size.x + 8, 44), Color("c4412f"), 251, false, false)
+
+
 func _red() -> void:
 	_rows([Color("8f3f31"), Color("9b4737")], 210)
 

@@ -485,6 +485,9 @@ func _begin(config: Dictionary, player: int, first: Dictionary, intro := 0.0) ->
 	hud.build_reach = cfg.buildReach
 	_dragging = false
 	_held_before = false
+	hud.face_pop.put_away()
+	if not state.has("lesson"):
+		_dress_face()  # while the field is being built, not at the first hit
 	hud.show_match()
 	hud.set_online(online != null)
 	hud.result.buttons(online != null, online != null and online.is_host(), _public)
@@ -1485,6 +1488,20 @@ func _update_sound(delta: float) -> void:
 		_windup = null
 
 
+## Your child, held up large for a moment. The lesson and the training field
+## have their own things to say.
+func _face_pop(mood: String, word: String) -> void:
+	if state.has("lesson"):
+		return
+	_dress_face()
+	hud.face_pop.pop(mood, word)
+
+
+func _dress_face() -> void:
+	var me: Dictionary = state.players[you]
+	hud.face_pop.dress([int(me.team), int(me.slot), _place_of(cfg), _look_of(you)])
+
+
 ## A tune and a cheer when your team takes it, a falling one when it does not.
 func _result_sound(winner: int) -> void:
 	if winner == int(state.players[you].team):
@@ -1524,8 +1541,11 @@ func _on_event(type: String, player: int) -> void:
 		"grab":
 			sounds.play("catch", -1.0, 0.8, _on_screen(kid.position))
 			if mine:
+				_face_pop("panik", "LEPASIN!")
 				_buzz([90, 40, 90])
 		"knockdown":
+			if _thrower == you:
+				_face_pop("juara", "MANTAP!")
 			sounds.play("knockdown", 0.0, 1.0, _on_screen(Vector3.ZERO))
 			sounds.play("yell", -9.0)
 			hud.flash("BRAK! Tumpukan roboh!")
@@ -1534,6 +1554,10 @@ func _on_event(type: String, player: int) -> void:
 			hud.screen_fx.flash(Ui.YELLOW, 0.4)
 			_buzz([110, 50, 110])
 		"hit":
+			if mine:
+				_face_pop("pusing", "ADUH!")
+			elif _thrower == you:
+				_face_pop("melet", "WEK!")
 			sounds.play("hit", 0.0, 1.0, _on_screen(kid.position))
 			_shout("PLAK!", "plak", kid.position)
 			_knock_out(player)
@@ -1541,6 +1565,8 @@ func _on_event(type: String, player: int) -> void:
 				hud.flash("Kena! Lawan tereliminasi." if _thrower == you else "Kena!", 1.6)
 		"place":
 			if state.placed >= 3:
+				if state.players[you].team == state.attackTeam:
+					_face_pop("senang", "JADI!")
 				hud.screen_fx.flash(Ui.GREEN, 0.4)
 				_buzz([80, 60, 80, 60, 200])
 			else:

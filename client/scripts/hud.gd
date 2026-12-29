@@ -34,6 +34,7 @@ const BuildMeter := preload("res://scripts/build_meter.gd")
 const BuildPrompt := preload("res://scripts/build_prompt.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const Signs := preload("res://scripts/art/signs.gd")
+const FacePop := preload("res://scripts/art/face_pop.gd")
 const SoloScreen := preload("res://scripts/solo_screen.gd")
 const LearnScreen := preload("res://scripts/learn_screen.gd")
 const ChildScreen := preload("res://scripts/child_screen.gd")
@@ -78,6 +79,7 @@ var queue := QueueScreen.new()
 var chat := QuickChat.new()
 var drill := DrillPanel.new()
 var charge_bar: ProgressBar
+var face_pop := FacePop.new()
 var intro := IntroScreen.new()
 var controls := TouchControls.new()  # thumbs, on a touch screen
 var screen_fx := ScreenFx.new()  # red when you are knocked out, and other washes
@@ -620,6 +622,7 @@ func _build_match() -> void:
 	match_ui.add_child(_net)
 	_pin(_net, Vector2(1, 0), Rect2(-204, 132, 186, 34))  # under the right card
 	_net.hide()
+	match_ui.add_child(face_pop)
 	match_ui.add_child(controls)
 	_build_pause_button()
 	_paint_boards()
