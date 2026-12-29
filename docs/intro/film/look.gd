@@ -10,7 +10,7 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	await process_frame  # until then nothing has a place in the world
 	_build(int(args[2]) if args.size() > 2 else 1920)
-	RenderingServer.render_loop_enabled = false  # drawn by hand, as in film.gd
+	RenderingServer.render_loop_enabled = false  # drawn by hand, as in crew.gd
 	for shot in ["they_arrive", "the_leap"]:
 		if args.size() > 1 and args[1] not in ["all", shot]:
 			continue

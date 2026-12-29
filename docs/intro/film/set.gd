@@ -1,7 +1,7 @@
 extends SceneTree
 ## The film's set: the kampung, the sun and the lens, lit and shot like a film
-## with the full renderer, which the game itself does not use. film.gd plays
-## shots on it; look.gd takes stills.
+## with the full renderer, which the game itself does not use. act_1.gd to
+## act_4.gd play shots on it; look.gd takes stills.
 
 const Props := preload("res://scripts/art/props.gd")
 const MeshKit := preload("res://scripts/art/meshkit.gd")
@@ -58,7 +58,10 @@ void light() {
 	vec3 warm = vec3(1.0, 0.30, 0.12) * band * (1.0 - band) * 1.6 * skin;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * smoothstep(-0.25, 0.35, facing)
 		* smoothstep(0.1, -0.7, dot(VIEW, LIGHT)) * ATTENUATION;
-	DIFFUSE_LIGHT += (vec3(band) + warm + vec3(look.y * 0.10)) * LIGHT_COLOR / PI;
+	// An orange sun would turn blue cloth grey: there it only makes the blue brighter.
+	float blue = smoothstep(0.02, 0.25, ALBEDO.b - ALBEDO.r) * 0.75;
+	vec3 sun = mix(LIGHT_COLOR, dot(LIGHT_COLOR, vec3(0.34)) * vec3(0.70, 0.92, 1.25), blue);
+	DIFFUSE_LIGHT += (vec3(band) + warm + vec3(look.y * 0.10)) * sun / PI;
 	SPECULAR_LIGHT += rim * LIGHT_COLOR * vec3(1.0, 0.72, 0.45) * 0.42;
 }
 """
@@ -121,6 +124,8 @@ var prop: Shader
 
 
 ## Builds it all, for pictures this wide. Needs one frame to have passed.
+var mown := []  # [where, how wide]: no grass there, in front of the camera
+
 func _build(width: int, fine := 2.0) -> void:
 	view.size = Vector2i(width, width * 9 / 16)
 	view.own_world_3d = true
@@ -264,7 +269,7 @@ func _yard() -> void:
 	ground.shader.code = GROUND % pattern
 	ground.set_shader_parameter("half_size", Vector2(10.0, 5.6))
 	ground.set_shader_parameter("line_x", 60.0)
-	ground.set_shader_parameter("ring", 1.25)
+	ground.set_shader_parameter("ring", 0.85)
 	for mesh: GeometryInstance3D in field.find_children("*", "GeometryInstance3D", true, false):
 		if mesh.is_in_group("ground"):
 			mesh.material_override = ground
@@ -283,8 +288,10 @@ func _yard() -> void:
 		var at := Vector3(rng.randf_range(-9, 9), 0, rng.randf_range(-5.6, 7))
 		if Vector2(at.x, at.z).length() < 2.6 and i % 9:
 			continue
-		l.xform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.35, 0.85)), at)
-		Props.grass(l, rng)
+		var clear := mown.all(func(spot: Array) -> bool: return Vector2(at.x - spot[0].x, at.z - spot[0].z).length() > spot[1])
+		var tuft := l if clear else MeshKit.new()  # grown all the same, so that the rest stays where it is
+		tuft.xform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.35, 0.85)), at)
+		Props.grass(tuft, rng)
 	for i in 70:
 		var at := Vector3(rng.randf_range(-6, 6), 0.012, rng.randf_range(-4, 5))
 		l.xform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at)

@@ -15,6 +15,10 @@ const HEAD := Vector3(0, 1.20, 0.03)  # the middle of the head, for its light
 static var _cut := {}  # meshes already worked on
 
 var puppet := Puppet.new()
+var head_at := Vector3.ZERO  # where the head was in the last picture, in the world
+var hand_at := {}  # and the hands
+var wanted := []  # bones whose places are wanted as drawn, in
+var places := {}
 var _bounds: Array[Dictionary] = []
 
 
@@ -36,6 +40,9 @@ func cast(who: String, at: Vector3, yaw: float) -> void:
 	if who == "jilbab":
 		for mesh: MeshInstance3D in find_children("HomeVeil", "MeshInstance3D", true, false):
 			mesh.mesh = _barefoot(mesh.mesh)
+	if CAST[who][1][0] in [5, 6, 9, 1]:
+		_hang_hair()
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	play("idle", 0.2)
 	skeleton.skeleton_updated.connect(_carry)
 
@@ -44,7 +51,38 @@ func play(clip: String, when: float) -> void:
 	if player.current_animation != clip:
 		player.play(clip, 0.0)
 		player.speed_scale = 0.0
-	player.seek(fposmod(when, player.current_animation_length), true)
+	var long := player.current_animation_length
+	player.seek(fposmod(when, long) if clip in LOOPING else clampf(when, 0.0, long - 0.001), true)
+
+
+## Movements one after another, each melting into the next: marks of
+## [when, clip, seconds into it, how fast, seconds to melt].
+func clips(t: float, marks: Array) -> void:
+	var i := 0
+	while i + 1 < marks.size() and t >= marks[i + 1][0]:
+		i += 1
+	var first := i
+	while first > 0 and t < marks[first][0] + marks[first][4]:
+		first -= 1
+	_seek(marks[first], t)
+	for j in range(first + 1, i + 1):
+		var before: Array[Transform3D] = []
+		for b in skeleton.get_bone_count():
+			before.append(skeleton.get_bone_pose(b))
+		_seek(marks[j], t)
+		var u := smoothstep(0.0, 1.0, (t - marks[j][0]) / marks[j][4])
+		for b in before.size():
+			skeleton.set_bone_pose(b, before[b].interpolate_with(skeleton.get_bone_pose(b), u))
+
+
+func _seek(mark: Array, t: float) -> void:
+	play(mark[1], mark[2] + (t - mark[0]) * mark[3])
+
+
+## Stars round the head of somebody who has been hit.
+func stars(on: bool, t: float) -> void:
+	_stars.visible = on
+	_ko = t
 
 
 func face(mood: String) -> void:
@@ -67,6 +105,14 @@ func tie(thing: Node3D, bone: String, offset: Transform3D, from = null) -> Dicti
 func _carry() -> void:
 	if not is_inside_tree():
 		return
+	head_at = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("head")) * Vector3(0, 0.07, 0)
+	for side in ["l", "r"]:
+		hand_at[side] = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + side)).origin
+	for bone in wanted:
+		places[bone] = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
+	if _stars.visible:
+		_circle_stars()
+		_stars.global_position.y -= 0.14
 	for one in _bounds:
 		if one.on and is_instance_valid(one.thing) and one.thing.is_inside_tree():
 			var bone := skeleton.global_transform * skeleton.get_bone_global_pose(one.bone)
@@ -77,6 +123,34 @@ func _carry() -> void:
 ## A place in the world, as a pose would write it.
 func here(at: Vector3) -> Vector3:
 	return skeleton.global_transform.affine_inverse() * at
+
+
+## Puts long hair on a bone of its own, for puppet.gd to swing.
+func _hang_hair() -> void:
+	var bone := skeleton.add_bone("hair")
+	var head := skeleton.find_bone("head")
+	skeleton.set_bone_parent(bone, head)
+	var place := Transform3D(Basis(), Puppet.NAPE)
+	skeleton.set_bone_rest(bone, skeleton.get_bone_global_rest(head).affine_inverse() * place)
+	skeleton.reset_bone_pose(bone)
+	puppet.hair = bone
+	for mesh: MeshInstance3D in find_children("*Hair_*", "MeshInstance3D", true, false):
+		var skin: Skin = mesh.skin.duplicate()
+		var bind := skin.get_bind_count()
+		skin.add_bind(bone, place.affine_inverse())
+		mesh.skin = skin
+		mesh.mesh = _remake(mesh.mesh, "hangs", func(arrays: Array) -> void:
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			for i in points.size():
+				var loose := smoothstep(1.13, 1.02, points[i].y)
+				bones[i * 4 + 3] = bind
+				for k in 3:
+					weights[i * 4 + k] *= 1.0 - loose
+				weights[i * 4 + 3] = loose
+			arrays[Mesh.ARRAY_BONES] = bones
+			arrays[Mesh.ARRAY_WEIGHTS] = weights)
 
 
 ## Hair takes the light as one round head, with its locks showing through, and
@@ -123,7 +197,8 @@ static func _remake(mesh: ArrayMesh, how: String, change: Callable) -> ArrayMesh
 		change.call(arrays)
 		var out := ArrayMesh.new()
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.set_meta("parts", mesh.get_meta("parts"))
+		if mesh.has_meta("parts"):
+			out.set_meta("parts", mesh.get_meta("parts"))
 		_cut[key] = out
 	return _cut[key]
 

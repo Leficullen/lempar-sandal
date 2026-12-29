@@ -1,0 +1,542 @@
+extends "set.gd"
+## What every act of the opening film works with: the poses, the sandals, dust,
+## and running a shot. The shots are in act_1.gd to act_4.gd; see
+## ../screenplay.md. Writes one picture for each frame; render.py runs the acts,
+## adds the sound and makes the video.
+##
+##   godot --path client -s ../docs/intro/film/act_1.gd --rendering-method forward_plus --fixed-fps 60 \
+##       --resolution 64x64 -- <folder> <shot> [width] [every nth frame] [fineness] [from] [to]
+
+const E := preload("ease.gd")
+const Hen := preload("hen.gd")
+const FPS := 60.0
+## How long each shot is.
+const LENGTH := {"1": 3.4, "2": 3.0, "3": 3.3, "4": 1.6, "5": 1.9, "6": 3.2, "7": 2.4, "8": 2.3, "9": 2.2, "10": 2.5,
+	"11": 2.1, "12": 2.4, "13": 2.7, "14": 2.5, "15": 2.7, "16": 7.4}
+const SIZE := 0.64  # of every sandal: as long as a child's foot, and a little over
+const RUN := 2.2  # ground covered by one round of the running movement
+const WALK := 1.05  # and of the heavy walk
+
+## A squat with the arms on the knees, as everyone waits their turn.
+const SIT := {"pelvis": Vector3(0, 0.235, -0.10), "tilt": Vector3(0.30, 0, 0), "spine": Vector3(0.38, 0, 0), "head": Vector3(-0.50, 0, 0),
+	"foot_l": Vector3(0.17, 0.05, 0.03), "foot_r": Vector3(-0.17, 0.05, 0.03), "knee_l": Vector3(0.55, 0.45, 1.0), "knee_r": Vector3(-0.55, 0.45, 1.0),
+	"toe_l": Vector3(0, 0.55, 0), "toe_r": Vector3(0, -0.55, 0),
+	"hand_l": Vector3(0.24, 0.38, 0.32), "hand_r": Vector3(-0.24, 0.38, 0.32), "elbow_l": Vector3(1.0, -0.3, -0.6), "elbow_r": Vector3(-1.0, -0.3, -0.6),
+	"fingers_l": Vector3(-0.2, -0.75, 0.6), "fingers_r": Vector3(0.2, -0.75, 0.6), "palm_l": Vector3(-0.2, -0.6, -0.7), "palm_r": Vector3(0.2, -0.6, -0.7),
+	"curl_l": 0.25, "curl_r": 0.25}
+const STAND := {"pelvis": Vector3(0, 0.635, 0), "tilt": Vector3.ZERO, "spine": Vector3(0.05, 0, 0), "head": Vector3.ZERO,
+	"foot_l": Vector3(0.12, 0.05, 0.0), "foot_r": Vector3(-0.12, 0.05, 0.0), "knee_l": Vector3(0.2, 0.0, 1.0), "knee_r": Vector3(-0.2, 0.0, 1.0),
+	"toe_l": Vector3(0, 0.3, 0), "toe_r": Vector3(0, -0.3, 0),
+	"hand_l": Vector3(0.24, 0.66, 0.08), "hand_r": Vector3(-0.24, 0.66, 0.08), "elbow_l": Vector3(0.6, -0.2, -1.0), "elbow_r": Vector3(-0.6, -0.2, -1.0),
+	"fingers_l": Vector3(0.1, -0.9, 0.3), "fingers_r": Vector3(-0.1, -0.9, 0.3), "palm_l": Vector3(-0.9, -0.1, 0), "palm_r": Vector3(0.9, -0.1, 0),
+	"curl_l": 0.3, "curl_r": 0.3}
+## Arms up in front of the face against whatever is coming.
+const SHIELD := {"tilt": Vector3(0.05, 0, 0), "spine": Vector3(0.10, 0, 0), "head": Vector3(0.25, 0, 0),
+	"hand_l": Vector3(0.05, 0.78, 0.30), "hand_r": Vector3(-0.05, 0.72, 0.33), "elbow_l": Vector3(0.7, -0.8, 0.3), "elbow_r": Vector3(-0.7, -0.8, 0.3),
+	"fingers_l": Vector3(-0.4, 0.9, 0.1), "fingers_r": Vector3(0.4, 0.9, 0.1), "palm_l": Vector3(0.1, 0, 1), "palm_r": Vector3(-0.1, 0, 1), "curl_l": 0.1, "curl_r": 0.1}
+## On their bottom, propped up on their hands.
+const FALLEN := {"pelvis": Vector3(0, 0.115, -0.34), "tilt": Vector3(-0.30, 0, 0), "spine": Vector3(0.10, 0, 0), "head": Vector3(0.05, 0, 0),
+	"foot_l": Vector3(0.20, 0.06, 0.10), "foot_r": Vector3(-0.16, 0.06, 0.22), "knee_l": Vector3(0.5, 1.0, 0.4), "knee_r": Vector3(-0.4, 1.0, 0.4),
+	"toe_l": Vector3(-0.25, 0.4, 0), "toe_r": Vector3(-0.35, -0.4, 0),
+	"hand_l": Vector3(0.27, 0.05, -0.62), "hand_r": Vector3(-0.27, 0.05, -0.62), "elbow_l": Vector3(0.8, 0.2, -0.6), "elbow_r": Vector3(-0.8, 0.2, -0.6),
+	"fingers_l": Vector3(0.5, -0.1, -0.8), "fingers_r": Vector3(-0.5, -0.1, -0.8), "palm_l": Vector3(0, -1, 0), "palm_r": Vector3(0, -1, 0), "curl_l": 0.05, "curl_r": 0.05}
+## Both fists thrown up and out.
+const HOORAY := {"spine": Vector3(-0.06, 0, 0), "head": Vector3(-0.18, 0, 0),
+	"hand_l": Vector3(0.36, 1.23, 0.06), "hand_r": Vector3(-0.36, 1.23, 0.06), "elbow_l": Vector3(1.0, -0.5, -0.3), "elbow_r": Vector3(-1.0, -0.5, -0.3),
+	"fingers_l": Vector3.ZERO, "fingers_r": Vector3.ZERO, "palm_l": Vector3.ZERO, "palm_r": Vector3.ZERO, "curl_l": 0.95, "curl_r": 0.95}
+
+const PUFF := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float fade = 0.0;
+uniform float own = 0.0;
+uniform vec3 tint : source_color = vec3(0.86, 0.50, 0.27);
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void vertex() {
+	float size = length(MODEL_MATRIX[0].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * size, INV_VIEW_MATRIX[1] * size, INV_VIEW_MATRIX[2] * size, MODEL_MATRIX[3]);
+}
+void fragment() {
+	vec2 p = UV - 0.5;
+	float n = noise(p * 5.0 + own * 17.0) * 0.6 + noise(p * 11.0 + own * 31.0) * 0.4;
+	float body = smoothstep(0.5, 0.16, length(p) + (n - 0.5) * 0.34);
+	ALBEDO = tint * mix(0.62, 1.30, smoothstep(0.25, -0.35, p.y * 0.8 + p.x * 0.5 + (n - 0.5) * 0.4));
+	ALPHA = body * fade;
+}
+"""
+const STREAK := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled;
+void fragment() { ALBEDO = COLOR.rgb; ALPHA = COLOR.a; }
+"""
+
+const MOWN := {"5": [[Vector3(-2.6, 0, 0.0), 1.1]], "9": [[Vector3(1.5, 0, 2.6), 0.9]]}
+
+var actors := {}
+var things := {}
+var puffs: Array[MeshInstance3D] = []
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var shot := args[1]
+	var every := int(args[3]) if args.size() > 3 else 1
+	var frames := roundi(LENGTH[shot] * FPS)
+	var first := int(args[5]) if args.size() > 5 else 0
+	var last := mini(int(args[6]), frames) if args.size() > 6 else frames
+	await process_frame  # until then nothing has a place in the world
+	mown = MOWN.get(shot, [])
+	_build(int(args[2]) if args.size() > 2 else 1920, float(args[4]) if args.size() > 4 else 2.0)
+	view.add_child(stage)
+	call("set_" + shot)
+	_film(stage)
+	Actor.Puppet.tick = every / FPS
+	var play := Callable(self, "shot_" + shot)
+	# Drawn by hand: macOS stops drawing a window that others cover, and then
+	# waiting for the next picture never ends.
+	RenderingServer.render_loop_enabled = false
+	# Everything is played from the start, so that a part of a shot comes out like the
+	# whole. The last few pictures before the first are drawn too: the haze settles.
+	for i in range(-24 * every, last, every):
+		for puff in puffs:
+			puff.visible = false
+		play.call(i / FPS)
+		await process_frame  # the children take their poses
+		if OS.has_environment("FILM_CHECK"):
+			_check(i / FPS)
+			continue
+		if i >= first - 24 * every:
+			RenderingServer.force_draw(false, every / FPS)
+		if i >= first:
+			view.get_texture().get_image().save_jpg(args[0].path_join("%s_%04d.jpg" % [shot, i / every]), 0.97)
+	quit()
+
+
+# ------------------------------------------------------------------ helpers
+
+func _cast(who: String, at: Vector3, yaw: float) -> void:
+	var kid := Actor.new()
+	stage.add_child(kid)
+	kid.cast(who, at, yaw)
+	actors[who] = kid
+
+
+func _act(who: String, pose: Dictionary, mood: String, lift := 0.0) -> void:
+	var kid: Actor = actors[who]
+	kid.play("idle", 0.2)
+	kid.puppet.pose = _lifted(pose, lift)
+	kid.puppet.weight = 1.0
+	kid.face(mood)
+
+
+static func _lifted(pose: Dictionary, lift: float) -> Dictionary:
+	if lift == 0.0:
+		return pose
+	var out := pose.duplicate()
+	for key in ["pelvis", "hand_l", "hand_r"]:
+		out[key] += Vector3(0, lift, 0)
+	return out
+
+
+static func _sit(more: Dictionary) -> Dictionary:
+	return SIT.merged(more, true)
+
+
+## Cheering with the hips `high`: 0.235 squatting to 0.635 standing.
+static func _cheer(high: float, more := {}) -> Dictionary:
+	var low := clampf((0.635 - high) / 0.4, 0.0, 1.0)
+	var pose: Dictionary = E.mix(STAND, SIT, low)
+	return pose.merged(HOORAY, true).merged({"pelvis": Vector3(0, high, -0.08 * low), "tilt": Vector3(0.18 * low, 0, 0),
+		"hand_l": Vector3(0.35, high + 0.595, 0.06), "hand_r": Vector3(-0.35, high + 0.595, 0.06)}, true).merged(more, true)
+
+
+static func _with(pose: Dictionary, more: Dictionary) -> Dictionary:
+	return pose.merged(more, true)
+
+
+func _sandal(name: String, top: Color, strap: Color, size: float) -> Node3D:
+	var holder := Node3D.new()
+	stage.add_child(holder)
+	Props.sandal(holder, top, strap, strap)
+	holder.scale = Vector3.ONE * size
+	things[name] = holder
+	return holder
+
+
+func _three() -> void:
+	_sandal("red", Color("e9e0cc"), Color("d94a36"), SIZE)
+	_sandal("green", Color("e9e0cc"), Color("3d9a52"), SIZE)
+	_sandal("blue", Color("e9e0cc"), Color("2a78c8"), SIZE)
+
+
+## Where each sandal of the finished stack stands: red, green, blue.
+static func _slot(i: int) -> Transform3D:
+	var full := Fx.stack_pose(i, true)
+	var share := SIZE / Fx.STACK_SIZE
+	return Transform3D(full.basis.scaled(Vector3.ONE * share), full.origin * share)
+
+
+func _stand(at := Vector3.ZERO) -> void:
+	for i in 3:
+		things[["red", "green", "blue"][i]].transform = _slot(i).translated(at)
+
+
+## The light the children have on their faces from the camera's side.
+func _bounce(energy: float, along: Vector3) -> void:
+	fill.light_energy = energy
+	fill.basis = Basis.looking_at(along)
+
+
+func _five() -> void:
+	_cast("jagoan", Vector3(-0.60, 0, -0.10), -14)
+	_cast("cepol", Vector3(0.66, 0, -0.22), 204)
+	_cast("jilbab", Vector3(-0.36, 0, -0.92), -72)
+	_cast("klimis", Vector3(0.34, 0, -0.98), -106)
+	_cast("lurus", Vector3(1.30, 0, -0.72), 200)
+
+
+## Lying flat at `at`, pointing `yaw` degrees round from +X.
+static func _flat(at: Vector3, yaw: float, size: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)).scaled(Vector3.ONE * size), at)
+
+
+## Thrown up at `s` = 0, tumbling, landing flat with one hop and a slide.
+static func _thrown(from: Transform3D, v: Vector3, axis: Vector3, rate: float, size: float, s: float) -> Transform3D:
+	if s <= 0.0:
+		return from
+	var floor_at := 0.024 * size
+	var land := (v.y + sqrt(v.y * v.y + 2.0 * 9.8 * (from.origin.y - floor_at))) / 9.8
+	var start := from.basis.orthonormalized()
+	var ahead := (Basis(axis.normalized(), rate * land) * start).x
+	var flat := Basis(Vector3.UP, atan2(-ahead.z, ahead.x))
+	var u := minf(s, land)
+	var at := from.origin + v * u - Vector3(0, 4.9 * u * u, 0)
+	var turn := Basis(axis.normalized(), rate * u) * start
+	turn = turn.orthonormalized().slerp(flat, E.span(s, land * 0.80, land * 1.02))
+	if s > land:
+		var after := s - land
+		at = from.origin + Vector3(v.x, 0, v.z) * (land + 0.21 * (1.0 - exp(-after * 4.0)))
+		at.y = floor_at + maxf(0.0, 1.1 * after - 4.9 * after * after)
+		turn = Basis(Vector3.UP, 0.7 * (1.0 - exp(-after * 5.0))) * Basis(flat.x, E.ring(s, land, 0.25, 18.0, 7.0)) * flat
+	return Transform3D(turn.scaled_local(Vector3.ONE * size), at)
+
+
+func _make_puffs(count: int) -> void:
+	var quad := QuadMesh.new()
+	var shader := Shader.new()
+	shader.code = PUFF
+	for i in count:
+		var puff := MeshInstance3D.new()
+		puff.mesh = quad
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("own", fposmod(i * 0.618, 1.0))
+		puff.material_override = mat
+		stage.add_child(puff)
+		puffs.append(puff)
+
+
+func _puff(i: int, at: Vector3, size: float, fade: float) -> void:
+	puffs[i].visible = fade > 0.003 and size > 0.001
+	puffs[i].transform = Transform3D(Basis.from_scale(Vector3.ONE * maxf(size, 0.001)), at)
+	(puffs[i].material_override as ShaderMaterial).set_shader_parameter("fade", fade)
+
+
+## A small cloud from a foot or a landing, `age` seconds old.
+func _kick_up(i: int, at: Vector3, age: float, size: float) -> void:
+	var u := clampf(age / 0.7, 0.0, 1.0)
+	_puff(i, at + Vector3(0, 0.05 + 0.13 * E.curve(u, "out"), 0) * size * 2.0, size * (0.5 + E.curve(u, "out")), 0.0 if age < 0.0 else 0.5 * (1.0 - u))
+
+
+func _hand_held(t: float, size: float) -> Vector3:
+	return Vector3(sin(t * 1.9) + sin(t * 3.1 + 1.0) * 0.5, sin(t * 2.3 + 2.0) + sin(t * 3.7) * 0.4, 0.0) * size
+
+
+## Puts somebody on a smooth line through marks of [time, place], facing the way
+## they go unless `yaw` says otherwise. Gives how far they have come.
+func _go(who: String, t: float, marks: Array, yaw = null) -> float:
+	var kid: Actor = actors[who]
+	kid.position = E.path(t, marks)
+	var way := E.path(t + 0.07, marks) - E.path(t - 0.07, marks)
+	if yaw == null:
+		if Vector2(way.x, way.z).length() > 0.02:
+			kid.rotation.y = atan2(-way.z, way.x)
+	else:
+		kid.rotation.y = deg_to_rad(yaw)
+	return _far(who, t, marks)
+
+
+var _lines := {}
+
+func _far(who: String, t: float, marks: Array) -> float:
+	var from: float = marks[0][0] - 0.6
+	if not _lines.has(who):
+		var sums := PackedFloat32Array([0.0])
+		var was := E.path(from, marks)
+		for i in 600:
+			var now := E.path(from + (i + 1) / 60.0, marks)
+			sums.append(sums[-1] + Vector2(now.x - was.x, now.z - was.z).length())
+			was = now
+		_lines[who] = sums
+	var at := clampf((t - from) * 60.0, 0.0, 599.0)
+	return lerpf(_lines[who][int(at)], _lines[who][int(at) + 1], fposmod(at, 1.0))
+
+
+## Dust from the heels of somebody running along `marks`, in puffs first to first + 3.
+func _heels(who: String, t: float, marks: Array, first: int, size := 0.16, start := -9.0, round := RUN) -> void:
+	var shown := 0
+	var gone := _far(who, t, marks)
+	var back := 0.0
+	while back < 0.7 and shown < 4:
+		back += 1.0 / 60.0
+		var before := _far(who, t - back, marks)
+		if floorf(before / (round / 2.0)) < floorf(gone / (round / 2.0)):
+			var at := E.path(t - back, marks)
+			var n := int(floorf(gone / (round / 2.0)))
+			if t - back > start and at.y < 0.05:
+				_kick_up(first + n % 4, at, back, size)
+				shown += 1
+			gone = before
+
+
+## A ribbon of light behind something thrown: `at` gives its place at a time.
+func _ribbon(name: String, at: Callable, t: float, long := 0.10, wide := 0.05, bright := 0.30) -> void:
+	if not things.has(name):
+		var made := MeshInstance3D.new()
+		made.mesh = ImmediateMesh.new()
+		var glow := ShaderMaterial.new()
+		glow.shader = Shader.new()
+		glow.shader.code = STREAK
+		made.material_override = glow
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stage.add_child(made)
+		things[name] = made
+	var mesh: ImmediateMesh = things[name].mesh
+	mesh.clear_surfaces()
+	if bright <= 0.0:
+		return
+	var eye := camera.global_position
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 15:
+		var k := i / 14.0
+		var here: Vector3 = at.call(t - long * k)
+		var along: Vector3 = at.call(t - long * k + 0.004) - here
+		var side := along.cross(eye - here).normalized() * wide * pow(1.0 - k, 0.8)
+		for edge in [-1.0, 1.0]:
+			mesh.surface_set_color(Color(0.60, 0.78, 1.0, bright * pow(1.0 - k, 1.5)))
+			mesh.surface_add_vertex(here + side * edge)
+	mesh.surface_end()
+
+
+## The flash where something hits, `age` seconds old.
+func _flash(name: String, where: Vector3, age: float, size := 1.0) -> void:
+	_ribbon(name, func(_t: float) -> Vector3: return Vector3.ZERO, 0.0, 0.0, 0.0, 0.0)
+	if age < 0.0 or age > 0.16:
+		return
+	var mesh: ImmediateMesh = things[name].mesh
+	var u := age / 0.16
+	var at := where + (camera.global_position - where).normalized() * 0.25
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 13:
+		var a := i * TAU / 13.0 + 0.2
+		var ray := camera.global_basis * Vector3(cos(a), sin(a), 0)
+		var side := camera.global_basis * Vector3(-sin(a), cos(a), 0)
+		var long := (0.22 + 0.26 * fposmod(i * 0.618, 1.0)) * (0.5 + u) * size
+		for point in [side * 0.036 * size, side * -0.036 * size, ray * long]:
+			mesh.surface_set_color(Color(1.0, 0.72, 0.36, 0.0 if point == ray * long else 0.75 * (1.0 - u)))
+			mesh.surface_add_vertex(at + point)
+	mesh.surface_end()
+
+
+## Somebody's own sandal in a hand, held by the heel as the game does it.
+func _grip(who: String, name: String, side := "r") -> Dictionary:
+	return actors[who].hold(things[name], side, Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)).scaled_local(Vector3.ONE * SIZE), Vector3(0, 0.055, 0.030)))
+
+
+func _blue_sandal(name: String) -> Node3D:
+	return _sandal(name, Color("9fd0f2"), Color("2f6fd1"), SIZE)
+
+
+func _hen(name: String) -> void:
+	var hen := Hen.new()
+	stage.add_child(hen)
+	things[name] = hen
+
+
+## One dip and rise for every time in `marks`.
+static func _pecks(t: float, marks: Array, long := 0.16) -> float:
+	var out := 0.0
+	for at in marks:
+		out = maxf(out, 1.0 - absf(t - at) / long)
+	return E.curve(clampf(out, 0.0, 1.0), "smooth")
+
+
+## Quick turns of a bird's head: marks of [time, radians].
+static func _darts(t: float, marks: Array) -> float:
+	var out: float = marks[0][1]
+	for i in range(1, marks.size()):
+		out = lerpf(out, marks[i][1], E.span(t, marks[i][0], marks[i][0] + 0.07))
+	return out
+
+
+## Feathers shaken loose, drifting down from `at`.
+func _make_feathers(name: String, count: int) -> void:
+	var out := []
+	for i in count:
+		var k := MeshKit.new()
+		k.leaf(Vector3(-0.03, 0, 0), Vector3(1, 0, 0), Vector3.UP, 0.07, 0.024, Color("a4502a").lerp(Color("e0a060"), fposmod(i * 0.618, 1.0)), 0.35, 0.0)
+		out.append(k.node(stage, 0.0012))
+	things[name] = out
+
+
+func _feathers(name: String, at: Vector3, age: float, way := Vector3.ZERO) -> void:
+	for i in things[name].size():
+		var node: Node3D = things[name][i]
+		var a: float = i * 2.4
+		var s := maxf(age - 0.02 * i, 0.0)
+		node.visible = s > 0.0
+		var out := (Vector3(cos(a), 0.9 + 0.5 * fposmod(i * 0.38, 1.0), sin(a)) * 0.55 + way * 0.35) * (1.0 - exp(-s * 3.5))
+		var sway := Vector3(sin(s * 4.0 + a), 0, cos(s * 3.4 + a)) * 0.09 * minf(s, 1.0)
+		node.position = at + out + sway + Vector3(0, -0.34 * maxf(0.0, s - 0.15), 0)
+		node.position.y = maxf(node.position.y, 0.012)
+		node.rotation = Vector3(sin(s * 4.0 + a) * 0.9, a + s * 1.5, cos(s * 3.4 + a) * 0.8)
+
+
+## Clods of earth: made once, thrown up from `at`, `s` seconds after.
+func _make_clods(name: String, count: int, speed := 1.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = count
+	var clods := []
+	for i in count:
+		var clod := MeshKit.new()
+		Props.rock(clod, rng.randf_range(0.006, 0.020), Color("8a5a38").darkened(rng.randf() * 0.3))
+		var a := rng.randf() * TAU
+		clods.append([clod.node(stage, 0.0012), Vector3(cos(a) * rng.randf_range(0.4, 1.8), rng.randf_range(1.2, 3.6), sin(a) * rng.randf_range(0.4, 1.8)) * speed, rng.randf() * TAU])
+	things[name] = clods
+
+
+func _clods(name: String, at: Vector3, s: float, way := Vector3.ZERO) -> void:
+	for clod in things[name]:
+		var v: Vector3 = clod[1] + way
+		var fell := (v.y + sqrt(v.y * v.y + 0.98)) / 9.8
+		var flown := minf(s, fell)
+		clod[0].visible = s > 0.0
+		clod[0].position = Vector3(at.x + v.x * flown, maxf(0.05 + v.y * s - 4.9 * s * s, 0.004), at.z + v.z * flown)
+		clod[0].rotation = Vector3(clod[2] + flown * 9.0, clod[2], flown * 7.0)
+
+
+## A burst of dust over `at`: puffs first to first + count.
+func _burst(at: Vector3, age: float, s: float, first: int, count: int, size := 1.0, stay := 2.2) -> void:
+	var u := 1.0 - exp(-s * 4.2)
+	var gone: float = 1.0 - E.span(age, stay * 0.35, stay)
+	for i in count:
+		var a := i * 2.39996
+		var share := fposmod(i * 0.618, 1.0)
+		var far := (0.30 + 0.62 * share) * u * size
+		var tall := (0.08 + 0.42 * fposmod(i * 0.382, 1.0) * u * (1.0 - share * 0.6)) * size
+		_puff(first + i, at + Vector3(cos(a) * far * 1.2, tall, sin(a) * far) + Vector3(0.10, 0.03, 0) * maxf(0.0, age),
+			(0.10 + 0.42 * u * (0.7 + 0.5 * fposmod(i * 0.77, 1.0))) * size, 0.0 if age < 0.0 else 0.38 * gone * E.span(age, 0.0, 0.05))
+
+
+## Runs somebody along `marks` from `start` on, on top of which `over` is laid.
+func _run(who: String, t: float, marks: Array, mood: String, over := {}, weight := 1.0, yaw = null) -> float:
+	var kid: Actor = actors[who]
+	var gone := _go(who, t, marks, yaw)
+	kid.play("run", gone / RUN * 0.667 + CASTING.find(who) * 0.21)
+	kid.puppet.pose = over
+	kid.puppet.weight = weight
+	kid.face(mood)
+	return gone
+
+
+const CASTING := ["jagoan", "cepol", "jilbab", "lurus", "klimis", "ketua", "cepak", "bob", "kepang", "jambul"]
+
+
+## Arms in the air and waving, for somebody running for dear life.
+static func _flail(t: float, off := 0.0) -> Dictionary:
+	var a := sin(t * 17.0 + off)
+	var b := sin(t * 17.0 + off + 2.1)
+	return {"spine": Vector3(-0.08, 0, 0), "head": Vector3(-0.16, 0.12 * a, 0.08 * b), "hand_l": Vector3(0.36 + 0.05 * a, 1.17 + 0.07 * b, 0.10 + 0.08 * a), "hand_r": Vector3(-0.36 + 0.05 * b, 1.17 + 0.07 * a, 0.10 + 0.08 * b),
+		"elbow_l": Vector3(1.0, -0.5, -0.2), "elbow_r": Vector3(-1.0, -0.5, -0.2), "fingers_l": Vector3.ZERO, "fingers_r": Vector3.ZERO, "curl_l": 0.05, "curl_r": 0.05}
+
+
+## An arm drawn back over the shoulder with a sandal in it.
+static func _aimed(t: float, off := 0.0) -> Dictionary:
+	return {"spine": Vector3.ZERO, "hand_r": Vector3(-0.34, 1.16 + 0.03 * sin(t * 17.0 + off), -0.06), "elbow_r": Vector3(-1.0, -0.3, 0.1), "fingers_r": Vector3(-0.1, 0.8, -0.6), "palm_r": Vector3(0.2, 0.6, 0.8), "curl_r": 0.6}
+
+
+## The world's own time at `t`, smooth through marks of [time, world time].
+static func _clock(t: float, marks: Array) -> float:
+	var line := []
+	for mark in marks:
+		line.append([mark[0], Vector3(mark[1], 0, 0)])
+	return E.path(t, line).x
+
+
+var _left := {}  # how each thrown thing lay in the hand as it left
+
+## In a hand until `leave`, then through the air to `to` at `arrive` and on past it.
+## Gives where it is.
+func _fly(name: String, grip: Dictionary, t: float, leave: float, arrive: float, to: Vector3, high := 0.25, rate := 15.0, bright := 0.30) -> Vector3:
+	var thing: Node3D = things[name]
+	grip.on = t < leave
+	if t < leave:
+		_left.erase(name)
+		_ribbon(name + "_trail", func(_t: float) -> Vector3: return Vector3.ZERO, t, 0.0, 0.0, 0.0)
+		return thing.global_position
+	if not _left.has(name):
+		_left[name] = thing.global_transform
+	var from: Transform3D = _left[name]
+	var line := func(when: float) -> Vector3:
+		var u: float = maxf(when - leave, 0.0) / (arrive - leave)
+		return from.origin.lerp(to, u) + Vector3(0, 4.0 * high * u * (1.0 - u), 0)
+	var s := t - leave
+	var along := (to - from.origin) * Vector3(1, 0, 1)
+	var level := Basis(Vector3.UP, atan2(-along.z, along.x)) * Basis(Vector3.RIGHT, 0.22)
+	var lying := from.basis.orthonormalized().slerp(level, E.span(s, 0.0, 0.10))
+	thing.global_transform = Transform3D((Basis(Vector3.UP, rate * s) * lying).scaled_local(Vector3.ONE * SIZE), line.call(t))
+	_ribbon(name + "_trail", line, t, minf(0.10, s), 0.05, bright)
+	return thing.global_position
+
+
+## Caught: from the air into the hand of `grip` as from `when`.
+func _caught(name: String, grip: Dictionary, t: float, when: float) -> void:
+	if t < when:
+		grip.on = false
+		grip.from = null
+		return
+	if grip.from == null:
+		grip.from = things[name].global_transform
+	grip.on = true
+	grip.share = E.span(t, when, when + 0.07)
+	_ribbon(name + "_trail", func(_t: float) -> Vector3: return Vector3.ZERO, t, 0.0, 0.0, 0.0)
+
+
+var _seen := {}
+
+## With FILM_CHECK set nothing is drawn: anything that jumps from one picture to
+## the next is named instead.
+func _check(t: float) -> void:
+	var now := {}
+	for who in actors:
+		var kid: Actor = actors[who]
+		kid.wanted = ["pelvis", "head", "hand_l", "hand_r", "foot_l", "foot_r"]
+		for bone in kid.places:
+			now[who + "." + bone] = kid.places[bone]
+	for name in things:
+		if things[name] is Node3D and things[name].visible and not name.ends_with("trail"):
+			now[name] = things[name].global_position
+	for key in now:
+		var was: Array = _seen.get(key, [])
+		if was.size() == 2 and t > 0.0:
+			var jerk: float = (now[key] - was[1] * 2.0 + was[0]).length()
+			if jerk > 0.09:
+				print("JUMP %.3f %s %.2f" % [t, key, jerk])
+		if key.contains(".foot") and now[key].y < 0.005 and t >= 0.0:
+			print("UNDER %.3f %s %.2f" % [t, key, now[key].y])
+		_seen[key] = [was[-1], now[key]] if was else [now[key]]
