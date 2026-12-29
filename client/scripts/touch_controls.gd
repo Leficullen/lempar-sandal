@@ -247,6 +247,9 @@ func _draw_button(button: String) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size_of, Color("fff6e2"))
 	if button == "throw":
 		_draw_aim(centre, radius)
+	elif button == "build" and arranging:
+		draw_string(_font, centre + Vector2(-radius, radius * 0.45), "dan PEGANG", HORIZONTAL_ALIGNMENT_CENTER,
+			radius * 2.0, int(radius * 0.21), Color("fff6e2"))
 
 
 func _draw_aim(centre: Vector2, radius: float) -> void:

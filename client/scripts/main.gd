@@ -1365,8 +1365,8 @@ func _draw(delta: float) -> void:
 		kid.animate(delta, p, celebrate, mood, charge if i == you else -1.0)
 		if gripping >= 0 or caught >= 0:
 			kid.head_look.target = kids[gripping if gripping >= 0 else caught]
-	held_marks.show_holds(holds, kids, camera, delta)
 	var me := kids[you]
+	held_marks.show_holds(holds, kids, camera, delta, camera.unproject_position(me.position + Vector3(0, 1.85, 0)))
 	you_ring.position = me.position
 	var mine: Dictionary = state.players[you]
 	var cool: float = mine.get("dodgeCool", 0.0) if state.phase == "chase" and mine.alive else 0.0

@@ -427,10 +427,10 @@ func _update_dodge(shown: bool, holding: bool, cool: float) -> void:
 	else:
 		_dodge_title.text = "TUNGGU %.1f dtk" % cool
 	_dodge_bar.value = 1.0 - clampf(cool / dodge_cooldown, 0.0, 1.0)
+	var fill: StyleBoxFlat = _dodge_bar.get_theme_stylebox("fill")
+	fill.bg_color = Color("7ed957") if ready else Ui.PAPER_DARK
 	if ready != _dodge_ready:
 		_dodge_ready = ready
-		var fill: StyleBoxFlat = _dodge_bar.get_theme_stylebox("fill")
-		fill.bg_color = Color("7ed957") if ready else Ui.PAPER_DARK
 		if ready:  # a small bounce, noticed from the corner of the eye
 			_dodge_card.pivot_offset = _dodge_card.size / 2.0
 			var tween := _dodge_card.create_tween()

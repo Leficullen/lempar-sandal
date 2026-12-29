@@ -11,6 +11,7 @@ var _rings := {}  # the held child's number -> MeshInstance3D
 var _grips := {}  # the same -> Node3D, where the hands are
 var _list: Array = []  # [the held child, share of the time left]
 var _camera: Camera3D
+var _marker := Vector2.INF  # where your own "KAMU" marker points
 var _over := Control.new()  # under the HUD's layer, over the field
 var _clock := 0.0
 
@@ -31,10 +32,12 @@ func grip(held: int) -> Node3D:
 
 
 ## `holds` is [held child, grabber's number, held child's number, share of the
-## hold's time left] for every hold there is.
-func show_holds(holds: Array, kids: Array, camera: Camera3D, delta: float) -> void:
+## hold's time left] for every hold there is. `marker` is where the "KAMU" marker
+## points on screen, which a tag keeps above.
+func show_holds(holds: Array, kids: Array, camera: Camera3D, delta: float, marker := Vector2.INF) -> void:
 	_clock += delta
 	_camera = camera
+	_marker = marker
 	_list.clear()
 	var seen := {}
 	for hold in holds:
@@ -81,13 +84,15 @@ func _paint() -> void:
 		# Drawn to the children's size on this screen.
 		var k := head.distance_to(_camera.unproject_position(top - Vector3.UP * 0.6)) / 46.0
 		k = clampf(k, 0.55, 1.5)
-		_tag(head, k, one[1])
+		_tag(head, maxf(k, 0.9), one[1])  # the words stay readable on a phone
 		_sweat(head, k)
 		_tugs(_camera.unproject_position(one[2].position), k)
 
 
 func _tag(head: Vector2, k: float, left: float) -> void:
 	var at := head + Vector2(0, -20) * k
+	if absf(_marker.x - at.x) < 66.0 * k + 45.0 and at.y > _marker.y - 82.0 and at.y - 42.0 * k < _marker.y:
+		at.y = _marker.y - 82.0  # above your marker, not under it
 	var box := Rect2(at + Vector2(-64, -42) * k, Vector2(128, 42) * k)
 	_over.draw_style_box(Ui.box(TAG, int(12 * k), int(3 * k), int(4 * k)), box)
 	_over.draw_colored_polygon(PackedVector2Array([at + Vector2(-8, -2) * k, at + Vector2(8, -2) * k,
