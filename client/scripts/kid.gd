@@ -41,9 +41,12 @@ const LONG_SLEEVED := ["HomeVeil", "SchoolVeil", "Campus", "GuestVeil"]
 const LONG_LEGGED := ["HomeVeil", "Campus", "Guest", "GuestVeil"]
 const PARTS := 5  # at most, in one mesh; as in toon.gdshader
 const OVERLAY := 4  # the place of a face among the pictures
-## The strip the hairstyles take their colours from: hair, hair ties, the peci
-## and the lighter streaks, in the order of scripts/make_character.py.
-const HAIR_SWATCHES := [Color("231e22"), Color("e05568"), Color("1f1f26"), Color("5b515c")]
+## The strip the hairstyles take their colours from, in the order of
+## scripts/hair.py: hair, hair ties, the peci and the lighter streaks, then the
+## short sides fading from hair to skin (as at the model's own skin colour).
+const HAIR_SWATCHES := [Color("30262e"), Color("e05568"), Color("2a2832"), Color("66535f"), Color("30262e"),
+	Color("5c4c4c"), Color("806860"), Color("a47866"), Color("cc7a50")]
+const FADE := 4  # where the fade begins in HAIR_SWATCHES
 const RUN_SPEED := 4.6  # metres a second, as an attacker runs
 ## Movements played once: how long each lasts, and how much of it still plays
 ## when the child is already running again.
@@ -223,6 +226,17 @@ static func _strip(colours: Array) -> ImageTexture:
 	return _strips[key]
 
 
+## HAIR_SWATCHES for skin this light: the far end of the fade is the skin, and
+## the steps before it follow it part of the way.
+static func _hair_colours(skin: float) -> Array:
+	var out := HAIR_SWATCHES.duplicate()
+	for i in range(FADE + 1, out.size()):
+		var light := lerpf(1.0, skin, float(i - FADE) / (out.size() - 1 - FADE))
+		var colour: Color = out[i]
+		out[i] = Color(colour.r * light, colour.g * light, colour.b * light)
+	return out
+
+
 ## The cartoon material of a joined mesh, its parts coloured for this child.
 func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: int, outfit: String) -> ShaderMaterial:
 	var tints := PackedColorArray()
@@ -268,7 +282,7 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 				cut = 0.5
 			"hair":
 				tint = Color.WHITE
-				texture = _strip(HAIR_SWATCHES)
+				texture = _strip(_hair_colours(look.skin))
 			"jilbab":
 				if look.has("chosen") and place in HOME:
 					tint = VEILS[3]
@@ -303,7 +317,9 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 			tint.a = 0.0  # left out, so that no elbow or knee comes through
 		tints[i] = tint
 		looks[i] = Vector4(softness, fill, shaded, cut)
-		widths[i] = OUTLINE_WIDTH if part in OUTLINED and not covered else 0.0
+		# Hair is drawn with a finer line, so that its locks keep their shape.
+		var width := OUTLINE_WIDTH * (0.65 if part == "hair" else 1.0)
+		widths[i] = width if part in OUTLINED and not covered else 0.0
 	toon.set_shader_parameter("tints", tints)
 	toon.set_shader_parameter("looks", looks)
 	toon.set_shader_parameter("pictures", pictures)

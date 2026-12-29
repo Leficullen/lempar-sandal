@@ -366,7 +366,7 @@ def make_jilbab(kit, rig, mat, shirt):
 
     def face_edge(a):  # open over the face, closed under the chin and behind
         a = abs(a)
-        return 0.80 * max(0.0, 1 - (a / 80.0) ** 2.6) ** 0.55
+        return 0.80 * max(0.0, 1 - (a / 74.0) ** 2.6) ** 0.55
 
     n = 96
     verts, weights = [], []
@@ -376,12 +376,14 @@ def make_jilbab(kit, rig, mat, shirt):
             signed = angle if angle <= 180 else angle - 360
             low = face_edge(signed)
             f = low + (1 - low) * (r / 16) ** 1.2
-            verts.append(skull(f, signed, 0.026 + 0.006 * (1 - f)) + kit.HEAD_SHIFT)
+            # close round the face, standing off over the hair behind it
+            off = 0.006 + (0.020 + 0.006 * (1 - f)) * min(1.0, r / 16 * 3.0)
+            verts.append(skull(f, signed, off) + kit.HEAD_SHIFT)
             weights.append({"head": 1.0})
     faces = grid_faces(17, n)
     start = len(verts)
     # The drape: from inside the head part out over the shoulders, chest and back.
-    drape = ((CHIN + 0.062, 0.092, 0.055, 0.110, 1.0, 0.0), (CHIN + 0.020, 0.092, 0.078, 0.104, 0.7, 0.3),
+    drape = ((CHIN + 0.062, 0.080, 0.020, 0.110, 1.0, 0.0), (CHIN + 0.020, 0.088, 0.052, 0.104, 0.7, 0.3),
              (neck - 0.005, 0.122, 0.110, 0.112, 0.15, 0.85), (neck - 0.030, 0.158, 0.122, 0.136, 0.0, 1.0),
              (neck - 0.055, 0.178, 0.128, 0.150, 0.0, 1.0),
              (neck - 0.105, 0.176, 0.134, 0.160, 0.0, 1.0))
@@ -412,7 +414,11 @@ def make_jilbab(kit, rig, mat, shirt):
                     w[bone] = w.get(bone, 0.0) + chest * value / 15
             weights.append(w)
     faces += [tuple(v + start for v in f) for f in grid_faces(len(drape), n)]
-    return mesh_object("Hair_jilbab", rig, verts, faces, mat, weights)
+    obj = mesh_object("Hair_jilbab", rig, verts, faces, mat, weights)
+    for v in obj.data.vertices[n * 5:n * 17]:  # fuller beside the cheeks
+        if v.co.z < 1.24 and abs(v.co.x) > 0.075:
+            v.co.x *= 1.0 + 0.085 * max(0.0, 1 - abs(v.co.z - 1.17) / 0.075)
+    return obj
 
 
 def add(kit, body, rig, meshes):
