@@ -111,3 +111,30 @@ func TestGrabKeepsWhatWasRebuilt(t *testing.T) {
 		t.Fatalf("held by %d, building %v, progress %v after %v", a.HeldBy, a.Building, m.Progress, done)
 	}
 }
+
+// A held child's browser guesses their movement without knowing where the
+// grabber is, so the guess may run a little ahead of the arm, but not far.
+func TestPredictorWhileHeld(t *testing.T) {
+	m := grabbed(t)
+	a := m.Players[1]
+	away := Input{MX: 1}
+	for range 5 { // the arm reaches full stretch
+		m.Step(map[int]Input{1: away})
+	}
+	p := NewPredictor(m.Cfg)
+	seq := p.Record(Input{}, 1)
+	p.Correct(Correction{You: *a, Phase: m.Phase, AttackTeam: m.AttackTeam, Holder: m.Sandal.Holder, Seq: seq, Ran: 1, Tick: m.Tick})
+	const latency = 6 // ticks, a slow connection
+	p.Record(away, latency)
+	for range latency {
+		m.Step(map[int]Input{1: away})
+	}
+	got, _, ok := p.Predict()
+	if off := math.Hypot(got.X-a.X, got.Z-a.Z); !ok || off > 0.25 {
+		t.Errorf("guess is %v m from the server", off)
+	}
+	p.Record(Input{Dodge: true, MX: 1}, 1)
+	if got, _, _ = p.Predict(); got.held() || !got.Dodging {
+		t.Errorf("dodge did not break free in the guess: %+v", got)
+	}
+}
