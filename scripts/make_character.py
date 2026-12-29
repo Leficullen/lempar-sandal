@@ -310,6 +310,29 @@ def make_print(shirt, rig, folder):
     return copy
 
 
+def round_hands(body, rig):
+    """Hands a little bigger and smoother: thin fingers look like claws from
+    where the match is watched."""
+    names = {g.index: g.name for g in body.vertex_groups}
+    starts = ("hand_", "index_", "middle_", "ring_", "pinky_", "thumb_")
+    held = [sum(g.weight for g in v.groups if names[g.group].startswith(starts)) for v in body.data.vertices]
+    for v, weight in zip(body.data.vertices, held):
+        if weight > 0.05:
+            wrist = rig.data.bones["hand_" + ("l" if v.co.x > 0 else "r")].head_local
+            v.co = v.co.lerp(wrist + (v.co - wrist) * 1.08, min(1.0, weight))
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    mesh.verts.ensure_lookup_table()
+    picked = [mesh.verts[i] for i, weight in enumerate(held) if weight > 0.5]
+    for _ in range(2):
+        bmesh.ops.smooth_vert(mesh, verts=picked, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    mesh.normal_update()
+    for v, move in [(v, v.normal * 0.0012) for v in picked]:  # what smoothing took
+        v.co += move
+    mesh.to_mesh(body.data)
+    mesh.free()
+
+
 def dress(kit, body, rig, suit, folder):
     bake_shape(body)
     inside = body.vertex_groups["body"].index
@@ -320,6 +343,7 @@ def dress(kit, body, rig, suit, folder):
     fitted = make_fitted(suit, rig)
     slim([body, *fitted], rig)
     skin.shape(body, rig)
+    round_hands(body, rig)
 
     # The clothes are hung on the whole body; what they hide of it goes afterwards.
     shorts = clothes.make_bottoms("Shorts", rig, body)
@@ -939,7 +963,7 @@ def animate(rig):
 
     # Hands hang open; only the throwing hand keeps a grip.
     grip = fingers
-    fingers = {n: Quaternion().slerp(q, 0.45) for n, q in fingers.items()}
+    fingers = {n: Quaternion().slerp(q, 0.26) for n, q in fingers.items()}
     holding = {n: (grip[n] if n.endswith("_r") else q) for n, q in fingers.items()}
     for deltas, _ in clips["idle"]:
         for bone in target.bones:

@@ -350,6 +350,12 @@ def to_neck(x, y, z):
     return (np.hypot(x / 0.080, along / 0.062) - 1) * 0.070
 
 
+def ramp(value, low, high):
+    """0 below `low`, 1 above `high`, smoothly between."""
+    t = max(0.0, min(1.0, (value - low) / (high - low)))
+    return t * t * (3 - 2 * t)
+
+
 def sewn(first, hems, hold=0.35):
     """A sewn hem keeps its shape better than the cloth above it. Each has a place,
     the way out of it and the side it is on (0 for both)."""
@@ -409,7 +415,23 @@ def make_shirt(name, rig, stand, shorts, long=False):
     pinned = np.clip(1.4 - to_neck(*first.T) / 0.05, 0, 1) * (first[:, 2] > 0.93)
     hems = [(Vector((0, 0, HEM)), Vector((0, 0, -1)), 0)] + [(at, way, 1 if side == "l" else -1) for at, way, side in ends]
     hang(obj, [stand, shorts], np.maximum(pinned, sewn(first, hems)), 6.0)
-    return finish(obj, first, rig, stand)
+
+    def close(p, w):  # only the sleeve lifts with the arm, or a raised arm grows a wing
+        side = "l" if p.x > 0 else "r"
+        shoulder, elbow = [rig.data.bones[b + side].head_local for b in ("upperarm_", "lowerarm_")]
+        axis = (elbow - shoulder).normalized()
+        along = (p - shoulder).dot(axis)
+        off = (p - shoulder - axis * along).length
+        # Far from the arm's line, or above the joint, is the body of the shirt.
+        body = max(ramp(off, 0.052, 0.090), 0.7 * ramp(-along, -0.015, 0.035))
+        out = dict(w)
+        moved = out.pop("upperarm_" + side, 0.0) * body
+        out["upperarm_" + side] = w.get("upperarm_" + side, 0.0) - moved
+        out["spine_03"] = out.get("spine_03", 0.0) + moved * 0.45
+        out["clavicle_" + side] = out.get("clavicle_" + side, 0.0) + moved * 0.55
+        return out
+
+    return finish(obj, first, rig, stand, close)
 
 
 def make_bottoms(name, rig, stand, long=False):
