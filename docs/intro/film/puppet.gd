@@ -6,6 +6,7 @@ extends SkeletonModifier3D
 ##   pelvis, tilt, spine, head      a place, then turns (X nods, Y looks left)
 ##   hand_, elbow_, foot_, knee_    where the wrist and ankle go; which way it bends
 ##   fingers_, palm_, curl_         which way a hand points and faces; 1 for a fist
+##   shape_                         one of the shapes in hand.gd, instead of curl_
 ##   toe_                           how a foot is turned
 ##
 ##   firm                           true to start from standing straight, not the movement
@@ -13,8 +14,7 @@ extends SkeletonModifier3D
 ## Hands stay out of the head and the body and wrists bend no further than a
 ## wrist does, whatever the pose asks; "touch" lets a hand lie against them.
 
-const FINGERS := ["index", "middle", "ring", "pinky"]
-const CURL := [1.25, 1.45, 0.95]
+const Hand := preload("hand.gd")
 
 const HEAD := Vector3(0, 1.20, 0.0)  # the middle of the skull, at rest
 const NAPE := Vector3(0, 1.15, -0.05)  # where long hair hangs from
@@ -122,47 +122,46 @@ func _hair(s: Skeleton3D) -> void:
 
 func _hand(s: Skeleton3D, side: String) -> void:
 	var h := s.find_bone("hand_" + side)
+	var l := s.find_bone("lowerarm_" + side)
 	var g := s.get_bone_global_pose(h)
 	var fingers: Vector3 = pose.get("fingers_" + side, Vector3.ZERO)
 	var palm: Vector3 = pose.get("palm_" + side, Vector3.ZERO)
 	var sure := minf(1.0, minf(fingers.length(), palm.length()))
-	if pose.has("hand_" + side) and sure < 0.99:  # told nothing, it carries on straight from the arm
-		var on := (g.origin - s.get_bone_global_pose(s.find_bone("lowerarm_" + side)).origin).normalized()
-		g.basis = Basis(Quaternion(g.basis.y.normalized(), g.basis.y.normalized().slerp(on, 0.85))) * g.basis
+	var arm := s.get_bone_global_pose(l)
+	var straight := arm.basis * (s.get_bone_global_rest(l).basis.inverse() * s.get_bone_global_rest(h).basis)
+	if pose.has("hand_" + side) and sure < 0.99:  # told nothing, it carries on from the arm
+		g.basis = Basis(g.basis.get_rotation_quaternion().slerp(straight.get_rotation_quaternion(), 0.85))
 		s.set_bone_global_pose(h, g)
 	if sure > 0.01:
-		var y := fingers.normalized()
-		var z := (palm - y * palm.dot(y)).normalized()
-		var now := g.basis.get_rotation_quaternion()
-		g.basis = Basis(now.slerp(Basis(y.cross(z), y, z).get_rotation_quaternion(), sure))
-		var arm := (g.origin - s.get_bone_global_pose(s.find_bone("lowerarm_" + side)).origin).normalized()
-		var bent := arm.angle_to(g.basis.y)
+		var own := Hand.palm(s, side)
+		var to := Hand.frame(fingers, palm) * Hand.frame(own[1], own[2]).inverse()
+		g.basis = Basis(g.basis.get_rotation_quaternion().slerp(to.get_rotation_quaternion(), sure))
+		var on := (g.origin - arm.origin).normalized()
+		var ahead := (g.basis * own[1]).normalized()
+		var bent := on.angle_to(ahead)
 		if bent > WRIST:
-			g.basis = Basis(Quaternion(g.basis.y.normalized(), arm.slerp(g.basis.y.normalized(), WRIST / bent))) * g.basis
+			g.basis = Basis(Quaternion(ahead, on.slerp(ahead, WRIST / bent))) * g.basis
 		s.set_bone_global_pose(h, g)
-	if not pose.has("curl_" + side):
-		return
-	var curl: float = pose["curl_" + side]
-	var rest := s.get_bone_global_rest(h)
-	var axis := g.basis.x.normalized()
-	for finger in FINGERS:
-		_curl(s, finger, side, g, rest, axis, curl, CURL)
-	_curl(s, "thumb", side, g, rest, (g.basis.y + g.basis.x * 0.5).normalized() * (1.0 if side == "l" else -1.0), curl, [0.35, 0.3, 0.5])
+	_twist(s, side, straight)
+	if pose.has("shape_" + side):
+		Hand.shape(s, side, g, pose["shape_" + side])
+	elif pose.has("curl_" + side):
+		Hand.shape(s, side, g, Hand.closed(pose["curl_" + side]))
 
 
-func _curl(s: Skeleton3D, finger: String, side: String, g: Transform3D, rest: Transform3D, axis: Vector3, curl: float, by: Array) -> void:
-	var up := g
-	var up_rest := rest
-	var bent := 0.0
-	for j in 3:
-		var b := s.find_bone("%s_0%d_%s" % [finger, j + 1, side])
-		var r := s.get_bone_global_rest(b)
-		bent += by[j] * curl
-		var at: Vector3 = up * (up_rest.affine_inverse() * r.origin)
-		var now := Transform3D(Basis(axis, bent) * g.basis * rest.basis.inverse() * r.basis, at)
-		s.set_bone_global_pose(b, now)
-		up = now
-		up_rest = r
+## A turned hand turns the forearm with it, or the wrist is wrung thin.
+func _twist(s: Skeleton3D, side: String, straight: Basis) -> void:
+	var h := s.find_bone("hand_" + side)
+	var l := s.find_bone("lowerarm_" + side)
+	var hand := s.get_bone_global_pose(h)
+	var arm := s.get_bone_global_pose(l)
+	var along := (hand.origin - arm.origin).normalized()
+	var turn := (hand.basis.orthonormalized() * straight.orthonormalized().inverse()).get_rotation_quaternion()
+	var by := 2.0 * atan2(Vector3(turn.x, turn.y, turn.z).dot(along), turn.w)
+	by = wrapf(by, -PI, PI)
+	arm.basis = Basis(along, by * 0.62) * arm.basis
+	s.set_bone_global_pose(l, arm)
+	s.set_bone_global_pose(h, hand)
 
 
 func _turn(s: Skeleton3D, bone: String, by: Vector3) -> void:

@@ -1,6 +1,8 @@
 extends RefCounted
 ## Timing: values and whole poses that change between marks.
 
+const Hand := preload("hand.gd")
+
 
 static func span(t: float, a: float, b: float, how := "smooth") -> float:
 	return curve(clampf((t - a) / maxf(b - a, 0.0001), 0.0, 1.0), how)
@@ -27,11 +29,37 @@ static func keys(t: float, marks: Array) -> Variant:
 
 static func mix(a: Variant, b: Variant, u: float) -> Variant:
 	if a is Dictionary:
+		if a.has("pelvis") or b.has("pelvis") or a.has("curl_l") or a.has("curl_r"):
+			a = shaped(a)
+			b = shaped(b)
 		var out: Dictionary = b.duplicate()
 		for key in a:
 			out[key] = mix(a[key], b[key], u) if b.has(key) else a[key]
 		return out
 	return b if a is bool else lerp(a, b, u)
+
+
+## A pose whose hands are told how far to close, told instead what shape that is.
+static func shaped(pose: Dictionary) -> Dictionary:
+	if not pose.has("curl_l") and not pose.has("curl_r"):
+		return pose
+	var out := pose.duplicate()
+	for side in ["l", "r"]:
+		if out.has("curl_" + side):
+			if not out.has("shape_" + side):
+				out["shape_" + side] = Hand.closed(out["curl_" + side])
+			out.erase("curl_" + side)
+	return out
+
+
+## Straight between marks of [time, value], for a clock that is to stop dead.
+static func line(t: float, marks: Array) -> float:
+	if t <= marks[0][0]:
+		return marks[0][1] + (t - marks[0][0])
+	for i in range(1, marks.size()):
+		if t < marks[i][0]:
+			return lerpf(marks[i - 1][1], marks[i][1], (t - marks[i - 1][0]) / (marks[i][0] - marks[i - 1][0]))
+	return marks[-1][1]
 
 
 ## Poses between marks, as a body moves: the head goes first, the hips follow
@@ -43,7 +71,7 @@ static func limber(t: float, marks: Array) -> Dictionary:
 	for key in out.keys():
 		if key == "head" and early.has(key):
 			out[key] = early[key]
-		elif key.get_slice("_", 0) in ["hand", "elbow", "fingers", "palm", "curl"] and late.has(key):
+		elif key.get_slice("_", 0) in ["hand", "elbow", "fingers", "palm", "curl", "shape"] and late.has(key):
 			out[key] = late[key]
 	return out
 

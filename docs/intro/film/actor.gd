@@ -3,6 +3,7 @@ extends Kid
 ## bare feet for all, hands that hold, and a face that is told what to feel.
 
 const Puppet := preload("puppet.gd")
+const Face := preload("face.gd")
 ## Hair, skin, shorts and sandal, as in looks.gd, then how big.
 const CAST := {
 	"jagoan": [0, [0, 1, 1, 0], 1.0], "cepol": [0, [4, 0, 1, 0], 0.97], "jilbab": [0, [7, 2, 4, 0], 0.97],
@@ -15,6 +16,8 @@ const HEAD := Vector3(0, 1.20, 0.03)  # the middle of the head, for its light
 static var _cut := {}  # meshes already worked on
 
 var puppet := Puppet.new()
+var features: Face
+var gaze = null  # a place in the world the eyes are on, or nothing
 var head_at := Vector3.ZERO  # where the head was in the last picture, in the world
 var hand_at := {}  # and the hands
 var wanted := []  # bones whose places are wanted as drawn, in
@@ -42,6 +45,11 @@ func cast(who: String, at: Vector3, yaw: float) -> void:
 			mesh.mesh = _barefoot(mesh.mesh)
 	if CAST[who][1][0] in [5, 6, 9, 1]:
 		_hang_hair()
+	var girl := who in ["cepol", "jilbab", "lurus", "bob", "kepang"]
+	features = Face.new(girl, fposmod(CAST.keys().find(who) * 0.618, 1.0))
+	features.plaster = who == "jagoan"
+	add_child(features)
+	_face.set_shader_parameter("overlay", features.get_texture())
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	play("idle", 0.2)
 	skeleton.skeleton_updated.connect(_carry)
@@ -86,7 +94,20 @@ func stars(on: bool, t: float) -> void:
 
 
 func face(mood: String) -> void:
-	_face.set_shader_parameter("overlay", _faces[mood])
+	features.mood = mood
+
+
+## The face `dt` seconds on, seen by `camera` in a picture `across` pixels wide.
+func feel_on(dt: float, camera: Camera3D, across: float) -> void:
+	var skull := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("head")) * skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
+	if gaze != null:
+		var way: Vector3 = (skull.basis.orthonormalized().inverse() * ((gaze as Vector3) - skull * HEAD)).normalized()
+		features.look = Vector2(clampf(atan2(way.x, maxf(way.z, 0.05)) / 0.6, -1.0, 1.0), clampf(way.y / 0.45, -1.0, 1.0))
+	else:
+		features.look = Vector2.ZERO
+	var far := maxf(camera.global_position.distance_to(skull * HEAD), 0.05)
+	features.fit(0.24 * scale.x / far / (2.0 * tan(deg_to_rad(camera.fov) / 2.0)) * across)
+	features.step(dt)
 
 
 ## `thing` goes wherever a hand goes, laid against the palm by `offset`. With
@@ -118,6 +139,10 @@ func _carry() -> void:
 			var bone := skeleton.global_transform * skeleton.get_bone_global_pose(one.bone)
 			var at: Transform3D = Transform3D(bone.basis.orthonormalized(), bone.origin) * one.offset
 			one.thing.global_transform = at if one.from == null else (one.from as Transform3D).interpolate_with(at, one.share)
+
+
+func shoulder(side: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + side)).origin
 
 
 ## A place in the world, as a pose would write it.

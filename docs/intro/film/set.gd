@@ -12,6 +12,7 @@ const Actor := preload("actor.gd")
 
 const SKY := """
 shader_type sky;
+uniform float dusk = 0.0;  // 1 for the last minutes of the sun: gold under rose under violet
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -29,6 +30,11 @@ void sky() {
 	vec3 low = mix(vec3(0.72, 0.20, 0.12), vec3(1.0, 0.42, 0.10), pow(near, 3.0));
 	vec3 c = mix(low, vec3(0.42, 0.13, 0.20), smoothstep(0.02, 0.30, up));
 	c = mix(c, vec3(0.09, 0.07, 0.20), smoothstep(0.20, 0.75, up));
+	vec3 late = mix(vec3(0.95, 0.30, 0.13), vec3(1.05, 0.46, 0.08), pow(near, 2.0));
+	late = mix(late, vec3(0.86, 0.20, 0.24), smoothstep(0.05, 0.26, up));
+	late = mix(late, vec3(0.46, 0.13, 0.36), smoothstep(0.20, 0.44, up));
+	late = mix(late, vec3(0.13, 0.08, 0.30), smoothstep(0.40, 0.80, up));
+	c = mix(c, late, dusk);
 	// Long cumulus banks, lit from below by the sun.
 	vec2 p = d.xz / (up + 0.16);
 	float n = fbm(p * vec2(1.1, 1.1) + vec2(3.0, 1.0));
@@ -37,8 +43,13 @@ void sky() {
 	float lit = clamp((n - n2) * 5.0 + 0.35, 0.0, 1.0);
 	vec3 shade = mix(vec3(0.24, 0.10, 0.24), vec3(0.42, 0.14, 0.17), pow(near, 2.0));
 	vec3 bright = mix(vec3(0.95, 0.40, 0.28), vec3(1.5, 0.80, 0.32), pow(near, 3.0));
+	shade = mix(shade, mix(vec3(0.36, 0.10, 0.32), vec3(0.66, 0.18, 0.22), pow(near, 2.0)), dusk);
+	bright = mix(bright, mix(vec3(1.10, 0.42, 0.36), vec3(1.25, 0.62, 0.20), pow(near, 2.0)), dusk);
 	c = mix(c, mix(shade, bright, smoothstep(0.25, 0.75, lit)), cloud * 0.9);
-	c += vec3(1.0, 0.45, 0.12) * pow(near, 14.0) * 0.55;
+	// The rim of every cloud burns where the sun is behind it.
+	float rim = smoothstep(0.44, 0.50, n) * (1.0 - smoothstep(0.50, 0.585, n)) * smoothstep(0.03, 0.12, up);
+	c += vec3(1.6, 0.72, 0.26) * rim * dusk * (0.25 + 1.3 * pow(near, 3.0));
+	c += vec3(1.0, 0.45, 0.12) * pow(near, 14.0) * mix(0.55, 0.30, dusk);
 	c += vec3(1.0, 0.70, 0.32) * pow(near, 160.0) * 1.6;
 	c = mix(c, vec3(9.0, 6.2, 3.2), smoothstep(0.99905, 0.99935, near));
 	COLOR = c;
@@ -117,6 +128,7 @@ var lens := CameraAttributesPractical.new()
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var fill := DirectionalLight3D.new()
+var heavens := ShaderMaterial.new()
 var toon: Shader
 var outline: Shader
 var cast_line: Shader
@@ -152,7 +164,9 @@ func _shaders() -> void:
 	var read := func(name: String) -> String: return FileAccess.get_file_as_string("res://shaders/%s.gdshader" % name)
 	var no_light := func(code: String) -> String: return code.substr(0, code.find("void light()"))
 	toon = Shader.new()
-	toon.code = no_light.call(read.call("toon")) + TOON_LIGHT
+	toon.code = (no_light.call(read.call("toon")) + TOON_LIGHT).replace("uniform sampler2D overlay : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;",
+		"uniform sampler2D overlay : hint_default_transparent, filter_linear, repeat_disable;").replace("color.rgb = mix(color.rgb, paint.rgb, paint.a);",
+		"color.rgb = mix(color.rgb, pow(paint.rgb / max(paint.a, 0.001), vec3(2.2)), paint.a);")  # face.gd's picture has its colours multiplied by how solid they are
 	prop = Shader.new()
 	prop.code = (no_light.call(read.call("prop")).replace("void vertex() {", "varying float COLOR_sway;\nvoid vertex() {\n\tCOLOR_sway = step(0.02, COLOR.a);")
 		.replace("ALBEDO = COLOR.rgb;", "ALBEDO = pow(COLOR.rgb, vec3(2.2));") + PROP_LIGHT)
@@ -185,10 +199,9 @@ func _film(node: Node) -> void:
 func _light() -> void:
 	var world := WorldEnvironment.new()
 	var sky := Sky.new()
-	var paint := ShaderMaterial.new()
-	paint.shader = Shader.new()
-	paint.shader.code = SKY
-	sky.sky_material = paint
+	heavens.shader = Shader.new()
+	heavens.shader.code = SKY
+	sky.sky_material = heavens
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky

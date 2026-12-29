@@ -5,16 +5,56 @@ extends "set.gd"
 ## adds the sound and makes the video.
 ##
 ##   godot --path client -s ../docs/intro/film/act_1.gd --rendering-method forward_plus --fixed-fps 60 \
-##       --resolution 64x64 -- <folder> <shot> [width] [every nth frame] [fineness] [from] [to]
+##       --resolution 64x64 -- <folder> <cut> [width] [every nth frame] [fineness] [from] [to]
 
 const E := preload("ease.gd")
 const Hen := preload("hen.gd")
+const Stride := preload("stride.gd")
+const Hand := preload("hand.gd")
+const Effects := preload("fx.gd")
 const FPS := 60.0
-## How long each shot is.
-const LENGTH := {"1": 3.4, "2": 3.0, "3": 3.3, "4": 1.6, "5": 1.9, "6": 3.2, "7": 2.4, "8": 2.3, "9": 2.2, "10": 2.5,
-	"11": 2.1, "12": 2.4, "13": 2.7, "14": 2.5, "15": 2.7, "16": 7.4}
+## The film as it is cut: name, script, scene, seconds, and how the scene's own time
+## runs in it, as marks of [time in the cut, time in the scene]. Nothing goes faster than
+## it would; three moments go slower. The lengths keep to the drums of sounds.py: from 06
+## on every one is a round number of fifths of a second.
+const CUTS := [
+	["01", "act_1", "open", 5.7, [[0.0, 0.0], [5.7, 5.7]]],
+	["04", "act_1", "incoming", 0.6, [[0.0, 0.0], [0.6, 0.53]]],
+	["05", "act_1", "3", 2.7, [[0.0, 0.50], [0.22, 0.72], [0.32, 0.725], [0.44, 0.82], [1.1, 1.77], [2.7, 3.37]]],
+	["06", "act_2", "4", 1.6, [[0.0, 0.0], [1.6, 1.6]]],
+	["07", "act_2", "5", 1.4, [[0.0, 0.3], [1.4, 1.7]]],
+	["08", "act_2", "6", 1.6, [[0.0, 0.25], [1.6, 1.85]]],
+	["09", "act_2", "6", 0.8, [[0.0, 1.85], [0.8, 2.65]]],
+	["10", "act_2", "chief", 1.2, [[0.0, 0.0], [1.2, 1.2]]],
+	["11", "act_2", "7", 2.2, [[0.0, 0.1], [2.2, 2.3]]],
+	["13", "act_2", "front", 1.2, [[0.0, 0.0], [1.2, 1.2]]],
+	["14", "act_2", "throw_kepang", 0.6, [[0.0, 0.0], [0.6, 0.6]]],
+	["15", "act_2", "8", 2.0, [[0.0, 0.2], [0.35, 0.55], [1.2, 1.62], [2.0, 2.36]]],
+	["16", "act_2", "throw_cepak", 0.6, [[0.0, 0.0], [0.6, 0.6]]],
+	["17", "act_2", "9", 1.8, [[0.0, 0.2], [0.5, 0.72], [0.95, 1.42], [1.8, 2.27]]],
+	["18", "act_3", "10", 1.6, [[0.0, 0.1], [1.6, 1.7]]],
+	["19", "act_3", "ring", 1.0, [[0.0, 0.0], [1.0, 0.9]]],
+	["20", "act_3", "lurus", 2.0, [[0.0, 0.0], [0.42, 0.42], [0.55, 0.423], [2.0, 1.873]]],
+	["22", "act_3", "grab", 1.4, [[0.0, 0.0], [1.4, 1.4]]],
+	["24", "act_3", "grab", 2.0, [[0.0, 1.4], [0.64, 2.04], [0.76, 2.045], [2.0, 3.285]]],
+	["25", "act_3", "13", 1.8, [[0.0, 0.0], [1.8, 1.74]]],
+	["27", "act_3", "throw_ketua", 1.0, [[0.0, 0.0], [0.4, 0.27], [1.0, 0.66]]],
+	["28", "act_3", "13", 1.2, [[0.0, 1.42], [0.6, 1.8], [1.2, 1.869]]],
+	["29", "act_3", "13", 1.8, [[0.0, 1.856], [0.1, 1.862], [0.7, 2.12], [1.8, 3.1]]],
+	["30", "act_3", "14", 2.6, [[0.0, 0.1], [2.6, 2.7]]],
+	["31", "act_4", "eyes_red", 0.6, [[0.0, 0.0], [0.6, 0.6]]],
+	["32", "act_4", "eyes_girl", 0.6, [[0.0, 0.0], [0.6, 0.6]]],
+	["33", "act_4", "order", 0.8, [[0.0, 0.0], [0.8, 0.7]]],
+	["34", "act_4", "15", 2.4, [[0.0, 0.3], [2.4, 2.7]]],
+	["40", "act_4", "build", 2.2, [[0.0, 0.1], [2.2, 2.3]]],
+	["41", "act_4", "hooray", 1.2, [[0.0, 0.0], [1.2, 1.2]]],
+	["42", "act_4", "last", 1.8, [[0.0, 0.1], [1.8, 1.9]]],
+	["37", "act_4", "lift_blue", 0.6, [[0.0, 0.0], [0.6, 0.5]]],
+	["38", "act_4", "lift_red", 0.6, [[0.0, 0.0], [0.6, 0.5]]],
+	["39", "act_4", "leap", 7.2, [[0.0, 0.0], [7.2, 7.2]]],
+]
 const SIZE := 0.64  # of every sandal: as long as a child's foot, and a little over
-const RUN := 2.2  # ground covered by one round of the running movement
+const RUN := 2.75  # ground covered by one round of the running movement
 const WALK := 1.05  # and of the heavy walk
 
 ## A squat with the arms on the knees, as everyone waits their turn.
@@ -68,55 +108,77 @@ void fragment() {
 	ALPHA = body * fade;
 }
 """
-const STREAK := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled;
-void fragment() { ALBEDO = COLOR.rgb; ALPHA = COLOR.a; }
-"""
-
 const MOWN := {"5": [[Vector3(-2.6, 0, 0.0), 1.1]], "9": [[Vector3(1.5, 0, 2.6), 0.9]]}
 
 var actors := {}
 var things := {}
 var puffs: Array[MeshInstance3D] = []
+var fx := Effects.new()
+var _marks := []  # of the cut being made
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var shot := args[1]
+	var cut: Array = CUTS[CUTS.map(func(one: Array) -> String: return one[0]).find(args[1])]
 	var every := int(args[3]) if args.size() > 3 else 1
-	var frames := roundi(LENGTH[shot] * FPS)
+	var frames := roundi(cut[3] * FPS)
 	var first := int(args[5]) if args.size() > 5 else 0
 	var last := mini(int(args[6]), frames) if args.size() > 6 else frames
 	await process_frame  # until then nothing has a place in the world
-	mown = MOWN.get(shot, [])
+	mown = MOWN.get(cut[2], [])
+	_marks = cut[4]
 	_build(int(args[2]) if args.size() > 2 else 1920, float(args[4]) if args.size() > 4 else 2.0)
 	view.add_child(stage)
-	call("set_" + shot)
+	stage.add_child(fx)
+	fx.build(view, camera)
+	call("set_" + cut[2])
 	_film(stage)
 	Actor.Puppet.tick = every / FPS
-	var play := Callable(self, "shot_" + shot)
 	# Drawn by hand: macOS stops drawing a window that others cover, and then
 	# waiting for the next picture never ends.
 	RenderingServer.render_loop_enabled = false
-	# Everything is played from the start, so that a part of a shot comes out like the
-	# whole. The last few pictures before the first are drawn too: the haze settles.
-	for i in range(-24 * every, last, every):
+	# The scene is played up to where the cut comes in, so that whatever was thrown is on
+	# its way. The last few pictures before the first are drawn too: the haze settles.
+	var before := maxi(24, ceili((cut[4][0][1] + 0.4) * FPS / every))
+	for i in range(-before, ceili(last / float(every))):
+		var t := i * every / FPS
+		var w := E.line(t, cut[4])
 		for puff in puffs:
 			puff.visible = false
-		play.call(i / FPS)
+		fx.clear(t)
+		for who in actors:
+			actors[who].gaze = null
+		call("shot_" + cut[2], w)
+		if has_method("cam_" + cut[0]):
+			call("cam_" + cut[0], t, w)
 		await process_frame  # the children take their poses
+		for who in actors:
+			var kid: Actor = actors[who]
+			kid.feel_on(every / FPS, camera, view.size.x * view.scaling_3d_scale)
+			for side in ["l", "r"]:
+				fx.follow(who + side, kid.hand_at.get(side, Vector3.ZERO), kid.shoulder(side))
+		if has_method("fx_" + cut[0]):
+			call("fx_" + cut[0], t, w)
+			camera.force_update_transform()
 		if OS.has_environment("FILM_CHECK"):
-			_check(i / FPS)
+			_check(t)
 			continue
-		if i >= first - 24 * every:
+		if i >= first / every - 16:
 			RenderingServer.force_draw(false, every / FPS)
-		if i >= first:
-			view.get_texture().get_image().save_jpg(args[0].path_join("%s_%04d.jpg" % [shot, i / every]), 0.97)
+		if i * every >= first:
+			view.get_texture().get_image().save_jpg(args[0].path_join("%s_%04d.jpg" % [cut[0], i * every]), 0.97)
 	quit()
 
 
 # ------------------------------------------------------------------ helpers
+
+## When in the cut the scene comes to `w`.
+func _at(w: float) -> float:
+	for i in range(1, _marks.size()):
+		if w <= _marks[i][1] or i == _marks.size() - 1:
+			return lerpf(_marks[i - 1][0], _marks[i][0], (w - _marks[i - 1][1]) / (_marks[i][1] - _marks[i - 1][1]))
+	return 0.0
+
 
 func _cast(who: String, at: Vector3, yaw: float) -> void:
 	var kid := Actor.new()
@@ -178,6 +240,32 @@ static func _slot(i: int) -> Transform3D:
 	var full := Fx.stack_pose(i, true)
 	var share := SIZE / Fx.STACK_SIZE
 	return Transform3D(full.basis.scaled(Vector3.ONE * share), full.origin * share)
+
+
+## The third sandal on its way to its place against the others, touching at `tok`,
+## with a hand that is not quite steady; and what the whole stack does then.
+func _ease_in(t: float, tok: float) -> void:
+	var slot := _slot(1)
+	var shiver: float = (1.0 - E.span(t, tok - 0.12, tok)) * 0.0035
+	var off: Vector3 = E.keys(t, [[tok - 0.92, Vector3(-0.05, 0.10, 0.01)], [tok - 0.47, Vector3(-0.030, 0.030, 0.005)], [tok - 0.26, Vector3(-0.034, 0.036, 0.005)], [tok, Vector3.ZERO, "in"]])
+	off += Vector3(sin(t * 47.0), sin(t * 39.0 + 1.0), 0) * shiver
+	var tilt: float = E.keys(t, [[tok - 0.92, 0.20], [tok - 0.42, 0.05], [tok, 0.0]])
+	var rock := Transform3D(Basis(Vector3(0.3, 0, 1).normalized(), E.ring(t, tok, 0.05, 13.0, 2.6)), Vector3.ZERO)
+	var at := Transform3D(Basis(Vector3.BACK, tilt) * slot.basis, slot.origin + off)
+	things.green.transform = rock * at if t >= tok else at
+	things.red.transform = rock * _slot(0)
+	things.blue.transform = rock * _slot(2)
+
+
+## The left hand of somebody at the stack's -X side, its palm behind the green sandal's
+## sole, wherever that is; drawn `back` from it once it stands.
+func _behind_sole(kid: Actor, back := Vector3.ZERO) -> Dictionary:
+	var at: Transform3D = things.green.global_transform
+	var turn := at.basis.orthonormalized()
+	var into := kid.skeleton.global_transform.basis.orthonormalized().inverse()
+	var spot: Vector3 = at.origin + turn.x * 0.035 - turn.y * 0.034 + Vector3(0, 0, 0.012)
+	var up := (turn.x + Vector3(0.10, 0, 0.35)).normalized()
+	return {"hand_l": kid.here(spot - up * 0.075 + back), "elbow_l": Vector3(0.9, -0.5, -0.1), "fingers_l": into * up, "palm_l": into * turn.y, "shape_l": Hand.closed(0.12), "touch": true}
 
 
 func _stand(at := Vector3.ZERO) -> void:
@@ -304,53 +392,50 @@ func _heels(who: String, t: float, marks: Array, first: int, size := 0.16, start
 			gone = before
 
 
-## A ribbon of light behind something thrown: `at` gives its place at a time.
+## The streak behind something thrown: `at` gives its place at a time.
 func _ribbon(name: String, at: Callable, t: float, long := 0.10, wide := 0.05, bright := 0.30) -> void:
-	if not things.has(name):
-		var made := MeshInstance3D.new()
-		made.mesh = ImmediateMesh.new()
-		var glow := ShaderMaterial.new()
-		glow.shader = Shader.new()
-		glow.shader.code = STREAK
-		made.material_override = glow
-		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		stage.add_child(made)
-		things[name] = made
-	var mesh: ImmediateMesh = things[name].mesh
-	mesh.clear_surfaces()
-	if bright <= 0.0:
-		return
-	var eye := camera.global_position
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in 15:
-		var k := i / 14.0
-		var here: Vector3 = at.call(t - long * k)
-		var along: Vector3 = at.call(t - long * k + 0.004) - here
-		var side := along.cross(eye - here).normalized() * wide * pow(1.0 - k, 0.8)
-		for edge in [-1.0, 1.0]:
-			mesh.surface_set_color(Color(0.60, 0.78, 1.0, bright * pow(1.0 - k, 1.5)))
-			mesh.surface_add_vertex(here + side * edge)
-	mesh.surface_end()
+	fx.streak(name, at, t, long * 1.5, "blue", wide * 1.6, bright * 2.6)
 
 
-## The flash where something hits, `age` seconds old.
+## Where something hits, `age` seconds old.
 func _flash(name: String, where: Vector3, age: float, size := 1.0) -> void:
-	_ribbon(name, func(_t: float) -> Vector3: return Vector3.ZERO, 0.0, 0.0, 0.0, 0.0)
-	if age < 0.0 or age > 0.16:
-		return
-	var mesh: ImmediateMesh = things[name].mesh
-	var u := age / 0.16
-	var at := where + (camera.global_position - where).normalized() * 0.25
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 13:
-		var a := i * TAU / 13.0 + 0.2
-		var ray := camera.global_basis * Vector3(cos(a), sin(a), 0)
-		var side := camera.global_basis * Vector3(-sin(a), cos(a), 0)
-		var long := (0.22 + 0.26 * fposmod(i * 0.618, 1.0)) * (0.5 + u) * size
-		for point in [side * 0.036 * size, side * -0.036 * size, ray * long]:
-			mesh.surface_set_color(Color(1.0, 0.72, 0.36, 0.0 if point == ray * long else 0.75 * (1.0 - u)))
-			mesh.surface_add_vertex(at + point)
-	mesh.surface_end()
+	fx.burst(name, where, age, size)
+
+
+## The camera knocked about, `age` seconds after a hit.
+func _quake(age: float, size := 0.03, fade := 7.0) -> void:
+	if age >= 0.0:
+		var e := size * exp(-age * fade)
+		camera.position += camera.basis * Vector3(sin(age * 83.0), cos(age * 71.0), 0) * e
+		camera.rotate_object_local(Vector3.BACK, sin(age * 61.0) * e * 0.7)
+
+
+## Everyone in `who` keeps their eyes on a place.
+func _watch(who: Array, at: Vector3) -> void:
+	for one in who:
+		actors[one].gaze = at
+
+
+## Someone alone in the picture, throwing past the camera: `leave` is when it goes.
+func _pitch(who: String, t: float, leave: float, to: Vector3, step := 0.45) -> void:
+	var kid: Actor = actors[who]
+	if not kid.has_meta("home"):
+		kid.set_meta("home", kid.position)
+	var a := kid.rotation.y
+	kid.position = (kid.get_meta("home") as Vector3) + Vector3(cos(a), 0, -sin(a)) * step * E.span(t, leave - 0.32, leave + 0.10)
+	_hurl(who, t, leave)
+	kid.gaze = to
+	_fly("thrown", things.throw, t, leave, leave + 0.22, to, 0.06, 20.0, 0.42)
+
+
+## The throw alone: `leave` is when the hand lets go.
+func _hurl(who: String, t: float, leave: float) -> void:
+	var kid: Actor = actors[who]
+	kid.play("idle", 0.2)
+	var u := clampf((t - leave + 0.13) / 0.13, 0.0, 1.0) if t < leave else 1.0 + (t - leave) / 0.16
+	kid.puppet.pose = _throwing(u)
+	kid.puppet.weight = 1.0
+	kid.face("gigit" if t < leave - 0.10 else "garang")
 
 
 ## Somebody's own sandal in a hand, held by the heel as the game does it.
@@ -443,15 +528,67 @@ func _burst(at: Vector3, age: float, s: float, first: int, count: int, size := 1
 			(0.10 + 0.42 * u * (0.7 + 0.5 * fposmod(i * 0.77, 1.0))) * size, 0.0 if age < 0.0 else 0.38 * gone * E.span(age, 0.0, 0.05))
 
 
-## Runs somebody along `marks` from `start` on, on top of which `over` is laid.
+## Runs somebody along `marks`, each in their own way. What `over` has is laid on
+## top: a lean or a turn of the head is added, anything else takes its place.
 func _run(who: String, t: float, marks: Array, mood: String, over := {}, weight := 1.0, yaw = null) -> float:
 	var kid: Actor = actors[who]
 	var gone := _go(who, t, marks, yaw)
-	kid.play("run", gone / RUN * 0.667 + CASTING.find(who) * 0.21)
-	kid.puppet.pose = over
-	kid.puppet.weight = weight
+	kid.play("idle", 0.2)
+	kid.puppet.pose = E.mix(_stride(who, gone), _over(_stride(who, gone), over), weight)
+	kid.puppet.weight = 1.0
 	kid.face(mood)
 	return gone
+
+
+func _stride(who: String, gone: float, effort := 1.0) -> Dictionary:
+	return Stride.pose(who, gone + CASTING.find(who) * 0.69, RUN, effort)
+
+
+## Out of a run, or back into one: `share` of the way from it to `pose`.
+func _from_run(who: String, gone: float, pose: Dictionary, share: float) -> void:
+	var kid: Actor = actors[who]
+	kid.play("idle", 0.2)
+	kid.puppet.pose = E.mix(_stride(who, gone), E.shaped(pose), clampf(share, 0.0, 1.0)) if share < 1.0 else pose
+	kid.puppet.weight = 1.0
+
+
+## Throwing with the hand on `side`: u from 0, drawn right back, through 1, as it
+## leaves the hand, to 2, swung through.
+static func _throwing(u: float, side := "r") -> Dictionary:
+	var s := 1.0 if side == "l" else -1.0
+	var o := "r" if side == "l" else "l"
+	var base := {"firm": true, "pelvis": Vector3(0, 0.55, -0.06), "knee_l": Vector3(0.25, 0.1, 1.0), "knee_r": Vector3(-0.25, 0.1, 1.0)}
+	var far := {"tilt": Vector3(-0.12, s * 0.50, 0), "spine": Vector3(-0.22, s * 0.70, 0), "head": Vector3(0.12, -s * 1.10, 0), "hand_" + side: Vector3(s * 0.34, 1.22, -0.40), "elbow_" + side: Vector3(s, 0.1, -0.5), "hand_" + o: Vector3(-s * 0.02, 1.04, 0.52), "elbow_" + o: Vector3(-s * 0.6, -0.8, 0),
+		"foot_" + o: Vector3(-s * 0.10, 0.18, 0.34), "foot_" + side: Vector3(s * 0.14, 0.05, -0.20), "toe_" + o: Vector3(-0.35, -s * 0.1, 0), "toe_" + side: Vector3(0.1, s * 0.6, 0),
+		"fingers_" + side: Vector3(s * 0.25, 0.80, -0.45), "palm_" + side: Vector3(0, 0.45, 0.85), "shape_" + side: Hand.GRIP, "fingers_" + o: Vector3(0, 0.35, 0.9), "palm_" + o: Vector3(s * 0.3, -0.9, 0.3), "shape_" + o: Hand.REACH}
+	var loose := {"tilt": Vector3(0.22, -s * 0.22, 0), "spine": Vector3(0.34, -s * 0.52, 0), "head": Vector3(-0.30, s * 0.60, 0), "hand_" + side: Vector3(s * 0.10, 1.12, 0.56), "elbow_" + side: Vector3(s, 0.2, 0.0), "hand_" + o: Vector3(-s * 0.36, 0.80, -0.20), "elbow_" + o: Vector3(-s * 0.7, 0.1, -1.0),
+		"foot_" + o: Vector3(-s * 0.12, 0.05, 0.36), "foot_" + side: Vector3(s * 0.13, 0.12, -0.36), "toe_" + o: Vector3(0, -s * 0.1, 0), "toe_" + side: Vector3(0.95, s * 0.2, 0),
+		"fingers_" + side: Vector3(0, 0.05, 1.0), "palm_" + side: Vector3(0, -1.0, 0.1), "shape_" + side: Hand.FLAT, "fingers_" + o: Vector3.ZERO, "palm_" + o: Vector3.ZERO, "shape_" + o: Hand.FIST}
+	var done := loose.merged({"spine": Vector3(0.62, -s * 0.66, 0), "tilt": Vector3(0.34, -s * 0.34, 0), "head": Vector3(-0.62, s * 0.75, 0), "hand_" + side: Vector3(-s * 0.16, 0.60, 0.40), "elbow_" + side: Vector3(s, 0.3, -0.3), "foot_" + side: Vector3(s * 0.14, 0.34, -0.42), "toe_" + side: Vector3(1.5, 0, 0), "shape_" + side: Hand.LOOSE,
+		"fingers_" + side: Vector3(-s * 0.4, -0.7, 0.4), "palm_" + side: Vector3(-s * 0.3, -0.3, -0.9)}, true)
+	return base.merged(E.mix(far, loose, E.curve(clampf(u, 0.0, 1.0), "in") if u < 1.0 else 1.0) if u <= 1.0 else E.mix(loose, done, E.curve(clampf(u - 1.0, 0.0, 1.0), "out")), true)
+
+
+## The same pose with left and right changed over.
+static func _mirrored(pose: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in pose:
+		var value = pose[key]
+		if key in ["spine", "head", "tilt"]:
+			value = Vector3(value.x, -value.y, -value.z)
+		elif value is Vector3:
+			value = value * (Vector3(1, -1, 1) if key.begins_with("toe_") else Vector3(-1, 1, 1))
+		out[key.left(-1) + ("r" if key.ends_with("_l") else "l") if key.ends_with("_l") or key.ends_with("_r") else key] = value
+	return out
+
+
+static func _over(pose: Dictionary, more: Dictionary) -> Dictionary:
+	var out := pose.duplicate()
+	for key in more:
+		out[key] = pose[key] + more[key] if key in ["spine", "head", "tilt"] and pose.has(key) else more[key]
+		if key.begins_with("curl_"):
+			out.erase("shape_" + key.right(1))
+	return out
 
 
 const CASTING := ["jagoan", "cepol", "jilbab", "lurus", "klimis", "ketua", "cepak", "bob", "kepang", "jambul"]
@@ -529,7 +666,7 @@ func _check(t: float) -> void:
 		for bone in kid.places:
 			now[who + "." + bone] = kid.places[bone]
 	for name in things:
-		if things[name] is Node3D and things[name].visible and not name.ends_with("trail"):
+		if things[name] is Node3D and things[name].visible:
 			now[name] = things[name].global_position
 	for key in now:
 		var was: Array = _seen.get(key, [])
