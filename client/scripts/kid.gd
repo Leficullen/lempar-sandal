@@ -32,6 +32,7 @@ const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/child_outline.gdshader")
 const Looks := preload("res://scripts/looks.gd")
 const HeadLook := preload("res://scripts/art/head_look.gd")
+const Feet := preload("res://scripts/art/feet.gd")
 const LOOPING := ["idle", "run", "hold", "build", "sit", "cheer", "trudge", "call", "warmup", "fist",
 	"ready", "knees", "toss"]
 const OUTLINED := ["skin", "skin_arms", "skin_legs", "face", "hair", "shirt", "shirt_long", "shorts", "skirt", "jilbab", "campus", "art", "cap"]
@@ -112,6 +113,7 @@ var current := ""
 var was_holding := false
 var watch: Node3D  # what the head follows
 var head_look := HeadLook.new()
+var feet := Feet.new()
 
 var _model: Node3D
 var _size := Vector3.ONE
@@ -184,6 +186,8 @@ func setup(team: int, slot: int, place := "kampung", guest := -1, chosen := []) 
 	_size = Vector3.ONE * 1.12 * look.size
 	scale = _size
 	skeleton.add_child(head_look)
+	skeleton.add_child(feet)
+	feet.stand_on(self, model.find_child("Body", true, false), skeleton)
 	add_child(_glance)
 	_make_stars()
 
