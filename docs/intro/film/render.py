@@ -1,81 +1,75 @@
-"""Makes the video of the opening film's finished shots: draws them with Godot,
-all at once, and adds the game's own sounds. Run from anywhere:
+"""Makes the video of the opening film: draws every shot with Godot, a few parts
+at a time, and lays the sound under it. Run from anywhere:
 
-    python3 docs/intro/film/render.py [width]
+    python3 docs/intro/film/render.py [folder for the pictures] [width]
 
-Needs Godot and ffmpeg. Writes docs/intro/shots-1-3.mp4, which is not kept in git."""
+Needs Godot and ffmpeg. Pictures already in the folder are kept, so a run that
+was stopped goes on where it was; delete a shot's pictures to have it drawn
+again. Writes docs/intro/film.mp4, which is not kept in git."""
+import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import sounds
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-SOUNDS = ROOT / "client" / "sounds"
-FPS = 24
-FRAMES = {"1": 77, "2": 72, "3": 82}  # LENGTH in film.gd
-TWO = FRAMES["1"] / FPS
-THREE = TWO + FRAMES["2"] / FPS
-HIT = THREE + 0.72
-END = sum(FRAMES.values()) / FPS
-# sound, when it starts, how loud, for how long
-CUES = [
-    ("ambience", 0.0, 0.7, END), ("music_menu", 0.0, 0.42, HIT),
-    ("step1", 0.16, 0.5, None), ("step2", 0.42, 0.5, None), ("step3", 0.67, 0.5, None), ("step4", 0.95, 0.6, None),
-    ("throw1", 1.09, 0.6, None), ("land1", 1.75, 0.55, None), ("cheer2", 1.78, 0.32, 1.3), ("catch", 2.18, 0.5, None),
-    ("place3", TWO + 0.90, 1.0, None), ("cheer1", TWO + 1.52, 0.42, 0.9), ("throw3", TWO + 2.2, 0.7, None),
-    ("throw2", THREE, 0.9, None), ("knockdown1", HIT, 1.3, None), ("hit1", HIT, 1.1, None), ("knockdown2", HIT + 0.02, 0.8, None),
-    ("land2", HIT + 1.34, 0.7, None), ("land1", HIT + 1.55, 0.6, None), ("land1", HIT + 1.68, 0.5, None),
-]
-# A hen, made from a warbling tone.
-HEN = ("aevalsrc='0.22*(sin(2*PI*(900+500*sin(2*PI*9*t))*t)+0.5*sin(2*PI*(1800+700*sin(2*PI*9*t))*t))*exp(-3*t)*(0.4+0.6*abs(sin(2*PI*7*t)))'"
-       f":d=1.1:s=48000,highpass=f=600,aformat=channel_layouts=stereo,adelay={int((HIT + 0.18) * 1000)}:all=1,volume=0.5[hen];")
+FPS = 60
+PART = 100  # pictures drawn by one Godot
+AT_ONCE = 3
+SCRIPT = {**{str(n): "act_1" for n in range(1, 4)}, **{str(n): "act_2" for n in range(4, 10)},
+          **{str(n): "act_3" for n in range(10, 15)}, "15": "act_4", "16": "act_4"}  # 16 is the leap and the name
 
 
-def draw(folder, width):
-    runs = {}
-    try:
-        for shot in FRAMES:
-            log = open(folder / f"{shot}.log", "w")
-            runs[shot] = subprocess.Popen(
-                ["godot", "--path", str(ROOT / "client"), "-s", "../docs/intro/film/film.gd", "--rendering-method", "forward_plus",
-                 "--fixed-fps", str(FPS), "--resolution", "64x64", "--", str(folder), shot, str(width)], stdout=log, stderr=log)
-        for shot, run in runs.items():
-            run.wait(timeout=240)
-            made = len(list(folder.glob(f"{shot}_*.png")))
-            text = (folder / f"{shot}.log").read_text()
-            if run.returncode or made != FRAMES[shot] or "ERROR" in text:
-                sys.exit(f"shot {shot}: {made} of {FRAMES[shot]} frames\n{text[-2000:]}")
-    finally:
-        for run in runs.values():
-            run.kill()
+def lengths():
+    """How many pictures each shot has, from LENGTH in crew.gd."""
+    table = re.search(r"const LENGTH := \{(.*?)\}", (HERE / "crew.gd").read_text(), re.S).group(1)
+    return {shot: round(float(long) * FPS) for shot, long in re.findall(r'"(\d+)": ([\d.]+)', table)}
 
 
-def mix(target):
-    inputs, graph = [], HEN
-    for i, (name, at, loud, long) in enumerate(CUES):
-        inputs += ["-i", str(SOUNDS / f"{name}.wav")]
-        cut = f"atrim=0:{long:.3f},afade=t=out:st={long - (0.03 if name == 'music_menu' else 0.3):.3f}:d={0.03 if name == 'music_menu' else 0.3}," if long else ""
-        graph += f"[{i}]{cut}aresample=48000,aformat=channel_layouts=stereo,volume={loud},adelay={int(at * 1000)}:all=1[a{i}];"
-    graph += "".join(f"[a{i}]" for i in range(len(CUES))) + f"[hen]amix=inputs={len(CUES) + 1}:normalize=0,alimiter=limit=0.9,atrim=0:{END:.3f}[out]"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", graph, "-map", "[out]", str(target)], check=True)
+def picture(folder, shot, i):
+    return folder / f"{shot}_{i:04d}.jpg"
+
+
+def draw(folder, width, shot, first, last):
+    if all(picture(folder, shot, i).exists() for i in range(first, last)):
+        return
+    log = folder / f"{shot}_{first}.log"
+    with open(log, "w") as out:
+        subprocess.run(["godot", "--path", str(ROOT / "client"), "-s", f"../docs/intro/film/{SCRIPT[shot]}.gd", "--rendering-method", "forward_plus",
+                        "--fixed-fps", str(FPS), "--resolution", "64x64", "--", str(folder), shot, str(width), "1", "2.0", str(first), str(last)],
+                       stdout=out, stderr=out, timeout=900)
+    text = log.read_text()
+    if "SCRIPT ERROR" in text or not all(picture(folder, shot, i).exists() for i in range(first, last)):
+        raise RuntimeError(f"shot {shot}, pictures {first} to {last}:\n{text[-2000:]}")
+    print(f"shot {shot}: {first} to {last}", flush=True)
 
 
 def main():
-    width = int(sys.argv[1]) if len(sys.argv) > 1 else 1920
-    target = HERE.parent / "shots-1-3.mp4"
+    keep = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    width = int(sys.argv[2]) if len(sys.argv) > 2 else 1920
+    long = lengths()
     with tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        draw(folder, width)
-        mix(folder / "sound.wav")
-        n = 0
-        for shot in FRAMES:
-            for i in range(FRAMES[shot]):
-                (folder / f"{shot}_{i:03d}.png").rename(folder / f"all_{n:04d}.png")
-                n += 1
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", str(folder / "all_%04d.png"), "-i", str(folder / "sound.wav"),
-                        "-vf", "scale=out_color_matrix=bt709,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-                        "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(target)], check=True)
+        folder = keep or Path(tmp)
+        folder.mkdir(parents=True, exist_ok=True)
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            parts = [pool.submit(draw, folder, width, shot, first, min(first + PART, long[shot])) for shot in SCRIPT for first in range(0, long[shot], PART)]
+            for part in parts:
+                part.result()
+        starts, at = {}, 0
+        with open(Path(tmp) / "list.txt", "w") as out:
+            for shot in SCRIPT:
+                starts[shot] = at / FPS
+                at += long[shot]
+                out.writelines(f"file '{picture(folder.resolve(), shot, i)}'\nduration {1 / FPS:.6f}\n" for i in range(long[shot]))
+        sounds.mix(Path(tmp), starts, at / FPS)
+        target = HERE.parent / "film.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", f"{tmp}/list.txt", "-i", f"{tmp}/sound.wav",
+                        "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p", "-r", str(FPS), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                        "-c:v", "libx264", "-crf", "21", "-preset", "medium", "-c:a", "aac", "-b:a", "192k", "-t", f"{at / FPS:.3f}", "-movflags", "+faststart", str(target)], check=True)
     print(target)
 
 
