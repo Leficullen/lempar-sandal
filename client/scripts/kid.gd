@@ -12,12 +12,14 @@ extends Node3D
 signal fell(at: Vector3)
 
 const MODEL := preload("res://models/anak.glb")
-## The expressions, painted by scripts/make_character.py for a boy and a girl:
-## plain, keen, joyful, startled, hurt, sad and a blink.
-const MOODS := ["biasa", "semangat", "senang", "kaget", "aduh", "sedih", "kedip"]
+## The expressions, painted by scripts/face.py for a boy and a girl: plain,
+## keen, joyful, startled, hurt, sad, a blink, cheeky (tongue out), taking aim,
+## panicked, cross, starry-eyed and dazed.
+const MOODS := ["biasa", "semangat", "senang", "kaget", "aduh", "sedih", "kedip",
+	"melet", "fokus", "panik", "kesal", "juara", "pusing"]
 ## The expression that goes with a movement; any other wears the plain one.
 const MOOD_OF := {
-	"run": "semangat", "charge": "semangat", "throw": "semangat", "pass": "semangat", "build": "semangat",
+	"run": "semangat", "charge": "fokus", "throw": "semangat", "pass": "semangat", "build": "fokus",
 	"call": "semangat", "fist": "semangat", "warmup": "semangat", "ready": "semangat",
 	"cheer": "senang", "clap": "senang", "catch": "senang", "toss": "senang",
 	"dodge": "kaget", "skid": "kaget", "fall_back": "aduh", "fall_front": "aduh",
@@ -25,6 +27,8 @@ const MOOD_OF := {
 }
 const SULK := 9.0  # seconds from the hit until a child on the bench cheers up
 const BLINK := 0.13
+## Seconds from a hit until the stars stop circling.
+const DAZED := 2.45
 ## A sandal this near and this fast makes a child's eyes go wide.
 const SCARE_REACH := 2.6
 const SCARE_SPEED := 7.0
@@ -117,6 +121,7 @@ var was_holding := false
 var watch: Node3D  # what the head follows
 var head_look := HeadLook.new()
 var feet := Feet.new()
+var flustered := false  # the last attacker left in, who looks it
 
 var _model: Node3D
 var _size := Vector3.ONE
@@ -137,6 +142,9 @@ var _faces := {}  # mood -> picture
 var _face: ShaderMaterial
 var _mood := ""
 var _mood_left := 0.0  # seconds before the expression may change
+var _feeling := ""  # about something that has just happened; see feel()
+var _feeling_left := 0.0
+var _slipped := false  # a sandal is going past a dodging child
 var _blink := randf_range(0.5, 4.0)  # until the next one; below zero, blinking
 var _watched := Vector3.INF  # where the thing being watched was
 var _glance := Node3D.new()
@@ -337,12 +345,25 @@ func _cartoon(parts: Array, team: int, look: Dictionary, place: String, guest: i
 ## behind the menu or behind the result.
 func _process(delta: float) -> void:
 	var mood: String = MOOD_OF.get(current, "biasa")
+	var scared := _scared(delta)
+	_feeling_left -= delta
+	# A sandal dodged earns a tongue out.
+	if current == "dodge" and scared:
+		_slipped = true
+	elif _slipped and current != "dodge":
+		_slipped = false
+		if _ko < 0.0:
+			feel("melet", 1.4)
 	if _ko >= 0.0:
-		mood = "aduh" if _ko < GET_UP else ("sedih" if _ko < SULK else "biasa")
+		mood = "aduh" if _ko < LANDED else ("pusing" if _ko < DAZED else ("sedih" if _ko < SULK else "biasa"))
 	elif current == "sit" and _guest:
 		mood = "biasa"  # an onlooker, not a loser
-	elif _scared(delta):
+	elif flustered:
+		mood = "panik"
+	elif scared:
 		mood = "kaget"
+	elif _feeling_left > 0.0:
+		mood = _feeling
 	_mood_left -= delta
 	_blink -= delta
 	if _blink < -BLINK:
@@ -352,6 +373,13 @@ func _process(delta: float) -> void:
 	if mood == "biasa" and _blink < 0.0:
 		mood = "kedip"
 	_wear(mood)
+
+
+## Wears `mood` for some seconds whatever the child is doing, unless they are
+## hurt or startled meanwhile.
+func feel(mood: String, seconds: float) -> void:
+	_feeling = mood
+	_feeling_left = seconds
 
 
 func _wear(mood: String) -> void:
@@ -450,6 +478,9 @@ func reset() -> void:
 	_stars.visible = false
 	head_look.target = null
 	head_look.reach_for = null
+	flustered = false
+	_feeling_left = 0.0
+	_slipped = false
 
 
 ## How far above the hand a sandal being tossed for fun is.
@@ -598,7 +629,7 @@ func _fall(delta: float) -> void:
 		_ko_landed = true
 		_squash = 0.8
 		fell.emit(position)
-	_stars.visible = _ko > LANDED and _ko < 2.45
+	_stars.visible = _ko > LANDED and _ko < DAZED
 	if _ko >= WALK_OFF and not _ko_stays:
 		var to := _ko_bench - position
 		if to.length() > 0.06:

@@ -1240,6 +1240,7 @@ func _knock_out(player: int) -> void:
 			other.act("dismay")
 	if _thrower >= 0 and state.players[_thrower].team != victim.team:
 		kids[_thrower].act("cheer")
+		kids[_thrower].feel("melet", 2.0)
 
 	if player == you:
 		_quake = 1.0
@@ -1294,6 +1295,11 @@ func _draw(delta: float) -> void:
 	var smooth := 1.0 - exp(-30.0 * delta)
 	var lesson_on := state.has("lesson")
 	var receiver := _receiver()
+	var attackers := 0  # still in the game, while the chase is on
+	if not lesson_on and state.phase == "chase":
+		for p in state.players:
+			if p.alive and p.team == state.attackTeam:
+				attackers += 1
 	for i in kids.size():
 		var p: Dictionary = state.players[i]
 		var kid := kids[i]
@@ -1316,6 +1322,9 @@ func _draw(delta: float) -> void:
 		if not lesson_on and state.phase in ["throw", "chase"]:
 			mood = "wait" if p.team == state.attackTeam else ("guard" if state.phase == "chase" else "bored")
 		kid.watch = sandals.flying if state.sandal.y > -1.0 else null
+		kid.flustered = attackers == 1 and p.alive and p.team == state.attackTeam and state.players.size() > 2
+		if celebrate and state.phase == "matchEnd":
+			kid.feel("juara", 1.0)
 		kid.reach(sandals.flying if i == receiver else null)
 		kid.animate(delta, p, celebrate, mood, charge if i == you else -1.0)
 	var me := kids[you]
@@ -1496,6 +1505,7 @@ func _on_event(type: String, player: int) -> void:
 		"aim":
 			_shout("AWAS!", "awas", kid.position)
 		"miss":
+			kid.feel("kesal", 2.2)
 			sounds.play("miss", -4.0, 1.0, _on_screen(kid.position))
 			_shout("MELESET!", "meleset", kid.position)
 		"wave":

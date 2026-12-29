@@ -41,6 +41,8 @@ func _cast(team: int, slot: int, place: String, look: Array, spot: Array, animat
 	kid.position = spot[0]
 	kid.rotation.y = spot[1]
 	kid.current = animation
+	if animation == "cheer":
+		kid.feel("juara", INF)
 	kid.player.play(animation)
 	kid.player.animation_finished.connect(func(_done: StringName): kid.player.play(animation))  # again and again
 	kid.player.seek(_kids.size() * 0.21, true)  # not all in step
