@@ -45,6 +45,7 @@ type member struct {
 
 	held              game.Input // latest movement, aim and interact
 	throw, pass, once bool       // one-shot actions waiting for the next tick
+	grab              bool
 	power             float64
 	seq, ran          int // the latest input's number, and ticks it was applied
 	age               int // ticks since the last input
@@ -235,7 +236,7 @@ func (r *Room) Tick() {
 	if r.hold > 0 {
 		r.hold--
 		for _, m := range r.members { // nothing pressed early counts
-			m.throw, m.pass, m.once = false, false, false
+			m.throw, m.pass, m.once, m.grab = false, false, false, false
 		}
 		return
 	}
@@ -248,11 +249,11 @@ func (r *Room) Tick() {
 		if m.age++; m.age > staleInput {
 			in = game.Input{Aim: in.Aim}
 		}
-		in.Throw, in.Pass, in.Dodge = m.throw, m.pass, m.once
+		in.Throw, in.Pass, in.Dodge, in.Grab = m.throw, m.pass, m.once, m.grab
 		if m.throw {
 			in.Power = m.power
 		}
-		m.throw, m.pass, m.once = false, false, false
+		m.throw, m.pass, m.once, m.grab = false, false, false, false
 		inputs[m.Player] = in
 		m.ran++
 	}
@@ -284,6 +285,7 @@ func (r *Room) input(m *member, seq int, in game.Input) {
 	m.throw = m.throw || in.Throw
 	m.pass = m.pass || in.Pass
 	m.once = m.once || in.Dodge
+	m.grab = m.grab || in.Grab
 	if in.Throw {
 		m.power = in.Power
 	}
@@ -353,7 +355,7 @@ func (r *Room) begin() {
 	for _, m := range r.members {
 		m.Player = next[m.Team]
 		next[m.Team]++
-		m.held, m.throw, m.pass, m.once = game.Input{}, false, false, false
+		m.held, m.throw, m.pass, m.once, m.grab = game.Input{}, false, false, false, false
 		m.seq, m.ran = 0, 0
 		humans = append(humans, m.Player)
 	}

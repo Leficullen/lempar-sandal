@@ -57,6 +57,7 @@ func (s Snapshot) Compact() Snapshot {
 	for i, p := range s.Players {
 		q := *p
 		q.X, q.Z, q.Yaw, q.DodgeCool = round3(q.X), round3(q.Z), round3(q.Yaw), round3(q.DodgeCool)
+		q.Grip, q.GrabCool = round3(q.Grip), round3(q.GrabCool)
 		players[i] = &q
 	}
 	s.Players = players

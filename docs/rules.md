@@ -40,11 +40,18 @@ A defender holding the sandal cannot move. Attackers cannot touch the sandal in
 the chase phase. Only a sandal **thrown** by a defender and still moving fast can
 eliminate; passes, loose sandals and teammates are never affected.
 
+**Pegang (holding).** In the chase a defender without the sandal can grab an
+attacker in reach. For up to 2 s the two walk at 40% speed, never more than an
+arm apart, and the child held cannot rebuild but can still be hit. A dodge by
+either breaks the hold. A child has one grabber at a time and cannot be grabbed
+again for 3 s after being let go; the grabber waits 6 s before grabbing again.
+
 Rebuilding: stay within reach of the stack, stand still and hold the interact
 button. Each sandal takes 1.6 s in 3v3, 2 s in 5v5 and 2.5 s in 7v7. Placed sandals
 stay placed. A sandal being
-placed is lost if the builder moves, lets go, dodges or is hit. One builder at a
-time; other attackers cannot speed it up.
+placed is lost if the builder moves, lets go, dodges or is hit; if the builder is
+grabbed, what is done of it stays for whoever carries on. One builder at a time;
+other attackers cannot speed it up.
 
 ## Tiebreaker
 

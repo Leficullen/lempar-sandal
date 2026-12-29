@@ -33,6 +33,7 @@ type Input struct {
 	Pass     bool    `json:"pass"`
 	Dodge    bool    `json:"dodge"`
 	Interact bool    `json:"interact"` // held
+	Grab     bool    `json:"grab"`     // one-shot
 }
 
 // Player is one child on the field.
@@ -50,6 +51,14 @@ type Player struct {
 	Building bool    `json:"building"`
 	// DodgeCool is the seconds left before this player can dodge again.
 	DodgeCool float64 `json:"dodgeCool"`
+	// Holds is the child this one has grabbed, HeldBy the one who has grabbed
+	// this one; -1 when nobody. Grip is the seconds the hold has left, on the
+	// child held, and GrabCool those before this child can grab again.
+	Holds    int     `json:"holds"`
+	HeldBy   int     `json:"heldBy"`
+	Grip     float64 `json:"grip"`
+	GrabCool float64 `json:"grabCool"`
+	slip     float64 // cannot be grabbed again just yet
 
 	dodgeLeft      float64
 	dodgeX, dodgeZ float64
@@ -147,6 +156,8 @@ func (m *Match) startRound() {
 	for _, p := range m.Players {
 		p.Alive, p.Building, p.Moving, p.Dodging = true, false, false, false
 		p.dodgeLeft, p.DodgeCool, p.brain = 0, 0, brain{}
+		p.free()
+		p.GrabCool, p.slip = 0, 0
 		spread := (float64(p.Slot) - (n-1)/2) * 1.6
 		if p.Team == m.AttackTeam {
 			p.X, p.Z, p.Yaw = c.LineX-1.5, spread, 0
@@ -199,6 +210,7 @@ func (m *Match) Step(inputs map[int]Input) []Event {
 		m.stepThrowPhase()
 		return m.events
 	}
+	m.stepGrab(cmds)
 	m.stepSandal()
 	m.watchDodges()
 	m.stepPickup()
@@ -223,7 +235,14 @@ func sanitize(in Input) Input {
 
 func (m *Match) act(p *Player, in Input) {
 	holding := m.Sandal.Holder == p.ID
+	held, holds := p.HeldBy, p.Holds
 	m.Cfg.stride(p, in, p.Team == m.AttackTeam, holding, m.Phase, m.Tick)
+	if held >= 0 && p.HeldBy < 0 { // dodged out of it
+		m.release(held, p.ID)
+	}
+	if holds >= 0 && p.Holds < 0 {
+		m.release(p.ID, holds)
+	}
 	if !p.Alive || !holding {
 		return
 	}
@@ -259,7 +278,14 @@ func (c Config) stride(p *Player, in Input, attacking, holding bool, phase strin
 		speed *= c.Wave.Slow // a dodge leaps over the water, below
 	}
 	mx, mz := in.MX, in.MZ
+	if p.held() {
+		speed *= c.GrabSlow
+		if in.Dodge && mx == 0 && mz == 0 { // breaking free needs no direction
+			mx, mz = math.Cos(p.Yaw), math.Sin(p.Yaw)
+		}
+	}
 	if in.Dodge && p.DodgeCool == 0 && phase == PhaseChase && (mx != 0 || mz != 0) {
+		p.free()
 		l := math.Hypot(mx, mz)
 		p.dodgeX, p.dodgeZ = mx/l, mz/l
 		p.dodgeLeft, p.DodgeCool = c.DodgeTime, c.DodgeCooldown
@@ -476,6 +502,7 @@ func (m *Match) checkHit() {
 			continue
 		}
 		p.Alive, p.Moving, p.Dodging = false, false, false
+		m.letGo(p)
 		if m.builder == p.ID {
 			m.stopBuilding()
 		}
@@ -521,7 +548,7 @@ func (m *Match) stepPickup() {
 }
 
 func (m *Match) canBuild(p *Player, in Input) bool {
-	return p.Team == m.AttackTeam && p.Alive && in.Interact && !p.Moving &&
+	return p.Team == m.AttackTeam && p.Alive && in.Interact && !p.Moving && p.HeldBy < 0 &&
 		math.Hypot(p.X, p.Z) <= m.Cfg.BuildReach
 }
 
@@ -534,7 +561,11 @@ func (m *Match) stopBuilding() {
 
 func (m *Match) stepRebuild(cmds []Input) {
 	if m.builder >= 0 && !m.canBuild(m.Players[m.builder], cmds[m.builder]) {
+		done, grabbed := m.Progress, m.Players[m.builder].HeldBy >= 0
 		m.stopBuilding()
+		if grabbed { // the sandal half set stays for whoever carries on
+			m.Progress = done
+		}
 	}
 	if m.builder < 0 {
 		for _, p := range m.Players {
@@ -583,6 +614,7 @@ func (m *Match) endRound(winner int) {
 	m.Phase, m.Timer = PhaseRoundEnd, m.Cfg.RoundEndPause
 	for _, p := range m.Players {
 		p.Moving, p.Dodging, p.Building = false, false, false
+		p.free()
 	}
 	m.emit("roundEnd", -1)
 	if m.decided() {

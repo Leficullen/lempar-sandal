@@ -108,6 +108,14 @@ type Config struct {
 	ThrowLobFrom float64 `json:"throwLobFrom"`
 	StackSpeed   float64 `json:"stackSpeed"`
 
+	// Grabbing, in the chase.
+	GrabReach    float64 `json:"grabReach"`
+	GrabLink     float64 `json:"grabLink"` // the furthest apart the two can be
+	GrabTime     float64 `json:"grabTime"`
+	GrabCooldown float64 `json:"grabCooldown"` // before the same child grabs again
+	GrabSlip     float64 `json:"grabSlip"`     // before the child let go can be grabbed
+	GrabSlow     float64 `json:"grabSlow"`     // share of speed left to both
+
 	Obstacles []Obstacle `json:"obstacles"`
 	Wave      *Wave      `json:"wave,omitempty"` // only by the sea
 
@@ -148,6 +156,7 @@ func DefaultConfig(teamSize int) Config {
 		ThrowMinSpeed: 8, ThrowMaxSpeed: 16, PassSpeed: 11, MinHitSpeed: 4,
 		HitRadius: 0.44, StackRadius: 0.55,
 		ThrowLob: 10, ThrowLobFrom: 0.55, StackSpeed: 5,
+		GrabReach: 1.2, GrabLink: 0.8, GrabTime: 2, GrabCooldown: 6, GrabSlip: 3, GrabSlow: 0.4,
 		Obstacles: []Obstacle{
 			{X: 3.5, Z: -4.5, R: 0.8, Kind: "pohon"},
 			{X: -2.5, Z: 5, R: 0.7, Kind: "bangku"},

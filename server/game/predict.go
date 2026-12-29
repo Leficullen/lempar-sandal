@@ -52,7 +52,7 @@ func (p *Predictor) Record(in Input, n int) int {
 	for range max(1, min(n, remembered)) {
 		p.past[p.next%remembered] = in
 		p.next++
-		in.Dodge = false
+		in.Dodge, in.Grab = false, false
 	}
 	return first
 }

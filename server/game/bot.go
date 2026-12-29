@@ -14,6 +14,9 @@ type brain struct {
 	wanted    bool
 	threatAge float64
 	dodges    bool // whether this bot reacts to the current shot
+	reachAge  float64
+	heldAge   float64
+	struggles bool // whether this bot tries to break the current hold
 }
 
 // skill is how good a bot is. Angles are radians, times seconds.
@@ -25,13 +28,14 @@ type skill struct {
 	dodge        float64 // the chance that it reacts to a throw at all
 	reaction     float64 // and how long that takes
 	wary         float64 // it leaves the stack when the sandal is this near
+	grab         float64 // how long it takes to grab a child in reach
 }
 
 // How often the rivals beat a team of Normal bots: see TestBotLevels.
 var skills = map[string]skill{
-	Easy:   {stackNoise: 0.11, hitNoise: 0.08, wait: 0.6, wander: 0.6, lead: 0.8, dodge: 0.25, reaction: 0.2, wary: 4.5},
-	Normal: {stackNoise: 0.09, hitNoise: 0.05, wait: 0.35, wander: 0.5, lead: 1, dodge: 0.4, reaction: 0.15, wary: 4.5},
-	Hard:   {stackNoise: 0.06, hitNoise: 0.035, wait: 0.22, wander: 0.38, lead: 1, dodge: 0.62, reaction: 0.09, wary: 4.5},
+	Easy:   {stackNoise: 0.11, hitNoise: 0.08, wait: 0.6, wander: 0.6, lead: 0.8, dodge: 0.25, reaction: 0.2, wary: 4.5, grab: 1.5},
+	Normal: {stackNoise: 0.09, hitNoise: 0.05, wait: 0.35, wander: 0.5, lead: 1, dodge: 0.4, reaction: 0.15, wary: 4.5, grab: 0.9},
+	Hard:   {stackNoise: 0.06, hitNoise: 0.035, wait: 0.22, wander: 0.38, lead: 1, dodge: 0.62, reaction: 0.09, wary: 4.5, grab: 0.7},
 }
 
 // skill is the bot's own: only the rivals of a solo player differ.
@@ -129,7 +133,7 @@ func (m *Match) builderID() int {
 	}
 	best, bestD := -1, math.Inf(1)
 	for _, q := range m.Players {
-		if q.Team == m.AttackTeam && q.Alive && q.Bot {
+		if q.Team == m.AttackTeam && q.Alive && q.Bot && q.HeldBy < 0 {
 			if d := math.Hypot(q.X, q.Z); d < bestD {
 				best, bestD = q.ID, d
 			}
@@ -140,6 +144,9 @@ func (m *Match) builderID() int {
 
 func (m *Match) thinkAttack(p *Player) Input {
 	s, able := &m.Sandal, m.skill(p)
+	if in, pulling := m.thinkHeld(p); pulling {
+		return in
+	}
 	// Dodge a shot that is heading this way.
 	if s.State == SandalShot {
 		rx, rz := p.X-s.X, p.Z-s.Z
@@ -198,9 +205,75 @@ func (m *Match) thinkDefend(p *Player) Input {
 			return m.goTo(p, s.X, s.Z, m.Cfg.PickupReach*0.5)
 		}
 	}
+	if in, after := m.thinkGrab(p); after {
+		return in
+	}
 	// Surround the stack so that a pass can reach any side.
 	a := float64(p.Slot) / float64(m.Cfg.TeamSize) * 2 * math.Pi
 	return m.goTo(p, math.Cos(a)*4.5, math.Sin(a)*4.5, 0.5)
+}
+
+// thinkHeld breaks a bot free of a hold, if it thinks to and can.
+func (m *Match) thinkHeld(p *Player) (Input, bool) {
+	b := &p.brain
+	if p.HeldBy < 0 {
+		b.heldAge = 0
+		return Input{}, false
+	}
+	able := m.skill(p)
+	if b.heldAge == 0 {
+		b.struggles = m.rng.Float64() < able.dodge
+	}
+	b.heldAge += dt
+	g := m.Players[p.HeldBy]
+	away := math.Atan2(p.Z-g.Z, p.X-g.X)
+	return Input{MX: math.Cos(away), MZ: math.Sin(away),
+		Dodge: b.struggles && b.heldAge > able.reaction*2 && p.DodgeCool == 0}, true
+}
+
+func (m *Match) anyHold() bool {
+	for _, p := range m.Players {
+		if p.Holds >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// thinkGrab has a defending bot hold on to an attacker in reach, and sends the
+// one nearest the builder after them.
+func (m *Match) thinkGrab(p *Player) (Input, bool) {
+	b := &p.brain
+	if p.Holds >= 0 { // pull them away from the stack
+		a := math.Atan2(p.Z, p.X)
+		return Input{MX: math.Cos(a), MZ: math.Sin(a)}, true
+	}
+	// Bots take one child at a time: more would leave no one able to rebuild.
+	if !m.canGrab(p) || m.anyHold() {
+		b.reachAge = 0
+		return Input{}, false
+	}
+	if q := m.withinReach(p); q != nil {
+		b.reachAge += dt
+		in := m.goTo(p, q.X, q.Z, m.Cfg.GrabLink)
+		in.Grab = b.reachAge > m.skill(p).grab
+		return in, true
+	}
+	b.reachAge = 0
+	if m.builder < 0 {
+		return Input{}, false
+	}
+	q := m.Players[m.builder]
+	mine := math.Hypot(q.X-p.X, q.Z-p.Z)
+	if mine > 6 {
+		return Input{}, false
+	}
+	for _, o := range m.Players {
+		if o.Team == p.Team && o.Bot && o.ID != p.ID && m.canGrab(o) && math.Hypot(q.X-o.X, q.Z-o.Z) < mine {
+			return Input{}, false
+		}
+	}
+	return m.goTo(p, q.X, q.Z, m.Cfg.GrabReach*0.7), true
 }
 
 func (m *Match) thinkHolder(p *Player) Input {
