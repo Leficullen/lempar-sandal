@@ -5,3 +5,4 @@ build/
 .env
 assets-src/
 docs/intro/*.mp4
+docs/intro/web/
