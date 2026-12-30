@@ -142,3 +142,9 @@ the model:
 ```sh
 godot --path client -s "$PWD/scripts/make_shirt_print.gd"
 ```
+
+## Font
+
+`client/web/font.woff2` is Open Sans SemiBold, the copy that comes with Godot 4.8
+(`thirdparty/fonts`), so that the film and title screens are lettered like the game.
+Copyright 2020 The Open Sans Project Authors, SIL Open Font License 1.1.

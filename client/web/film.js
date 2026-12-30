@@ -50,27 +50,40 @@
 
   function build() {
     const style = document.createElement("style");
+    // The game's own look (scripts/art/ui_style.gd, signs.gd): its font, warm paper, wood,
+    // thick ink lines and hard shadows. The picture always fills the screen, cut to fit.
     style.textContent = `
-#film{position:fixed;inset:0;z-index:10;overflow:hidden;background:#1c100a;font-family:system-ui,sans-serif;font-weight:800;color:#fff3d6;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+@font-face{font-family:"Lempar";src:url(font.woff2) format("woff2");font-display:swap}
+#film{--ink:#2a1a12;--paper:#fbf0d4;--cream:#fff3d6;--red:#d8432f;--green:#3d9a52;--wood:#a8713f;--cork:#c99b66;position:fixed;inset:0;z-index:10;overflow:hidden;background:#1c100a;font-family:"Lempar",system-ui,sans-serif;font-weight:800;color:var(--cream);touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
 #film>*{transition:opacity .4s}
-#film video,#film .still,#film .blur{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
-#film .still,#film .blur{background:url(title.jpg) center/contain no-repeat}
-#film .blur{inset:-40px;width:auto;height:auto;background-size:cover;filter:blur(24px) brightness(.45)}
+#film video,#film .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#film .still{background:url(title.jpg) 50% 10%/cover no-repeat}
+#film .round{object-position:50% 10%} /* the logo is near the top: cut from the bottom first */
 #film .card{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:min(3vh,24px);text-align:center;padding:16px;background:linear-gradient(#1c100a99,#1c100a99),url(film.jpg) center/cover}
 #film .card img{width:min(92vw,110vh);aspect-ratio:2.35;object-fit:cover;margin:-2vh 0}
-#film button{font:inherit;color:#fff3d6;border:4px solid #2a180e;border-radius:12px;cursor:pointer;touch-action:manipulation}
-#film .start{white-space:nowrap;font-size:min(clamp(18px,3.4vh + .6vw,34px),6.2vw);padding:.55em 1.3em;background:#c8402f;box-shadow:0 6px 0 #2a180e;animation:film-beat 1.4s ease-in-out infinite}
-#film .skip,#film .loud{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));font-size:17px;min-height:48px;padding:0 18px;background:#2a180ecc}
-#film .skip{right:calc(16px + env(safe-area-inset-right))}
-#film .loud{left:calc(16px + env(safe-area-inset-left));background:#c8402f;display:none;animation:film-beat 1.4s ease-in-out infinite}
+#film button{font:inherit;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 #0000004d;cursor:pointer;touch-action:manipulation}
+#film button:hover{filter:brightness(1.06)}
+#film button:active{translate:0 5px;box-shadow:none}
+#film .start{white-space:nowrap;font-size:min(clamp(18px,3.4vh + .6vw,34px),6.2vw);padding:.55em 1.3em;background:var(--red);color:var(--cream);animation:film-beat 1.4s ease-in-out infinite}
+#film .skip,#film .loud{position:absolute;right:calc(16px + env(safe-area-inset-right))}
+#film .skip{bottom:calc(16px + env(safe-area-inset-bottom));font-size:18px;min-height:48px;padding:0 20px}
+#film .loud{top:calc(16px + env(safe-area-inset-top));width:62px;height:62px;padding:11px;border-width:4px;border-radius:50%;background:var(--cork);display:none;animation:film-beat 1.4s ease-in-out infinite}
+#film .loud svg{display:block;width:100%;height:100%}
 #film small{font-size:14px;font-weight:600;opacity:.85}
 #film .turn{display:none}
-#film .note{position:absolute;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;font-size:17px;text-shadow:0 2px 4px #000;pointer-events:none}
-#film .call{position:absolute;left:0;right:0;bottom:calc(5vh + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none;opacity:0}
-#film .call span{white-space:nowrap;font-size:min(clamp(19px,3.4vh + .5vw,38px),6vw);letter-spacing:.04em;padding:.35em 1.1em;border-radius:99px;background:#2a180ed0;border:3px solid #ffd23f;color:#ffd23f}
-#film .call.ready span{animation:film-beat 1.4s ease-in-out infinite}
-#film .call.busy span{border-color:#fff3d655;color:#fff3d6;font-size:18px}
-#film[data-part=film] .round,#film[data-part=film] .still,#film[data-part=film] .blur{opacity:0}
+#film .note{position:absolute;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));text-align:center;font-size:17px;text-shadow:0 2px 4px #000;pointer-events:none}
+#film .call{position:absolute;left:0;right:0;bottom:calc(4vh + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none;opacity:0}
+#film .sign{position:relative;white-space:nowrap;text-align:center;border:4px solid var(--ink);box-shadow:5px 9px 0 #14070366}
+#film .sign b{display:block;font-weight:800}
+#film .call.ready .sign{font-size:min(clamp(19px,3.4vh + .5vw,38px),5.6vw);padding:.5em 1.7em;border-radius:6px;background:repeating-linear-gradient(178deg,transparent 0 11px,#0000001f 11px 13px,transparent 13px 29px,#ffffff1a 29px 31px),var(--wood);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;letter-spacing:.04em;animation:film-beat 1.4s ease-in-out infinite}
+#film .call.ready .sign::before,#film .call.ready .sign::after{content:"";position:absolute;top:50%;left:.45em;width:8px;height:8px;margin-top:-6px;border:2px solid var(--ink);border-radius:50%;background:#b9bcc4;box-shadow:1px 2px 0 #00000059}
+#film .call.ready .sign::after{left:auto;right:.45em}
+#film .call.ready i{display:none}
+#film .call.busy .sign{min-width:min(78vw,320px);font-size:17px;padding:12px 20px 14px;border-radius:16px;background:var(--paper);color:var(--ink)}
+#film .call i{display:block;height:14px;margin-top:8px;overflow:hidden;border:3px solid var(--ink);border-radius:99px;background:#ecd9ab}
+#film .call u{display:block;height:100%;background:var(--green)}
+#film .call.waiting u{background:repeating-linear-gradient(115deg,var(--green) 0 10px,#57b36b 10px 20px);width:200%;animation:film-stripes .8s linear infinite}
+#film[data-part=film] .round,#film[data-part=film] .still{opacity:0}
 #film.asking .card{display:flex}
 #film.silent:not(.asking)[data-part=film] .loud{display:block}
 #film:not([data-part=film]) :is(.main,.skip,.note){opacity:0;pointer-events:none}
@@ -86,8 +99,8 @@
 #film.gone .thrown{animation:film-past .22s linear both}
 #film.gone .plak{display:block;animation:film-plak .62s both}
 @media (orientation:portrait) and (pointer:coarse){#film .turn{display:block}}
-@media (orientation:portrait){#film .call{bottom:auto;top:calc(50% + 28.125vw + 5vh)}}
-@media (prefers-reduced-motion:reduce){#film :is(.start,.loud,.call span){animation:none!important}#film :is(.thrown,.plak){display:none!important}#film.gone::after{animation:none}}
+@media (prefers-reduced-motion:reduce){#film :is(.start,.loud,.sign,u){animation:none!important}#film :is(.thrown,.plak){display:none!important}#film.gone::after{animation:none}}
+@keyframes film-stripes{from{translate:-28px 0}}
 @keyframes film-flash{from{opacity:.7}}
 @keyframes film-beat{50%{transform:scale(1.05)}}
 @keyframes film-throw{from{transform:translate(70vw,60vh) rotate(-500deg) scale(.10)}to{transform:none}}
@@ -96,11 +109,11 @@
     page = document.createElement("div");
     page.id = "film";
     const tag = "playsinline webkit-playsinline disablepictureinpicture disableremoteplayback";
-    page.innerHTML = `<div class="blur"></div><div class="still"></div><video class="round" loop muted ${tag}></video><video class="main" ${tag}></video>
+    page.innerHTML = `<div class="still"></div><video class="round" loop muted ${tag}></video><video class="main" ${tag}></video>
 <div class="card"><img src="index.png" alt="Lempar Sandal"><button class="start">KETUK UNTUK MULAI</button>
 <small class="turn">Putar HP-mu biar filmnya lebih besar</small><small>Film pembuka 1 menit, bersuara, ada kilatan cahaya</small></div>
-<div class="call"><span></span></div><div class="note" hidden></div>
-<button class="loud">🔊 Ketuk untuk suara</button><button class="skip">Lewati ›</button>
+<div class="call"><span class="sign"><b></b><i><u></u></i></span></div><div class="note" hidden></div>
+<button class="loud" aria-label="Ketuk untuk suara" title="Ketuk untuk suara"><svg viewBox="0 0 40 40" fill="#fff3d6" stroke="#2a1a12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 15h7l10-9v28l-10-9H5z"/><path fill="none" stroke-width="4" d="M27 15l10 10M37 15L27 25"/></svg></button><button class="skip">Lewati ›</button>
 <img class="thrown" src="sandal.webp" alt=""><img class="plak" src="plak.webp" alt="">`;
     document.head.append(style);
     video = page.querySelector(".main");
@@ -278,8 +291,12 @@
     const share = bar && bar.max > 1 ? Math.round(bar.value / bar.max * 100) : 100;
     const text = window.lsWarm ? (coarse ? "KETUK DI MANA SAJA" : "KLIK DI MANA SAJA")
       : share < 100 ? `Memuat permainan… ${share}%` : "Menyiapkan lapangan…";
-    if (call.firstChild.textContent !== text) call.firstChild.textContent = text;
-    call.className = "call " + (window.lsWarm ? "ready" : "busy");
+    const words = call.querySelector("b");
+    if (words.textContent !== text) words.textContent = text;
+    // Downloading has a share to show; drawing the maps afterwards does not.
+    const waiting = !window.lsWarm && share >= 100;
+    call.querySelector("u").style.width = waiting ? "" : share + "%";
+    call.className = "call " + (window.lsWarm ? "ready" : waiting ? "busy waiting" : "busy");
     if (window.lsWarm && !round.dataset.copy) ready();
   }
 
