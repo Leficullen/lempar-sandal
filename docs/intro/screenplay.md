@@ -92,14 +92,28 @@ shrieks and laughter from a playground, with no words in them.
 
 ## In the game
 
-`client/web/film.js` plays it over the game, which loads behind it, silent and, once
-ready, not drawing. A still card says *Ketuk untuk mulai*: browsers play no sound until
-the player taps. *Lewati* skips to the menu, and *Tonton film* there plays it again. It
-shows once, and never to somebody following a friend's invitation; `?film=1` in the
-address shows it anyway, `?film=0` never.
+`client/web/film.js` shows the film over the game, which loads behind it, silent and,
+once ready, not drawing.
 
-`python3 docs/intro/film/web.py` makes the three copies players get: 1080p in AV1 for big
-screens that decode it easily, 720p for the rest, 540p for slow connections. A copy that
-breaks or stalls for six seconds gives way to the next smaller one, and the last to the
-game. They are uploaded by hand to the R2 bucket `lempar-sandal`, served at
-`film.leficullen.xyz`, because Cloudflare does not want video sent through its tunnel.
+- **First visit.** The film starts by itself, with sound if the browser allows that and
+  silent with *Ketuk untuk suara* if not. The first tap turns the sound on. Where nothing
+  may start by itself (a phone saving its battery) a card says *Ketuk untuk mulai*.
+- **The title.** When the film ends, or at *Lewati*, the last leap goes round and round
+  (cut 43, eight seconds, starting where the film stops) until a tap or a key. Then a
+  sandal hits the screen and the menu is there.
+- **Later visits** start at the title. *Tonton film* in the menu plays the film again.
+- **A friend's invitation** (`?room=`) goes straight to the room.
+
+`?film=1` in the address plays the film whatever happened before, `?film=0` shows neither.
+That somebody has seen it (finished, skipped or watched ten seconds) is remembered in that
+browser's localStorage as `lempar.film`; it is never sent anywhere.
+
+`python3 docs/intro/film/render.py --title` draws the round, and `web.py` makes the copies
+players get of both: 1080p in AV1 for big screens that decode it easily, 720p for the rest,
+540p for slow connections. A copy of the film that breaks or stalls for six seconds gives
+way to the next smaller one, and the last to the title; without its video the title is a
+still. The six files in `docs/intro/web` are uploaded by hand to the R2 bucket
+`lempar-sandal`, served at `film.leficullen.xyz`, because Cloudflare does not want video
+sent through its tunnel. Upload before publishing a page that asks for them: a missing file
+is remembered as missing for some minutes. `scripts/film_pictures.gd` paints the sandal and
+the *PLAK!*.

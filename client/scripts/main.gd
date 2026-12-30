@@ -119,7 +119,7 @@ var quality := Quality.new()
 var sun: DirectionalLight3D
 var perf := PerfOverlay.new()
 var _warming := false
-var _under_film := false  # the web page's film covers the game
+var _covered := ""  # by which part of the web page's film
 
 
 func _ready() -> void:
@@ -239,14 +239,17 @@ func _warm_up() -> void:
 	add_child(warm)
 
 
-## While the film (client/web/film.js) covers it, the game keeps quiet, and once
-## everything is ready it also stops drawing.
+## The film and the title (client/web/film.js) cover the game. It keeps quiet during the
+## film, gives the title its music, and draws nothing until the sandal is thrown.
 func _mind_film() -> void:
-	var covered: bool = js != null and js.lsFilm != null and bool(js.lsFilm.showing)
-	if covered != _under_film:
-		_under_film = covered
-		AudioServer.set_bus_mute(0, covered or sounds.muted)
-	var resting := covered and not _warming
+	var part := str(js.lsFilm.part) if js != null and js.lsFilm != null else ""
+	if part != _covered:
+		if part == "" and not playing and not _warming:  # the sandal lands
+			sounds.play("knockdown")
+			hud.menu.arrive()
+		_covered = part
+		AudioServer.set_bus_mute(0, part == "film" or sounds.muted)
+	var resting := part in ["film", "title"] and not _warming
 	if resting == RenderingServer.render_loop_enabled:
 		RenderingServer.render_loop_enabled = not resting
 		Engine.max_fps = 10 if resting else (PHONE_FPS if _coarse else 0)
@@ -1488,7 +1491,7 @@ func _update_sound(delta: float) -> void:
 		tune = "menu" if _result_time > 4.0 else ""
 	elif playing:
 		tune = "tense" if chasing and left <= HURRY else "match"
-	sounds.music("" if _under_film else tune)  # so that it begins when the film ends
+	sounds.music("" if _covered == "film" else tune)  # so that it begins when the film ends
 
 	var second := ceili(left)
 	if chasing and second != _second and second > 0 and second <= TICKING:

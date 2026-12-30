@@ -1,17 +1,35 @@
-// The opening film, over the game while that loads behind it. It is an ordinary web
-// video: Godot can only decode an old format, and that on the processor. The copies are
-// made by docs/intro/film/web.py; a new film gets a new number there and here.
+// The opening film and the title that goes round after it, over the game while that loads
+// behind them. They are ordinary web videos: Godot can only decode an old format, and that
+// on the processor. The copies are made by docs/intro/film/web.py; new ones get a new
+// number there and here.
 //
-// The game looks at lsFilm.showing, and calls lsFilm.play() from the menu.
+//   first visit    film -> title -> menu        `Lewati` goes to the title
+//   later          title -> menu
+//   by invitation  straight to the room         `?film=1` and `?film=0` choose for once
+//
+// The game reads lsFilm.part ("film", "title", "leaving" or "") and calls lsFilm.play().
 (() => {
-  const FROM = "https://film.leficullen.xyz/intro-v1-";
-  const SEEN = "lempar.film";
+  const FROM = "https://film.leficullen.xyz/";
+  const NUMBER = "-v1-";
+  const SEEN = "lempar.film"; // in localStorage: stays in this browser, never sent anywhere
+  const ENOUGH = 10; // seconds watched that count as having seen it
   const PATIENCE = 6000; // ms without a new picture before a smaller copy is tried
   const recall = () => { try { return localStorage.getItem(SEEN); } catch { return null; } };
   const remember = () => { try { localStorage.setItem(SEEN, "1"); } catch { /* private window */ } };
-  const film = window.lsFilm = { showing: false, copy: "", play: () => open(true) };
+  const film = window.lsFilm = { part: "", copy: "", play: () => open("film") };
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let page, video, note, sizes = [], replay = false, started = false, over = false, moved = 0, watch = 0;
+  // The game's sound waits for a tap on the game, but the first taps land here.
+  const sounds = [];
+  if (window.AudioContext) {
+    window.AudioContext = class extends window.AudioContext {
+      constructor(...how) { super(...how); sounds.push(this); }
+    };
+  }
+  const wake = () => sounds.forEach((one) => one.resume().catch(() => {}));
+
+  let page, video, round, note, call, sizes = [], moved = 0, reached = 0, looked = 0, since = 0, watch = 0;
 
   // Biggest first. The sharp copy is for big screens whose chip decodes AV1.
   async function choose() {
@@ -32,40 +50,83 @@
   function build() {
     const style = document.createElement("style");
     style.textContent = `
-#film{position:fixed;inset:0;z-index:10;background:#1c100a;transition:opacity .35s;font-family:system-ui,sans-serif;font-weight:800;color:#fff3d6;touch-action:none;cursor:pointer}
-#film.gone{opacity:0;pointer-events:none}
-#film video,#film .still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#film .still{object-fit:cover;filter:brightness(.55);transition:opacity .3s}
-#film .card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(3vh,24px);text-align:center;padding:16px}
+#film{position:fixed;inset:0;z-index:10;overflow:hidden;background:#1c100a;font-family:system-ui,sans-serif;font-weight:800;color:#fff3d6;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+#film>*{transition:opacity .4s}
+#film video,#film .still,#film .blur{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#film .still,#film .blur{background:url(title.jpg) center/contain no-repeat}
+#film .blur{inset:-40px;width:auto;height:auto;background-size:cover;filter:blur(24px) brightness(.45)}
+#film .card{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:min(3vh,24px);text-align:center;padding:16px;background:linear-gradient(#1c100a99,#1c100a99),url(film.jpg) center/cover}
 #film .card img{width:min(92vw,110vh);aspect-ratio:2.35;object-fit:cover;margin:-2vh 0}
 #film button{font:inherit;color:#fff3d6;border:4px solid #2a180e;border-radius:12px;cursor:pointer;touch-action:manipulation}
 #film .start{white-space:nowrap;font-size:min(clamp(18px,3.4vh + .6vw,34px),6.2vw);padding:.55em 1.3em;background:#c8402f;box-shadow:0 6px 0 #2a180e;animation:film-beat 1.4s ease-in-out infinite}
-#film .skip{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));font-size:17px;min-height:48px;padding:0 20px;background:#2a180ecc}
+#film .skip,#film .loud{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));font-size:17px;min-height:48px;padding:0 18px;background:#2a180ecc}
+#film .skip{right:calc(16px + env(safe-area-inset-right))}
+#film .loud{left:calc(16px + env(safe-area-inset-left));background:#c8402f;display:none;animation:film-beat 1.4s ease-in-out infinite}
 #film small{font-size:14px;font-weight:600;opacity:.85}
 #film .turn{display:none}
-#film .note{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));text-align:center;font-size:17px;text-shadow:0 2px 4px #000;pointer-events:none}
-#film.playing .card,#film.playing .still{opacity:0;pointer-events:none}
-#film [hidden]{display:none}
+#film .note{position:absolute;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;font-size:17px;text-shadow:0 2px 4px #000;pointer-events:none}
+#film .call{position:absolute;left:0;right:0;bottom:calc(5vh + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none;opacity:0}
+#film .call span{white-space:nowrap;font-size:min(clamp(19px,3.4vh + .5vw,38px),6vw);letter-spacing:.04em;padding:.35em 1.1em;border-radius:99px;background:#2a180ed0;border:3px solid #ffd23f;color:#ffd23f}
+#film .call.ready span{animation:film-beat 1.4s ease-in-out infinite}
+#film .call.busy span{border-color:#fff3d655;color:#fff3d6;font-size:18px}
+#film[data-part=film] .round,#film[data-part=film] .still,#film[data-part=film] .blur{opacity:0}
+#film.asking .card{display:flex}
+#film.silent:not(.asking)[data-part=film] .loud{display:block}
+#film:not([data-part=film]) :is(.main,.skip,.note){opacity:0;pointer-events:none}
+#film[data-part=title] .call{opacity:1}
+#film.gone{background:none;pointer-events:none}
+#film.gone>:not(.thrown,.plak){opacity:0;transition-duration:.18s}
+#film .thrown,#film .plak{position:absolute;left:50%;top:50%;display:none;transition:none;pointer-events:none}
+#film::after{content:"";position:absolute;inset:0;background:#fff3d6;opacity:0;pointer-events:none}
+#film.gone::after{animation:film-flash .2s ease-out both}
+#film .thrown{height:80vmax;margin:-40vmax 0 0 -16.3vmax}
+#film .plak{width:min(94vw,130vh);transform:translate(-50%,-50%) scale(0)}
+#film[data-part=leaving] .thrown{display:block;animation:film-throw .46s cubic-bezier(.45,0,.9,.6) both}
+#film.gone .thrown{animation:film-past .22s linear both}
+#film.gone .plak{display:block;animation:film-plak .62s both}
 @media (orientation:portrait) and (pointer:coarse){#film .turn{display:block}}
-@media (prefers-reduced-motion:reduce){#film .start{animation:none}}
-@keyframes film-beat{50%{transform:scale(1.05)}}`;
+@media (orientation:portrait){#film .call{bottom:auto;top:calc(50% + 28.125vw + 5vh)}}
+@media (prefers-reduced-motion:reduce){#film :is(.start,.loud,.call span){animation:none!important}#film :is(.thrown,.plak){display:none!important}#film.gone::after{animation:none}}
+@keyframes film-flash{from{opacity:.7}}
+@keyframes film-beat{50%{transform:scale(1.05)}}
+@keyframes film-throw{from{transform:translate(70vw,60vh) rotate(-500deg) scale(.10)}to{transform:none}}
+@keyframes film-past{from{transform:none}to{transform:translate(-30vw,-20vh) rotate(60deg) scale(1.9);opacity:0}}
+@keyframes film-plak{0%{transform:translate(-50%,-50%) rotate(-8deg) scale(.4)}18%{transform:translate(-50%,-50%) rotate(-8deg) scale(1.12)}30%,70%{transform:translate(-50%,-50%) rotate(-8deg);opacity:1}100%{transform:translate(-50%,-50%) rotate(-8deg) scale(1.06);opacity:0}}`;
     page = document.createElement("div");
     page.id = "film";
-    page.innerHTML = `<video playsinline webkit-playsinline disablepictureinpicture disableremoteplayback></video>
-<img class="still" src="film.jpg" alt=""><div class="card"><img src="index.png" alt="Lempar Sandal">
-<button class="start">KETUK UNTUK MULAI</button><small class="turn">Putar HP-mu biar filmnya lebih besar</small>
-<small>Film pembuka 1 menit, bersuara, ada kilatan cahaya</small></div>
-<div class="note" hidden></div><button class="skip">Lewati ›</button>`;
+    const tag = "playsinline webkit-playsinline disablepictureinpicture disableremoteplayback";
+    page.innerHTML = `<div class="blur"></div><div class="still"></div><video class="round" loop muted ${tag}></video><video class="main" ${tag}></video>
+<div class="card"><img src="index.png" alt="Lempar Sandal"><button class="start">KETUK UNTUK MULAI</button>
+<small class="turn">Putar HP-mu biar filmnya lebih besar</small><small>Film pembuka 1 menit, bersuara, ada kilatan cahaya</small></div>
+<div class="call"><span></span></div><div class="note" hidden></div>
+<button class="loud">🔊 Ketuk untuk suara</button><button class="skip">Lewati ›</button>
+<img class="thrown" src="sandal.webp" alt=""><img class="plak" src="plak.webp" alt="">`;
     document.head.append(style);
-    video = page.querySelector("video");
+    video = page.querySelector(".main");
+    round = page.querySelector(".round");
     note = page.querySelector(".note");
-    page.querySelector(".skip").onclick = (e) => { e.stopPropagation(); close(); };
-    page.onclick = () => { if (!page.classList.contains("playing")) start(); };
-    video.onplaying = () => { started = true; page.classList.add("playing"); say(""); };
-    video.ontimeupdate = () => { moved = performance.now(); say(""); };
-    video.onwaiting = () => { if (started && !video.ended) say("Memuat film…"); };
+    call = page.querySelector(".call");
+    page.querySelector(".skip").onclick = (e) => { e.stopPropagation(); wake(); title(); };
+    page.onclick = tap;
+    video.onplaying = () => say("");
+    video.ontimeupdate = () => {
+      if (!video.src || film.part !== "film") return;
+      say("");
+      if (video.currentTime > ENOUGH) remember();
+      if (video.currentTime > 25) ready(); // in good time for the end
+    };
+    video.onwaiting = () => { if (video.currentTime && !video.ended) say("Memuat film…"); };
     video.onerror = smaller;
-    video.onended = finish;
+    video.onended = title;
+    round.onerror = () => { // without it the still picture does
+      if (round.dataset.copy !== "540") ready("540");
+    };
+  }
+
+  function show(part) {
+    film.part = part;
+    page.dataset.part = part;
+    since = performance.now();
   }
 
   function say(text) {
@@ -73,110 +134,188 @@
     note.hidden = !text;
   }
 
+  function tap() {
+    wake();
+    if (film.part === "title") enter();
+    else if (film.part !== "film") return;
+    else if (page.classList.contains("asking")) start(true);
+    else if (video.muted) loud();
+  }
+
   // Nothing of this reaches the game, which listens to the whole window.
   function key(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.stopImmediatePropagation();
-    if (e.type !== "keydown" || e.repeat) return;
-    if (e.key === "Escape") close();
-    else if ((e.key === "Enter" || e.key === " ") && !page.classList.contains("playing")) {
-      e.preventDefault();
-      start();
-    }
+    if (e.type !== "keydown" || e.repeat || /^(Shift|CapsLock|Audio|Tab)/.test(e.key)) return;
+    e.preventDefault();
+    if (e.key === "Escape" && film.part === "film") { wake(); title(); }
+    else tap();
   }
 
-  function look() {
-    if (over) finish();
-    else if (page.classList.contains("trying") && !document.hidden && !video.paused && performance.now() - moved > PATIENCE) smaller();
-  }
-
-  // Another phone call or tab: the film waits.
-  function away() {
-    if (!page.classList.contains("trying") || over) return;
-    if (document.hidden) video.pause();
-    else { moved = performance.now(); video.play().catch(ask); }
-  }
-
-  function ask() {
-    page.classList.remove("playing", "trying");
-    say("");
-  }
-
-  async function open(again) {
-    if (film.showing) return;
-    film.showing = true;
-    replay = again;
-    started = over = false;
+  async function open(part) {
+    if (film.part) return;
     if (!page) build();
-    page.classList.remove("playing", "trying", "gone");
+    page.classList.remove("gone", "asking", "silent");
     say("");
+    show(part);
     document.body.append(page);
     for (const kind of ["keydown", "keyup"]) window.addEventListener(kind, key, true);
     document.addEventListener("visibilitychange", away);
-    watch = setInterval(look, 250);
+    watch = setInterval(look, 200);
+    look();
+    if (part === "film") say("Memuat film…");
     sizes = await choose();
-    if (!film.showing) return;
+    film.copy = sizes[0];
+    if (film.part === "title") { ready(); round.play().catch(() => {}); }
+    if (film.part !== "film") return;
     load(0);
-    if (again) start();
+    start(false);
   }
 
   function load(at) {
     film.copy = sizes.shift();
     moved = performance.now();
+    video.volume = 1;
     video.preload = "auto";
-    video.src = FROM + film.copy + ".mp4";
+    video.src = FROM + "intro" + NUMBER + film.copy + ".mp4";
     if (at) video.currentTime = at;
   }
 
-  function start() {
-    if (!film.copy) return; // tapped before a copy was chosen
-    if (!page.classList.contains("trying")) say("Memuat film…");
-    page.classList.add("trying");
+  // With sound if the browser lets a page do that by itself, else without; and if not
+  // even that (a phone saving its battery), a card asks for a tap.
+  async function start(tapped) {
+    page.classList.remove("asking", "silent");
     moved = performance.now();
-    if (!replay) remember();
-    // Refused when the browser wants its own tap first; the card is still there for it.
-    video.play().catch((e) => { if (e.name === "NotAllowedError") ask(); });
+    for (const muted of tapped ? [false] : [false, true]) {
+      video.muted = muted;
+      try {
+        await video.play();
+        page.classList.toggle("silent", muted);
+        return;
+      } catch (e) {
+        if (e.name !== "NotAllowedError") return; // a broken copy: see smaller()
+      }
+    }
+    if (film.part !== "film") return;
+    say("");
+    page.classList.add("asking");
   }
 
-  // Broken or too slow: the next copy, from the same moment. Without one, the game.
+  function loud() {
+    video.muted = false;
+    page.classList.remove("silent");
+    if (video.currentTime < 6) video.currentTime = 0;
+    video.play().catch(() => {});
+  }
+
+  // Broken or too slow: the next copy, from the same moment. Without one, the title.
   function smaller() {
-    if (!film.showing || over || !video.getAttribute("src")) return;
-    if (!sizes.length) { close(); return; }
-    const at = video.currentTime;
-    load(at);
-    if (page.classList.contains("trying")) { say("Memuat film…"); video.play().catch(() => {}); }
+    if (film.part !== "film" || !video.getAttribute("src")) return;
+    if (!sizes.length) { title(); return; }
+    load(video.currentTime);
+    if (page.classList.contains("asking")) return;
+    say("Memuat film…");
+    video.play().catch(() => {});
   }
 
-  // The last picture stays up until the game is ready, or has something to say.
-  function finish() {
-    over = true;
+  function ready(copy = film.copy) {
+    if (!copy || round.dataset.copy && copy !== "540" || round.dataset.copy === copy) return;
+    round.dataset.copy = copy;
+    round.preload = "auto";
+    round.src = FROM + "title" + NUMBER + copy + ".mp4";
+    if (film.part === "title") round.play().catch(() => {});
+  }
+
+  function title() {
+    if (film.part !== "film") return;
+    remember();
+    page.classList.remove("asking");
+    ready();
+    round.play().catch(() => {});
+    // The film's last picture stays until the round, which goes on from it, is moving.
+    const went = () => {
+      if (film.part !== "film") return;
+      show("title");
+      look();
+      quieter();
+    };
+    if (!video.ended || round.readyState > 2) went();
+    else { round.onplaying = went; setTimeout(went, 1500); }
+  }
+
+  // The film's sound fades under the title's music; then its memory is given back.
+  function quieter() {
+    if (film.part === "film") return;
+    if (video.paused || video.volume < 0.1) { empty(video); return; }
+    video.volume -= 0.08;
+    setTimeout(quieter, 40);
+  }
+
+  function empty(one) {
+    one.pause();
+    one.removeAttribute("src");
+    one.load();
+  }
+
+  // Looked at a few times a second: is the film moving, is the game ready?
+  function look() {
+    if (film.part === "film") {
+      const waits = document.hidden || video.paused || page.classList.contains("asking");
+      // The game starting up can hold this script for seconds while the film plays on.
+      const now = performance.now();
+      if (waits || video.currentTime !== reached || now - looked > 1000) moved = now;
+      reached = video.currentTime;
+      looked = now;
+      if (now - moved > PATIENCE) smaller();
+      return;
+    }
     const trouble = document.getElementById("status-notice");
-    if (window.lsWarm || (trouble && trouble.style.display === "block")) close();
-    else say("Menyiapkan lapangan…");
+    if (trouble && trouble.style.display === "block") { close(); return; }
+    const bar = document.getElementById("status-progress");
+    const share = bar && bar.max > 1 ? Math.round(bar.value / bar.max * 100) : 100;
+    const text = window.lsWarm ? (coarse ? "KETUK DI MANA SAJA" : "KLIK DI MANA SAJA")
+      : share < 100 ? `Memuat permainan… ${share}%` : "Menyiapkan lapangan…";
+    if (call.firstChild.textContent !== text) call.firstChild.textContent = text;
+    call.className = "call " + (window.lsWarm ? "ready" : "busy");
+  }
+
+  // A phone call or another tab: the film waits.
+  function away() {
+    const one = film.part === "film" ? video : round;
+    if (document.hidden) { one.pause(); return; }
+    moved = performance.now();
+    if (film.part === "film" && !page.classList.contains("asking")) video.play().catch(() => page.classList.add("asking"));
+    else if (film.part === "title") round.play().catch(() => {});
+  }
+
+  // A sandal is thrown at the screen, and where it lands is the menu.
+  function enter() {
+    if (!window.lsWarm || performance.now() - since < 600) return; // still loading, or tapped twice
+    show("leaving");
+    setTimeout(close, calm ? 60 : 440);
   }
 
   function close() {
-    if (!film.showing) return;
-    film.showing = false;
+    film.part = "";
     film.copy = "";
-    if (!replay) remember();
     clearInterval(watch);
     for (const kind of ["keydown", "keyup"]) window.removeEventListener(kind, key, true);
     document.removeEventListener("visibilitychange", away);
     page.classList.add("gone");
-    video.pause();
     setTimeout(() => {
-      if (film.showing) return;
-      video.removeAttribute("src"); // gives the phone its memory back
-      video.load();
+      if (film.part) return;
       page.remove();
+      empty(video);
+      empty(round);
+      delete round.dataset.copy;
       document.getElementById("canvas")?.focus();
-    }, 400);
+    }, 650);
   }
 
-  // Once for everybody, but not in the way of a friend's invitation. `?film=1` shows it again.
   const asked = new URLSearchParams(location.search);
-  if (asked.get("film") === "1" || (!recall() && !asked.has("room") && asked.get("film") !== "0")) {
-    if (document.body) open(false);
-    else addEventListener("DOMContentLoaded", () => open(false));
+  const part = asked.get("film") === "1" ? "film" : asked.has("room") || asked.get("film") === "0" ? "" : recall() ? "title" : "film";
+  if (part) {
+    if (document.body) open(part);
+    else addEventListener("DOMContentLoaded", () => open(part));
   }
 })();

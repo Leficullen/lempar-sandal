@@ -187,6 +187,11 @@ func _place() -> void:
 	_post.position = Vector2(0, maxf(0.0, (size.y - DESIGN_HEIGHT) / 2.0))
 
 
+## Shown again after something covered it.
+func arrive() -> void:
+	_drop_in()
+
+
 ## The signs fall into place one after another.
 func _drop_in() -> void:
 	for i in _hanging.size():
