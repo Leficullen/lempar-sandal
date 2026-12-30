@@ -167,8 +167,11 @@ func _shaders() -> void:
 	toon.code = (no_light.call(read.call("toon")) + TOON_LIGHT).replace("uniform sampler2D overlay : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;",
 		"uniform sampler2D overlay : hint_default_transparent, filter_linear, repeat_disable;").replace("color.rgb = mix(color.rgb, paint.rgb, paint.a);",
 		"color.rgb = mix(color.rgb, pow(paint.rgb / max(paint.a, 0.001), vec3(2.2)), paint.a);")  # face.gd's picture has its colours multiplied by how solid they are
+	# The wind by the film's clock, not the computer's: a cut is drawn in several goes.
+	RenderingServer.global_shader_parameter_add("breeze", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
 	prop = Shader.new()
 	prop.code = (no_light.call(read.call("prop")).replace("void vertex() {", "varying float COLOR_sway;\nvoid vertex() {\n\tCOLOR_sway = step(0.02, COLOR.a);")
+		.replace("uniform float sway_amount", "global uniform vec2 breeze;\nuniform float sway_amount").replace("TIME * 1.7 + ", "").replace("sin(phase)", "sin(phase + breeze.x)").replace("cos(phase * 0.8)", "cos(phase * 0.8 + breeze.y)")
 		.replace("ALBEDO = COLOR.rgb;", "ALBEDO = pow(COLOR.rgb, vec3(2.2));") + PROP_LIGHT)
 	# A line that stays thin up close.
 	outline = Shader.new()

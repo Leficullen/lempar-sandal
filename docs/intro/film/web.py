@@ -1,4 +1,5 @@
-"""Makes the copies of the opening film that players see, from docs/intro/film.mp4:
+"""Makes the copies of the opening film and of the round behind the title that players
+see, from docs/intro/film.mp4 and title.mp4:
 
     python3 docs/intro/film/web.py [name ...]
 
@@ -13,6 +14,7 @@ INTRO = Path(__file__).resolve().parents[1]
 VERSION = 1
 SOUND = ["-c:a", "aac", "-b:a", "128k", "-ac", "2"]
 H264 = ["-c:v", "libx264", "-preset", "slow", "-profile:v", "high", "-g", "120"]
+FILMS = {"intro": ("film.mp4", SOUND), "title": ("title.mp4", ["-an"])}
 COPIES = {
     # Where AV1 plays: twice the picture of the next one for nearly the same size.
     "1080": ["-c:v", "libsvtav1", "-preset", "6", "-crf", "48", "-g", "120", "-svtav1-params", "tune=0"],
@@ -26,10 +28,11 @@ COPIES = {
 def main():
     folder = INTRO / "web"
     folder.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or COPIES:
-        target = folder / f"intro-v{VERSION}-{name}.mp4"
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(INTRO / "film.mp4"), *COPIES[name], "-pix_fmt", "yuv420p",
-                        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", *SOUND, "-movflags", "+faststart", str(target)], check=True)
+    for kind, name in [(kind, name) for kind in FILMS for name in COPIES if not sys.argv[1:] or f"{kind}-{name}" in sys.argv[1:]]:
+        film, sound = FILMS[kind]
+        target = folder / f"{kind}-v{VERSION}-{name}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(INTRO / film), *COPIES[name], "-pix_fmt", "yuv420p",
+                        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", *sound, "-movflags", "+faststart", str(target)], check=True)
         print(f"{target}  {target.stat().st_size / 1e6:.1f} MB", flush=True)
 
 

@@ -53,6 +53,11 @@ const CUTS := [
 	["38", "act_4", "lift_red", 0.6, [[0.0, 0.0], [0.6, 0.5]]],
 	["39", "act_4", "leap", 7.2, [[0.0, 0.0], [7.2, 7.2]]],
 ]
+## Not in the film: what goes round and round behind the title once it has ended. The
+## scene is played for two seconds first, for hair to find its swing.
+const LOOP := [
+	["43", "act_4", "title", 8.0, [[0.0, 2.0], [8.0, 10.0]]],
+]
 const SIZE := 0.64  # of every sandal: as long as a child's foot, and a little over
 const RUN := 2.75  # ground covered by one round of the running movement
 const WALK := 1.05  # and of the heavy walk
@@ -119,7 +124,7 @@ var _marks := []  # of the cut being made
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var cut: Array = CUTS[CUTS.map(func(one: Array) -> String: return one[0]).find(args[1])]
+	var cut: Array = (CUTS + LOOP).filter(func(one: Array) -> bool: return one[0] == args[1])[0]
 	var every := int(args[3]) if args.size() > 3 else 1
 	var frames := roundi(cut[3] * FPS)
 	var first := int(args[5]) if args.size() > 5 else 0
@@ -148,6 +153,7 @@ func _initialize() -> void:
 		fx.clear(t)
 		for who in actors:
 			actors[who].gaze = null
+		RenderingServer.global_shader_parameter_set("breeze", Vector2(t * 1.7, t * 1.36))
 		call("shot_" + cut[2], w)
 		if has_method("cam_" + cut[0]):
 			call("cam_" + cut[0], t, w)

@@ -641,16 +641,17 @@ func _grove() -> void:
 
 func _sway(t: float) -> void:
 	for i in things.washing.size():
-		things.washing[i].rotation = Vector3(0.03 * sin(t * 1.4 + i), 0.10 * sin(t * 1.1 + i * 0.7), 0.16 + 0.12 * sin(t * 1.9 + i * 0.9))
+		things.washing[i].rotation = Vector3(0.03 * sin(_beat(t, 1.4) + i), 0.10 * sin(_beat(t, 1.1) + i * 0.7), 0.16 + 0.12 * sin(_beat(t, 1.9) + i * 0.9))
 	for i in things.kites.size():
 		var kite: Node3D = things.kites[i]
-		kite.position = (kite.get_meta("home") as Vector3) + Vector3(0, 0.20 * sin(t * 0.9 + i * 2.0), 0.28 * sin(t * 0.6 + i * 1.4))
-		kite.rotation = Vector3([0.35, -0.40, 0.25][i] + 0.10 * sin(t * 1.1 + i), 0, 0.20)
+		kite.position = (kite.get_meta("home") as Vector3) + Vector3(0, 0.20 * sin(_beat(t, 0.9) + i * 2.0), 0.28 * sin(_beat(t, 0.6) + i * 1.4))
+		kite.rotation = Vector3([0.35, -0.40, 0.25][i] + 0.10 * sin(_beat(t, 1.1) + i), 0, 0.20)
 	for i in things.birds.size():
 		var bird: Node3D = things.birds[i]
 		var row: int = i - 4
-		bird.position = Vector3(-26.0, 9.2 - 0.45 * absf(row) + 0.10 * sin(t * 1.3 + i), 5.2 + row * 0.95 - t * 0.45)
-		bird.scale = Vector3(1, 0.7 + 0.9 * sin(t * 6.0 + i * 1.1), 1)
+		bird.visible = not looping  # they would have to come back
+		bird.position = Vector3(-26.0, 9.2 - 0.45 * absf(row) + 0.10 * sin(_beat(t, 1.3) + i), 5.2 + row * 0.95 - t * 0.45)
+		bird.scale = Vector3(1, 0.7 + 0.9 * sin(_beat(t, 6.0) + i * 1.1), 1)
 
 
 const MOTE := """
@@ -689,21 +690,21 @@ func _motes(t: float) -> void:
 		var mote: MeshInstance3D = things.motes[i]
 		var a := fposmod(i * 0.618, 1.0)
 		var b := fposmod(i * 0.382 + 0.1, 1.0)
-		var up := fposmod(i * 0.754 + t * (0.03 + 0.03 * b), 1.0)
-		mote.position = Vector3(lerpf(-4.5, 1.4, a), 0.1 + 2.7 * up, lerpf(-3.2, 3.2, b) + 0.20 * sin(t * 0.7 + i))
+		var up := fposmod(i * 0.754 + _moment(t) * (0.03 + 0.03 * b), 1.0)
+		mote.position = Vector3(lerpf(-4.5, 1.4, a), 0.1 + 2.7 * up, lerpf(-3.2, 3.2, b) + 0.20 * sin(_beat(t, 0.7) + i))
 		mote.scale = Vector3.ONE * (0.022 + 0.020 * fposmod(i * 0.27, 1.0))
-		(mote.material_override as ShaderMaterial).set_shader_parameter("bright", (0.5 + 0.5 * sin(t * 2.2 + i * 2.4)) * sin(PI * up))
+		(mote.material_override as ShaderMaterial).set_shader_parameter("bright", (0.5 + 0.5 * sin(_beat(t, 2.2) + i * 2.4)) * sin(PI * up))
 
 
 ## The world's own time: at full speed off the ground, then hardly moving at all.
 static func _hang(t: float) -> float:
-	return E.line(t, [[0.0, 0.0], [0.14, 0.14], [3.1, 0.44], [7.4, 0.60]])
+	return E.line(t, [[0.0, 0.0], [0.14, 0.14], [3.1, 0.44], [9.0, 0.66]])
 
 
 func shot_leap(t: float) -> void:
-	var w := _hang(t)
+	var w := _hang(_moment(t))
 	var u: float = E.span(w, 0.0, 0.50, "out")
-	var sway := sin(t * 1.7)
+	var sway := sin(_beat(t, 1.7))
 	for one in [["jagoan", 1.04, 1.0], ["ketua", -0.94, -1.0]]:
 		var kid: Actor = actors[one[0]]
 		kid.position = Vector3(lerpf(-0.42, 0.02, u), lerpf(0.06, 0.37, u) + 0.006 * sway, lerpf(one[1] * 1.4, one[1], u))
@@ -719,11 +720,11 @@ func shot_leap(t: float) -> void:
 		var kid: Actor = actors[who]
 		var a := deg_to_rad(one[1])
 		var way := Vector3(cos(a), 0, -sin(a))
-		kid.position = one[0] + way * (w - 0.50) * 2.2 + Vector3(0, one[2] * (0.75 + 0.25 * u) + 0.008 * sin(t * 1.5 + i), 0)
+		kid.position = one[0] + way * (w - 0.50) * 2.2 + Vector3(0, one[2] * (0.75 + 0.25 * u) + 0.008 * sin(_beat(t, 1.5) + i), 0)
 		kid.play("idle", 0.2)
 		var pose := _springing(who)
-		pose.spine += Vector3(0.015 * sin(t * 1.6 + i * 1.3), 0, 0)
-		pose.foot_r += Vector3(0, 0.012 * sin(t * 1.3 + i), 0)
+		pose.spine += Vector3(0.015 * sin(_beat(t, 1.6) + i * 1.3), 0, 0)
+		pose.foot_r += Vector3(0, 0.012 * sin(_beat(t, 1.3) + i), 0)
 		kid.puppet.pose = pose
 		kid.puppet.weight = 1.0
 		kid.face({"cepol": "garang", "klimis": "semangat", "lurus": "juara", "jilbab": "semangat", "kepang": "garang", "cepak": "melet", "bob": "semangat", "jambul": "garang"}[who])
@@ -739,10 +740,10 @@ func shot_leap(t: float) -> void:
 	# Leaves caught in the wind, behind the children: before a face they would look like dirt.
 	for n in things.leaves.size():
 		var leaf: Node3D = things.leaves[n]
-		var v := fposmod(n * 0.618 + t * 0.10, 1.0)
+		var v := fposmod(n * 0.618 + _beat(t, 0.10 * TAU) / TAU, 1.0)
 		var b: float = n * 2.4
-		leaf.position = Vector3(lerpf(-5.2, -1.0, v), 0.7 + 2.4 * fposmod(n * 0.382, 1.0) + 0.12 * sin(t * 1.1 + b), lerpf(-2.8, 2.8, fposmod(n * 0.754, 1.0)) + 0.15 * sin(t * 0.9 + b))
-		leaf.rotation = Vector3(b + t * 0.9, b * 2.0 + t * 0.6, t * 0.7)
+		leaf.position = Vector3(lerpf(-5.2, -1.0, v), 0.7 + 2.4 * fposmod(n * 0.382, 1.0) + 0.12 * sin(_beat(t, 1.1) + b), lerpf(-2.8, 2.8, fposmod(n * 0.754, 1.0)) + 0.15 * sin(_beat(t, 0.9) + b))
+		leaf.rotation = Vector3(b + _beat(t, 0.9), b * 2.0 + _beat(t, 0.6), _beat(t, 0.7))
 		leaf.scale = Vector3.ONE * 1.8
 
 	_sway(t)
@@ -750,8 +751,8 @@ func shot_leap(t: float) -> void:
 
 	# In close under them; then a little back, to make room for the board.
 	var room: float = E.span(t, DROP - 0.55, DROP + LANDS, "smooth")
-	var drift := t / 7.2
-	_shoot(Vector3(2.20, 0.20, 0.32).lerp(Vector3(2.32, 0.20, -0.06), E.span(t, 0.0, 2.9)).lerp(Vector3(2.85, 0.34, 0.0), room) + _hand_held(t, 0.004), Vector3(0, 0.98, 0).lerp(Vector3(0, 1.24, 0), room), lerpf(47.0, 49.0, room) - 1.2 * drift, lerpf(2.25, 3.0, room), 2.2, lerpf(lerpf(-5.0, 3.0, E.span(t, 0.0, 2.6)), 0.0, room), 0.05)
+	var drift := _moment(t) / 7.2
+	_shoot(Vector3(2.20, 0.20, 0.32).lerp(Vector3(2.32, 0.20, -0.06), E.span(t, 0.0, 2.9)).lerp(Vector3(2.85, 0.34, 0.0), room) + _hand_held(t, 0.004) * (0.0 if looping else 1.0), Vector3(0, 0.98, 0).lerp(Vector3(0, 1.24, 0), room), lerpf(47.0, 49.0, room) - 1.2 * drift, lerpf(2.25, 3.0, room), 2.2, lerpf(lerpf(-5.0, 3.0, E.span(t, 0.0, 2.6)), 0.0, room), 0.05)
 	var s := t - DROP
 	_quake(s - LANDS, 0.022, 6.0)
 
@@ -768,7 +769,7 @@ func shot_leap(t: float) -> void:
 
 func fx_39(t: float, _w: float) -> void:
 	var s := t - DROP - LANDS
-	fx.rays(Vector3(-0.96, 0.24, 0.0), t, 0.30, 20.0, 12.0)
+	fx.rays(Vector3(-0.96, 0.24, 0.0), _moment(t), 0.30, 20.0, 12.0)
 	fx.wash(Color("fff4dc"), 0.9 * (1.0 - t / 0.10) if t < 0.10 else 0.75 * (1.0 - s / 0.22) if s > 0.0 and s < 0.22 else 0.0)
 	fx.lines(lerpf(0.55, 0.22, E.span(t, 0.1, 1.4)) + (0.6 * exp(-s * 4.0) if s > 0.0 else 0.0), Vector2(0.5, 0.62), 0.58, Color("fff0d0"))
 	fx.dive(0.10 * (1.0 - E.span(t, 0.0, 0.30)), Vector2(0.5, 0.6))
@@ -778,4 +779,48 @@ func fx_39(t: float, _w: float) -> void:
 		var lead: bool = not HOST.has(who)
 		var red := CASTING.find(who) < 5
 		fx.wake(who, kid.position + Vector3(-0.15, 0.72, 0.12 if red else -0.12), Vector3(0.35, 0.16 if kid.position.y > 0.05 else 0.0, -0.9 if red else 0.9).normalized(), "red" if red else "blue", 0.6 if lead else 0.4, 1.1)
-	fx.wind("gust", Vector3(0, 1.0, 0), Vector3(1, 0.05, 0.05), t, 0.12, 12, 1.7, 1.2)
+	fx.wind("gust", Vector3(0, 1.0, 0), Vector3(1, 0.05, 0.05), _beat(t, 0.4 * TAU) / (0.4 * TAU), 0.12, 12, 1.7, 1.2)
+
+
+
+# ------------------------------------------------------------------ the title, going round
+
+const END := 7.2  # where the leap stops in the film
+const ROUND := 8.0
+
+var looping := false
+var _gone := 0.0  # since the film ended
+
+
+## The scene's time. In the loop it swings gently round the film's last moment, setting off
+## as fast as the film was going.
+func _moment(t: float) -> float:
+	return END + sin(TAU * _gone / ROUND) * ROUND / TAU if looping else t
+
+
+## The angle of something that sways `rate` radians a second. In the loop it goes on from
+## where the film left it, a whole number of times in a round.
+func _beat(t: float, rate: float) -> float:
+	return END * rate + TAU * _gone / ROUND * maxf(roundf(rate * ROUND / TAU), 1.0) if looping else t * rate
+
+
+func set_title() -> void:
+	looping = true
+	set_leap()
+
+
+func shot_title(w: float) -> void:
+	_gone = w - 2.0
+	shot_leap(END)
+	RenderingServer.global_shader_parameter_set("breeze", Vector2(_beat(END, 1.7), _beat(END, 1.36)))
+	for who in actors:  # nobody is caught in the middle of a blink
+		var face: Actor.Face = actors[who].features
+		var every := 2.3 + face.own
+		face.clock = _gone / ROUND * every * roundf(ROUND / every) + every * 3.0
+	things.board.rotation = 0.006 * sin(TAU * _gone / ROUND)
+
+
+func fx_43(t: float, w: float) -> void:
+	fx_39(END, w)
+	fx.glint("sole", things.chief.global_position, t - 2.4, 0.30, 0.55)
+	fx.glint("other", things.other.global_position, t - 6.0, 0.18, 0.50)
