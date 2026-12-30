@@ -1,6 +1,8 @@
 // Package game is the authoritative, deterministic Lempar Sandal simulation.
 package game
 
+import "math"
+
 // TickRate is the number of simulation steps per second.
 const TickRate = 60
 
@@ -44,7 +46,10 @@ type Wave struct {
 // this one's turn.
 func (w *Wave) since(tick int) float64 {
 	every := int(w.Every * TickRate)
-	return float64(tick%every)*dt - (w.Every - w.Rise - w.Hold - w.Fall)
+	first := int(math.Round((w.Every - w.Rise - w.Hold - w.Fall) * TickRate))
+	// Counted in whole ticks: subtracting seconds rounds differently between
+	// processors, and could let a wave start twice.
+	return float64(tick%every-first) * dt
 }
 
 // starts reports the tick at which the water begins to rise. No wave, no start.
