@@ -9,6 +9,7 @@ mkdir -p "$out"
 "${GODOT:-godot}" --headless --path "$root/client" --export-release Web "$out/index.html"
 (cd "$root/server" && GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o "$out/lempar.wasm" ./cmd/wasm)
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$root/client/web/boot.js" \
+  "$root/client/web/film.js" "$root/client/web/film.jpg" \
   "$root/client/web/licenses.txt" "$root/client/web/manifest.json" \
   "$root/client/web/icon-192.png" "$root/client/web/icon-512.png" \
   "$root/client/web/og.jpg" "$out/"

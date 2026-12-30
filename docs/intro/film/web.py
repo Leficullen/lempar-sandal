@@ -4,7 +4,7 @@
 
 They go to docs/intro/web, which is not kept in git: the web page plays them from a
 storage bucket. A browser keeps a film for a long time, so a changed film needs a new
-VERSION, and with it new names."""
+VERSION, and with it new names; client/web/film.js asks for them."""
 import subprocess
 import sys
 from pathlib import Path

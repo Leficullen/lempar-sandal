@@ -9,6 +9,7 @@ signal online_pressed
 signal learn_pressed
 signal child_pressed
 signal settings_pressed
+signal film_pressed
 signal sound_pressed
 
 const Ui := preload("res://scripts/art/ui_style.gd")
@@ -162,10 +163,14 @@ func _build_settings() -> void:
 	corner.offset_left = -318
 	corner.offset_top = 20
 	corner.offset_right = -96
-	corner.offset_bottom = 76
+	corner.offset_bottom = 134
 	var settings := Signs.sign_button(corner, Rect2(0, 0, 222, 56), "PENGATURAN", 18, Signs.GOLD, -0.012, 0.0, 25)
 	settings.pressed.connect(func(): settings_pressed.emit())
 	_hanging.append(settings)
+	var film := Signs.sign_button(corner, Rect2(16, 64, 206, 50), "TONTON FILM", 16, Signs.TAN, 0.012, 0.0, 27)
+	film.pressed.connect(func(): film_pressed.emit())
+	film.visible = OS.has_feature("web")  # the web page plays it: client/web/film.js
+	_hanging.append(film)
 
 
 func show_map(map: String) -> void:

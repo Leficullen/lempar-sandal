@@ -119,6 +119,7 @@ var quality := Quality.new()
 var sun: DirectionalLight3D
 var perf := PerfOverlay.new()
 var _warming := false
+var _under_film := false  # the web page's film covers the game
 
 
 func _ready() -> void:
@@ -129,6 +130,7 @@ func _ready() -> void:
 	add_child(sounds)
 	_show_sound()
 	hud.sound_toggled.connect(_toggle_sound)
+	hud.film_pressed.connect(func(): js.lsFilm.play())
 	hud.level_pressed.connect(func(which: String):
 		sounds.cycle(which)
 		_show_sound())
@@ -235,6 +237,19 @@ func _warm_up() -> void:
 		if js:
 			js.lsWarm = true)
 	add_child(warm)
+
+
+## While the film (client/web/film.js) covers it, the game keeps quiet, and once
+## everything is ready it also stops drawing.
+func _mind_film() -> void:
+	var covered: bool = js != null and js.lsFilm != null and bool(js.lsFilm.showing)
+	if covered != _under_film:
+		_under_film = covered
+		AudioServer.set_bus_mute(0, covered or sounds.muted)
+	var resting := covered and not _warming
+	if resting == RenderingServer.render_loop_enabled:
+		RenderingServer.render_loop_enabled = not resting
+		Engine.max_fps = 10 if resting else (PHONE_FPS if _coarse else 0)
 
 
 ## What was chosen on an earlier visit, as far as it still makes sense.
@@ -1110,6 +1125,7 @@ func _throw_angle() -> float:
 
 
 func _process(delta: float) -> void:
+	_mind_film()
 	quality.watching = playing and not (_in_intro or hud.pause_panel.visible or hud.result.visible)
 	_count_waiting(delta)
 	if _warming:
@@ -1472,7 +1488,7 @@ func _update_sound(delta: float) -> void:
 		tune = "menu" if _result_time > 4.0 else ""
 	elif playing:
 		tune = "tense" if chasing and left <= HURRY else "match"
-	sounds.music(tune)
+	sounds.music("" if _under_film else tune)  # so that it begins when the film ends
 
 	var second := ceili(left)
 	if chasing and second != _second and second > 0 and second <= TICKING:

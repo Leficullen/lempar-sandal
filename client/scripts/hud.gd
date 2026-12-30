@@ -19,6 +19,7 @@ signal clicked  # any button, for the tap sound
 signal online_pressed
 signal lobby_pressed
 signal lesson_pressed
+signal film_pressed
 
 const Ui := preload("res://scripts/art/ui_style.gd")
 const OnlineScreens := preload("res://scripts/online_screens.gd")
@@ -700,6 +701,7 @@ func _build_menu() -> void:
 	menu.learn_pressed.connect(func(): learn.show())
 	menu.child_pressed.connect(func(): child.show())
 	menu.settings_pressed.connect(func(): settings.show())
+	menu.film_pressed.connect(func(): film_pressed.emit())
 	menu.sound_pressed.connect(func(): sound_toggled.emit())
 
 

@@ -90,5 +90,16 @@ The numbers are names, from the first version; some are gone, and 40–42 come b
 The words are painted like the game's boards, not spoken: what is heard are shouts,
 shrieks and laughter from a playground, with no words in them.
 
-Before the first cut, a still card says *Ketuk untuk mulai*: browsers play no sound
-until the player taps. Any tap during the film skips to the menu.
+## In the game
+
+`client/web/film.js` plays it over the game, which loads behind it, silent and, once
+ready, not drawing. A still card says *Ketuk untuk mulai*: browsers play no sound until
+the player taps. *Lewati* skips to the menu, and *Tonton film* there plays it again. It
+shows once, and never to somebody following a friend's invitation; `?film=1` in the
+address shows it anyway, `?film=0` never.
+
+`python3 docs/intro/film/web.py` makes the three copies players get: 1080p in AV1 for big
+screens that decode it easily, 720p for the rest, 540p for slow connections. A copy that
+breaks or stalls for six seconds gives way to the next smaller one, and the last to the
+game. They are uploaded by hand to the R2 bucket `lempar-sandal`, served at
+`film.leficullen.xyz`, because Cloudflare does not want video sent through its tunnel.
