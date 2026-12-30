@@ -208,7 +208,11 @@ func _ready() -> void:
 			roundi(get_viewport().scaling_3d_scale * 100.0)])
 	hud.graphics_picked.connect(quality.choose)
 	add_child(quality)
-	_warm_up()
+	if js and js.lsLight:  # loaded again after losing the picture: see web/boot.js
+		quality.lighten()
+		js.lsWarm = true
+	else:
+		_warm_up()
 	for one in [hud.menu.online_button, hud.menu.queue_button]:
 		one.disabled = _server_url() == ""
 	_ask_waiting = HTTPRequest.new()

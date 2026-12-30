@@ -37,7 +37,8 @@
     // A browser's guess at the speed can be far too low, so only the worst counts here.
     if (net && (net.saveData || /2g/.test(net.effectiveType))) return ["540"];
     const big = Math.min(screen.width, screen.height) >= 700 && Math.max(innerWidth, innerHeight) * devicePixelRatio > 1400;
-    if (big && navigator.mediaCapabilities) {
+    // Not by touch: the game loads behind, and a phone or tablet has little memory for both.
+    if (big && !coarse && navigator.mediaCapabilities) {
       try {
         const can = await navigator.mediaCapabilities.decodingInfo({ type: "file",
           video: { contentType: 'video/mp4; codecs="av01.0.09M.08"', width: 1920, height: 1080, bitrate: 4e6, framerate: 60 } });
@@ -219,6 +220,8 @@
   }
 
   function ready(copy = film.copy) {
+    // By touch the round waits for the game: decoding it while the maps are drawn is too much.
+    if (coarse && !window.lsWarm) return;
     if (!copy || round.dataset.copy && copy !== "540" || round.dataset.copy === copy) return;
     round.dataset.copy = copy;
     round.preload = "auto";
@@ -277,6 +280,7 @@
       : share < 100 ? `Memuat permainan… ${share}%` : "Menyiapkan lapangan…";
     if (call.firstChild.textContent !== text) call.firstChild.textContent = text;
     call.className = "call " + (window.lsWarm ? "ready" : "busy");
+    if (window.lsWarm && !round.dataset.copy) ready();
   }
 
   // A phone call or another tab: the film waits.
@@ -313,7 +317,7 @@
   }
 
   const asked = new URLSearchParams(location.search);
-  const part = asked.get("film") === "1" ? "film" : asked.has("room") || asked.get("film") === "0" ? "" : recall() ? "title" : "film";
+  const part = asked.get("film") === "1" ? "film" : asked.has("room") || asked.get("film") === "0" || window.lsLight ? "" : recall() ? "title" : "film";
   if (part) {
     if (document.body) open(part);
     else addEventListener("DOMContentLoaded", () => open(part));

@@ -192,6 +192,12 @@ func _process(delta: float) -> void:
 		apply()
 
 
+## The least there is, for this visit only: what was chosen stays saved.
+func lighten() -> void:
+	level = RINGAN
+	apply()
+
+
 ## Judges nothing for a while.
 func settle(seconds := 4.0) -> void:
 	_start_over(seconds)
