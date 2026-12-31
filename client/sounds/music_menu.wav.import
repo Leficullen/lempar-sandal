@@ -14,8 +14,8 @@ dest_files=["res://.godot/imported/music_menu.wav-2e0a766d756affebce076c272d8504
 
 force/8_bit=false
 force/mono=false
-force/max_rate=false
-force/max_rate_hz=44100
+force/max_rate=true
+force/max_rate_hz=22050
 edit/trim=false
 edit/normalize=false
 edit/loop_mode=0
