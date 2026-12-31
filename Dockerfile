@@ -3,7 +3,7 @@
 
 FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS build
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends unzip libfontconfig1 \
+    && apt-get install -y --no-install-recommends unzip libfontconfig1 brotli \
     && rm -rf /var/lib/apt/lists/*
 
 # Godot and its web template, checked against the release's SHA512-SUMS.txt. The
@@ -34,8 +34,9 @@ COPY server/go.mod server/go.sum server/
 RUN cd server && go mod download
 COPY . .
 RUN ./scripts/build-web.sh
-# The server sends these copies to browsers that accept gzip.
-RUN cd build/web && gzip -9 -k *.wasm *.pck *.js
+# The server sends these copies to browsers that accept them: Brotli where it
+# can, which is smaller, else gzip.
+RUN cd build/web && gzip -9 -k *.wasm *.pck *.js && brotli -q 11 -k *.wasm *.pck *.js
 ARG TARGETOS
 ARG TARGETARCH
 RUN cd server && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \

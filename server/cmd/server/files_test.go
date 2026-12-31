@@ -11,7 +11,7 @@ import (
 func TestFilesSendTheCompressedCopy(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
-		"game.wasm": "plain", "game.wasm.gz": "packed", "data.pck.gz": "packed", "index.html": "page",
+		"game.wasm": "plain", "game.wasm.gz": "packed", "data.pck.gz": "packed", "game.wasm.br": "small", "index.html": "page",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -26,7 +26,10 @@ func TestFilesSendTheCompressedCopy(t *testing.T) {
 		return w
 	}
 	for _, c := range []struct{ path, accept, body, encoding, kind string }{
-		{"/game.wasm", "gzip, br", "packed", "gzip", "application/wasm"},
+		{"/game.wasm", "gzip, br", "small", "br", "application/wasm"},
+		{"/game.wasm", "gzip", "packed", "gzip", "application/wasm"},
+		{"/game.wasm", "br;q=0, gzip", "packed", "gzip", "application/wasm"},
+		{"/data.pck", "br, gzip", "packed", "gzip", "application/octet-stream"},
 		{"/game.wasm", "", "plain", "", "application/wasm"},
 		{"/data.pck", "gzip", "packed", "gzip", "application/octet-stream"},
 		{"/", "gzip", "page", "", "text/html; charset=utf-8"},
